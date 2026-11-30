@@ -732,7 +732,7 @@ export async function listCodesHandler(req: Request, res: Response) {
     const { codes } = await codeRepos();
     const t = await getToolkit(communityId);
     const list = (await codes.listForTenant(communityId)).sort((a: any, b: any) => String(b.createdAt).localeCompare(String(a.createdAt)));
-    ok(res, { codes: list, rules: (t.recruitment as any).codeRules || [], series: (t.recruitment as any).codeSeries || { enabled: false, mode: 'FIXED', prefix: 'REC-', padding: 3, next: 1, suffix: '', separator: '-', firstN: 3, lastM: 2 }, dmOnCreate: !!(t.recruitment as any).codeDmOnCreate, codeForNewMembers: !!(t.recruitment as any).codeForNewMembers, codeChannelId: (t.recruitment as any).codeChannelId || '', rewardBoardChannelId: (t.recruitment as any).rewardBoardChannelId || '' });
+    ok(res, { codes: list, rules: (t.recruitment as any).codeRules || [], series: (t.recruitment as any).codeSeries || { enabled: false, mode: 'FIXED', prefix: 'REC-', padding: 3, next: 1, suffix: '', separator: '-', firstN: 3, lastM: 2 }, dmOnCreate: !!(t.recruitment as any).codeDmOnCreate, codeForNewMembers: !!(t.recruitment as any).codeForNewMembers, codeNameQuestionId: (t.recruitment as any).codeNameQuestionId || '', codeChannelId: (t.recruitment as any).codeChannelId || '', rewardBoardChannelId: (t.recruitment as any).rewardBoardChannelId || '' });
   } catch (err) { fail(res, err, 500); }
 }
 
@@ -763,7 +763,7 @@ export async function codeSettingsHandler(req: Request, res: Response) {
     const codeChannelId = isSnowflake(b.codeChannelId) ? b.codeChannelId : '';
     const rewardBoardChannelId = isSnowflake(b.rewardBoardChannelId) ? b.rewardBoardChannelId : '';
     const prev: any = t.recruitment;
-    await saveToolkit(communityId, { recruitment: { ...t.recruitment, codeSeries: series, codeRules: rules, codeDmOnCreate: !!b.dmOnCreate, codeForNewMembers: !!b.codeForNewMembers, codeChannelId, rewardBoardChannelId } as any });
+    await saveToolkit(communityId, { recruitment: { ...t.recruitment, codeSeries: series, codeRules: rules, codeDmOnCreate: !!b.dmOnCreate, codeForNewMembers: !!b.codeForNewMembers, ...('codeNameQuestionId' in b ? { codeNameQuestionId: String(b.codeNameQuestionId || '') } : {}), codeChannelId, rewardBoardChannelId } as any });
     const { recruiterBoards } = await import('../services/recruitment/recruiterBoards.service.js');
     if (codeChannelId && codeChannelId !== prev.codeChannelId) void recruiterBoards.syncAllCodes(communityId).catch(() => undefined);
     ok(res, { series, rules, dmOnCreate: !!b.dmOnCreate, codeForNewMembers: !!b.codeForNewMembers, codeChannelId, rewardBoardChannelId, example: seriesCode(series, series.next, 'Kunal Pareek') });
