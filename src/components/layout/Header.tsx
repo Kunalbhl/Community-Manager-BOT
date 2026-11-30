@@ -219,7 +219,9 @@ export const Header: React.FC<HeaderProps> = ({
                 className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-100"
                 id="btn-community-selector"
               >
-                <Layers className="h-4 w-4 text-indigo-600" />
+                {(communities.find((c) => c.id === selectedCommunity) as any)?.iconUrl
+                  ? <img src={(communities.find((c) => c.id === selectedCommunity) as any).iconUrl} alt="" className="h-5 w-5 rounded object-cover" />
+                  : <Layers className="h-4 w-4 text-indigo-600" />}
                 <span className="max-w-[130px] truncate sm:max-w-[190px]">
                   {communities.find((c) => c.id === selectedCommunity)?.name || 'Select Server'}
                 </span>
@@ -247,7 +249,12 @@ export const Header: React.FC<HeaderProps> = ({
                           : 'text-slate-700 hover:bg-slate-50'
                       }`}
                     >
-                      <span className="truncate">{c.name}</span>
+                      <span className="flex min-w-0 items-center gap-2">
+                        {(c as any).iconUrl
+                          ? <img src={(c as any).iconUrl} alt="" className="h-6 w-6 shrink-0 rounded-md object-cover" />
+                          : <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-indigo-100 text-[10px] font-bold text-indigo-700">{String(c.name || '?').split(/\s+/).map((w: string) => w[0]).join('').slice(0, 2).toUpperCase()}</span>}
+                        <span className="truncate">{c.name}</span>
+                      </span>
                       {selectedCommunity === c.id && (
                         <span className="text-xs text-indigo-600 font-semibold">Active</span>
                       )}

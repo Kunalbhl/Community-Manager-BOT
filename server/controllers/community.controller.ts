@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import { communitiesRepository, communityConfigurationRepository } from '../repositories/index.js';
 import { ForbiddenError, NotFoundError, BadRequestError } from '../utils/errors.js';
 import { isPlatformOwner, canAccessTenant, hasPermission } from '../security/rbac.js';
+import { discordService } from '../integrations/discord/discord.service.js';
 import { communityConfigurationService } from '../services/communityConfiguration.service.js';
 
 export async function listCommunities(req: Request, res: Response, next: NextFunction) {
@@ -16,10 +17,21 @@ export async function listCommunities(req: Request, res: Response, next: NextFun
       communities = communities.filter((c) => c.id === user.communityId);
     }
 
+    // Server profile picture for the switcher: live from Discord when this instance has the bot, else the last one we saw.
+    const withIcons = communities.map((c: any) => {
+      let icon: string | null = null;
+      try {
+        const gid = c.guildId || c.discordGuildId;
+        if (gid && discordService.isConnected()) icon = discordService.getGuild(gid)?.iconURL?.({ size: 64 }) || null;
+      } catch { /* ignore */ }
+      if (icon && icon !== c.iconUrl) communitiesRepository.update(c.id, { iconUrl: icon } as any).catch(() => undefined);
+      return { ...c, iconUrl: icon || c.iconUrl || null };
+    });
+
     res.json({
       success: true,
-      data: communities,
-      count: communities.length,
+      data: withIcons,
+      count: withIcons.length,
       requestId: req.id,
     });
   } catch (error) {

@@ -51,8 +51,8 @@ export async function setupGuideHandler(req: Request, res: Response) {
           { required: true, label: 'Application questions', done: qs.length > 0, section: 'server-tools', tab: 'recruit', find: 'Application questions' },
           { label: 'Rules quiz (4-answer questions)', done: r.screening.questions.length > 0, section: 'server-tools', tab: 'recruit', find: 'Rules quiz' },
           { label: 'Messages to applicants', done: true, section: 'server-tools', tab: 'recruit', find: 'Your messages' },
-          { label: 'Reviewer ranks for escalation', done: t.reviewRooms.tiers.some((x) => x.roleIds.length), section: 'server-tools', tab: 'rooms' },
-          { label: 'Roles given on approval', done: Boolean(gate.memberRoleId) || t.roleRules.rules.length > 0, section: 'server-tools', tab: 'roles' },
+          { label: 'Reviewer ranks for escalation', done: t.reviewRooms.tiers.some((x) => x.roleIds.length), section: 'server-tools', tab: 'rooms', find: 'Reviewer ranks' },
+          { label: 'Roles given on approval', done: Boolean(gate.memberRoleId) || t.roleRules.rules.length > 0, section: 'server-tools', tab: 'roles', find: 'Role rules on approval' },
           { label: 'Apply panel posted', done: Boolean((r as any).panelPostedAt), section: 'server-tools', tab: 'recruit', find: 'Apply panel' },
         ],
       },
@@ -66,24 +66,24 @@ export async function setupGuideHandler(req: Request, res: Response) {
       {
         key: 'moderation', title: 'Moderation & safety', description: 'Warnings with automatic actions, auto-moderation and logs.',
         steps: [
-          { label: 'Warning system on', done: t.warnings.enabled, section: 'server-tools', tab: 'warnings' },
-          { label: 'Auto-moderation rules', done: (automod as any[]).length > 0, section: 'moderation' },
-          { label: 'Server logs channel', done: Boolean(f.logs.enabled && f.logs.channelId), section: 'community-features', tab: 'logs' },
+          { label: 'Warning system on', done: t.warnings.enabled, section: 'server-tools', tab: 'warnings', find: 'How warnings work' },
+          { label: 'Auto-moderation rules', done: (automod as any[]).length > 0, section: 'automod', find: 'Auto-Moderation' },
+          { label: 'Server logs channel', done: Boolean(f.logs.enabled && f.logs.channelId), section: 'community-features', tab: 'logs', find: 'Server logs' },
         ],
       },
       {
         key: 'tickets', title: 'Tickets', description: 'Members open private tickets by type; staff claim and close them.',
         steps: [
-          { label: 'Ticket types and staff roles', done: t.tickets.enabled && t.tickets.staffRoleIds.length > 0, section: 'server-tools', tab: 'tickets' },
-          { label: 'Ticket panel posted', done: Boolean((t.tickets as any).panelPostedAt), section: 'server-tools', tab: 'tickets' },
+          { label: 'Ticket types and staff roles', done: t.tickets.enabled && t.tickets.staffRoleIds.length > 0, section: 'server-tools', tab: 'tickets', find: 'Ticket settings' },
+          { label: 'Ticket panel posted', done: Boolean((t.tickets as any).panelPostedAt), section: 'server-tools', tab: 'tickets', find: 'Ticket panel' },
         ],
       },
       {
         key: 'community', title: 'Community features', description: 'Levels, giveaways, self-roles, verification, starboard, birthdays.',
         steps: [
-          { label: 'Levels & XP', done: f.levels.enabled, section: 'community-features', tab: 'levels' },
-          { label: 'Button roles or verification', done: f.verification.enabled, section: 'community-features', tab: 'verification' },
-          { label: 'Birthdays or starboard', done: f.birthdays.enabled || f.starboard.enabled, section: 'community-features', tab: 'birthdays' },
+          { label: 'Levels & XP', done: f.levels.enabled, section: 'community-features', tab: 'levels', find: 'Levels' },
+          { label: 'Button roles or verification', done: f.verification.enabled, section: 'community-features', tab: 'verification', find: 'Verification' },
+          { label: 'Birthdays or starboard', done: f.birthdays.enabled || f.starboard.enabled, section: 'community-features', tab: 'birthdays', find: 'Birthdays' },
         ],
       },
       {
