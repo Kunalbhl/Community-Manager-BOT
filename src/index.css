@@ -232,3 +232,7 @@ html[data-theme='dark'] body:not(:has(.cm-site)) {
 .cm-legal-row { display: grid; grid-template-columns: 1fr 1.6fr 1.2fr; gap: 14px; padding: 12px 0; border-top: 1px solid var(--site-line); font-size: 15px; }
 .cm-legal-row:first-child { border-top: 0; }
 @media (max-width: 760px) { .cm-legal-row { grid-template-columns: 1fr; gap: 4px; } }
+
+/* Everything clickable shows the pointer hand (the CSS reset removes it from buttons). */
+button:not(:disabled), [role="button"], [role="switch"], summary, select, a[href], label[for], .cm-btn-primary, .cm-btn-ghost { cursor: pointer; }
+button:disabled { cursor: not-allowed; }

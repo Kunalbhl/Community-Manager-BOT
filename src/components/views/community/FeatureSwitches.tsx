@@ -6,6 +6,7 @@ interface Mod { key: string; label: string; description: string; enabled: boolea
 export function FeatureSwitches({ communityId }: { communityId: string }) {
   const [mods, setMods] = useState<Mod[] | null>(null);
   const [busy, setBusy] = useState('');
+  const [all, setAll] = useState(false);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
   const url = `/api/v1/communities/${encodeURIComponent(communityId)}/modules`;
   const h = { 'Content-Type': 'application/json', 'x-community-id': communityId };
@@ -42,7 +43,8 @@ export function FeatureSwitches({ communityId }: { communityId: string }) {
   };
 
   if (!mods) return <div className="h-24 animate-pulse rounded-2xl bg-slate-200/60" />;
-  const groups = ['Core', 'Moderation', 'Community'];
+  const groups = all ? ['Core', 'Moderation', 'Community'] : ['Core'];
+  const onCount = mods.filter((m) => m.enabled).length;
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
       <h2 className="text-base font-bold text-slate-900">Choose your features</h2>
@@ -64,7 +66,10 @@ export function FeatureSwitches({ communityId }: { communityId: string }) {
           </div>
         </div>
       ))}
-      <div className="mt-5 rounded-xl border border-slate-100 p-4">
+      <button type="button" onClick={() => setAll(!all)} className="mt-3 inline-flex items-center gap-1 rounded-lg bg-indigo-50 px-3 py-1.5 text-sm font-semibold text-indigo-700 hover:bg-indigo-100">
+        {all ? 'Show fewer' : `Expand all ${mods.length} features`} <span className="font-normal text-indigo-500">· {onCount} on</span>
+      </button>
+      {all && <div className="mt-5 rounded-xl border border-slate-100 p-4">
         <p className="text-sm font-semibold text-slate-900">Unused channels</p>
         <p className="text-xs text-slate-500">Finds channels the bot created for a feature that is off and that nobody has used, so you can remove them. Channels people have written in are never touched.</p>
         <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -76,7 +81,7 @@ export function FeatureSwitches({ communityId }: { communityId: string }) {
           {clean.skipped.map((x, n) => <li key={n} className="text-slate-400">Kept: {x}</li>)}
           {!clean.items.length && !clean.skipped.length && <li>Nothing to remove.</li>}
         </ul>}
-      </div>
+      </div>}
     </section>
   );
 }
