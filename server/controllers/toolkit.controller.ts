@@ -124,14 +124,24 @@ export async function saveToolkitSectionHandler(req: Request, res: Response) {
       if (!reasons.length) throw new Error('Add at least one warning reason.');
       patch = { warnings: { enabled: Boolean(b.enabled), expiryDays: int(b.expiryDays, 1, 365, 30), dmMember: Boolean(b.dmMember), reasons, thresholds } };
     } else if (section === 'roleRules') {
-      const types = ['ALWAYS', 'ANSWER_CONTAINS', 'RECRUITER_CODE', 'ANY_RECRUITER_CODE', 'SOURCE'];
+      const types = ['ALWAYS', 'ANSWER_CONTAINS', 'ANSWER_EQUALS', 'RECRUITER_CODE', 'ANY_RECRUITER_CODE', 'CODE_PREFIX', 'SOURCE', 'SCORE_AT_LEAST', 'ACCOUNT_AGE_DAYS', 'HAS_ROLE', 'RULE_MATCHED'];
+      const cond = (c: any) => {
+        const t = types.includes(c?.type) ? c.type : 'ALWAYS';
+        const o: any = { type: t };
+        if (c?.not && t !== 'ALWAYS') o.not = true;
+        if (t === 'ANSWER_CONTAINS' || t === 'ANSWER_EQUALS') { o.question = str(c.question, 120); o.value = str(c.value, 120); }
+        if (t === 'RECRUITER_CODE') o.code = str(c.code, 40);
+        if (t === 'CODE_PREFIX') o.prefix = str(c.prefix, 20);
+        if (t === 'SOURCE') o.source = str(c.source, 40);
+        if (t === 'SCORE_AT_LEAST') o.percent = int(c.percent, 0, 100, 70);
+        if (t === 'ACCOUNT_AGE_DAYS') o.days = int(c.days, 0, 3650, 7);
+        if (t === 'HAS_ROLE') o.roleId = isSnowflake(c.roleId) ? c.roleId : '';
+        if (t === 'RULE_MATCHED') o.ruleId = key(c.ruleId || '');
+        return o;
+      };
       const rules = (Array.isArray(b.rules) ? b.rules : []).slice(0, 50).map((r: any) => {
-        const t = types.includes(r?.condition?.type) ? r.condition.type : 'ALWAYS';
-        const condition: any = { type: t };
-        if (t === 'ANSWER_CONTAINS') { condition.question = str(r.condition.question, 120); condition.value = str(r.condition.value, 120); }
-        if (t === 'RECRUITER_CODE') condition.code = str(r.condition.code, 40);
-        if (t === 'SOURCE') condition.source = str(r.condition.source, 40);
-        return { id: key(r.id || r.name), name: str(r.name, 80) || 'Rule', enabled: r.enabled !== false, condition, addRoleIds: ids(r.addRoleIds), removeRoleIds: ids(r.removeRoleIds) };
+        const list = (Array.isArray(r.conditions) && r.conditions.length ? r.conditions : [r.condition || { type: 'ALWAYS' }]).slice(0, 8).map(cond);
+        return { id: key(r.id || r.name), name: str(r.name, 80) || 'Rule', enabled: r.enabled !== false, conditions: list, match: r.match === 'ANY' ? 'ANY' : 'ALL', stopAfter: Boolean(r.stopAfter), addRoleIds: ids(r.addRoleIds), removeRoleIds: ids(r.removeRoleIds) };
       });
       patch = { roleRules: { enabled: Boolean(b.enabled), rules } };
     } else if (section === 'reviewRooms') {
