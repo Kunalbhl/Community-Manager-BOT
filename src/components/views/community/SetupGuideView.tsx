@@ -2,10 +2,10 @@ import React, { useEffect, useState } from 'react';
 import { FeatureSwitches } from './FeatureSwitches';
 import { CheckCircle2, Circle, ChevronRight, RefreshCw, Server, Lock, ClipboardList, Mic, ShieldCheck, Ticket, PartyPopper, Plug } from 'lucide-react';
 
-const ICONS: Record<string, any> = { server: Server, secure: Lock, recruitment: ClipboardList, interviews: Mic, moderation: ShieldCheck, tickets: Ticket, community: PartyPopper, integrations: Plug };
+const ICONS: Record<string, any> = { welcome: PartyPopper, dashboard: ShieldCheck, server: Server, secure: Lock, recruitment: ClipboardList, interviews: Mic, moderation: ShieldCheck, tickets: Ticket, community: PartyPopper, integrations: Plug };
 
-interface Step { label: string; done: boolean; section: string; tab?: string; hint?: string; find?: string }
-interface Module { key: string; title: string; description: string; steps: Step[] }
+interface Step { label: string; done: boolean; section: string; tab?: string; hint?: string; find?: string; check?: boolean }
+interface Module { key: string; title: string; description: string; steps: Step[]; offFeatures?: string[] }
 
 /** Opens a dashboard section (and a tab inside it). */
 export function openSection(onNavigate: (s: string) => void, section: string, tab?: string, find?: string) {
@@ -94,7 +94,7 @@ export function SetupGuideView({ communityId, onNavigate }: { communityId: strin
   if (!d) return <div className="h-96 animate-pulse rounded-3xl bg-slate-100" />;
   const pct = Math.round((d.done / Math.max(1, d.total)) * 100);
   try { localStorage.setItem(`cm_setup_complete_${communityId}`, pct >= 100 ? '1' : '0'); window.dispatchEvent(new Event('cm:setup-progress')); } catch { /* ignore */ }
-  const next = d.modules.flatMap((m) => m.steps.map((s) => ({ ...s, module: m.title }))).find((s) => !s.done);
+  const next = d.modules.flatMap((m) => m.steps.map((s) => ({ ...s, module: m.title }))).find((s) => !s.done && !s.check);
 
   return (
     <div className="space-y-6" data-setup-guide>
@@ -121,14 +121,15 @@ export function SetupGuideView({ communityId, onNavigate }: { communityId: strin
       <div className="grid gap-5 lg:grid-cols-2 2xl:grid-cols-4">
         {d.modules.map((m, i) => {
           const I = ICONS[m.key] || Circle;
-          const done = m.steps.filter((s) => s.done).length;
-          const complete = done === m.steps.length;
+          const counted = m.steps.filter((s) => !s.check);
+          const done = counted.filter((s) => s.done).length;
+          const complete = counted.length > 0 && done === counted.length;
           return (
             <section key={m.key} className={`flex flex-col rounded-2xl border bg-white p-5 shadow-sm ${complete ? 'border-emerald-200' : 'border-slate-200'}`}>
               <div className="flex items-start gap-3">
                 <div className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${complete ? 'bg-emerald-50 text-emerald-600' : 'bg-indigo-50 text-indigo-600'}`}><I className="h-5 w-5" /></div>
                 <div className="min-w-0">
-                  <div className="text-xs font-semibold text-slate-400">Module {i + 1} · {done}/{m.steps.length}</div>
+                  <div className="text-xs font-semibold text-slate-400">Module {i + 1}{counted.length ? ` · ${done}/${counted.length}` : ''}</div>
                   <h2 className="text-lg font-bold text-slate-900">{m.title}</h2>
                   <p className="text-sm text-slate-500">{m.description}</p>
                 </div>
@@ -137,9 +138,9 @@ export function SetupGuideView({ communityId, onNavigate }: { communityId: strin
                 {m.steps.map((s) => (
                   <li key={s.label}>
                     <button onClick={() => openSection(onNavigate, s.section, s.tab, s.find)} className="group flex w-full items-start gap-2.5 rounded-lg px-2 py-2 text-left text-sm hover:bg-slate-50">
-                      {s.done ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" /> : <Circle className="mt-0.5 h-4 w-4 shrink-0 text-slate-300" />}
+                      {s.check ? <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-indigo-300" /> : s.done ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" /> : <Circle className="mt-0.5 h-4 w-4 shrink-0 text-slate-300" />}
                       <span className="min-w-0 flex-1">
-                        <span className={s.done ? 'text-slate-500' : 'font-medium text-slate-900'}>{s.label}</span>
+                        <span className={s.done && !s.check ? 'text-slate-500' : 'font-medium text-slate-900'}>{s.label}</span>
                         {s.hint && !s.done && <span className="block text-xs text-slate-400">{s.hint}</span>}
                       </span>
                       <ChevronRight className="mt-0.5 h-4 w-4 shrink-0 text-slate-300 group-hover:text-indigo-500" />
@@ -147,6 +148,11 @@ export function SetupGuideView({ communityId, onNavigate }: { communityId: strin
                   </li>
                 ))}
               </ol>
+              {!!m.offFeatures?.length && (
+                <button type="button" onClick={() => document.getElementById('feature-switches')?.scrollIntoView({ behavior: 'smooth', block: 'start' })} className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-left text-xs text-slate-600 hover:bg-indigo-50">
+                  <b>Not switched on:</b> {m.offFeatures.join(', ')}. <span className="font-semibold text-indigo-600">Choose your features ↑</span>
+                </button>
+              )}
             </section>
           );
         })}

@@ -46,7 +46,7 @@ export function FeatureSwitches({ communityId }: { communityId: string }) {
   const groups = all ? ['Core', 'Moderation', 'Community'] : ['Core'];
   const onCount = mods.filter((m) => m.enabled).length;
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+    <section id="feature-switches" className="scroll-mt-24 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
       <h2 className="text-base font-bold text-slate-900">Choose your features</h2>
       <p className="mt-1 text-sm text-slate-600">Everything starts off. Switch on only what you want. Turning a feature on creates the channels it needs, and turning it off never deletes anything.</p>
       {note && <p className={`mt-3 text-sm font-semibold ${note.ok ? 'text-emerald-700' : 'text-rose-700'}`}>{note.text}</p>}
