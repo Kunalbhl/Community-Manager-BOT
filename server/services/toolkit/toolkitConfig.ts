@@ -35,16 +35,31 @@ export interface TicketPanel {
 export interface WarningReason { key: string; label: string; points: number }
 export type PunishAction = 'TIMEOUT' | 'KICK' | 'BAN';
 export interface WarningThreshold { points: number; action: PunishAction; durationMinutes?: number }
+/** One test inside a role rule. `not` flips the result ("is not"). */
+export type RuleCondition = { not?: boolean } & (
+  | { type: 'ALWAYS' }
+  | { type: 'ANSWER_CONTAINS'; question: string; value: string }
+  | { type: 'ANSWER_EQUALS'; question: string; value: string }
+  | { type: 'RECRUITER_CODE'; code: string }
+  | { type: 'ANY_RECRUITER_CODE' }
+  | { type: 'CODE_PREFIX'; prefix: string }
+  | { type: 'SOURCE'; source: string }
+  | { type: 'SCORE_AT_LEAST'; percent: number }
+  | { type: 'ACCOUNT_AGE_DAYS'; days: number }
+  | { type: 'HAS_ROLE'; roleId: string }
+  | { type: 'RULE_MATCHED'; ruleId: string }
+);
 export interface RoleRule {
   id: string;
   name: string;
   enabled: boolean;
-  condition:
-    | { type: 'ALWAYS' }
-    | { type: 'ANSWER_CONTAINS'; question: string; value: string }
-    | { type: 'RECRUITER_CODE'; code: string }
-    | { type: 'ANY_RECRUITER_CODE' }
-    | { type: 'SOURCE'; source: string };
+  /** Old single condition, still read for rules saved before conditions[] existed. */
+  condition?: RuleCondition;
+  /** All of them (match ALL) or at least one (match ANY) must be true. */
+  conditions?: RuleCondition[];
+  match?: 'ALL' | 'ANY';
+  /** When this rule matches, the rules below it are ignored. */
+  stopAfter?: boolean;
   addRoleIds: string[];
   removeRoleIds: string[];
 }

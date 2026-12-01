@@ -5,7 +5,7 @@
  */
 import { applicationsRepository } from '../../repositories/index.js';
 import { logger } from '../../logging/logger.js';
-import { getToolkit, guildFor, isSnowflake, RoleRule } from './toolkitConfig.js';
+import { getToolkit, guildFor, isSnowflake, RoleRule, RuleCondition } from './toolkitConfig.js';
 
 function answersOf(app: any): { q: string; a: string }[] {
   const raw = app?.answers;
@@ -14,21 +14,68 @@ function answersOf(app: any): { q: string; a: string }[] {
   return [];
 }
 
-export function ruleMatches(rule: RoleRule, app: any): boolean {
-  const c: any = rule.condition || { type: 'ALWAYS' };
+/** What a rule may look at besides the application. */
+export interface RuleContext { memberRoleIds?: string[] | null; matched?: Set<string>; now?: number }
+
+/** Discord account creation time, from the user id (snowflake). */
+export function accountCreatedAt(userId: unknown): number | null {
+  try { return Number((BigInt(String(userId)) >> 22n) + 1420070400000n); } catch { return null; }
+}
+
+export function conditionsOf(rule: RoleRule): RuleCondition[] {
+  if (Array.isArray(rule.conditions) && rule.conditions.length) return rule.conditions;
+  return [rule.condition || { type: 'ALWAYS' }];
+}
+/** True when a rule needs the member to be in the server before it can be decided. */
+export function needsMember(rule: RoleRule): boolean { return conditionsOf(rule).some((c: any) => c.type === 'HAS_ROLE'); }
+
+export function conditionMatches(c: RuleCondition, app: any, ctx: RuleContext = {}): boolean {
+  const x: any = c;
   const code = String(app.recruiterCodeUsed || app.recruiterCode || '').toLowerCase();
-  switch (c.type) {
-    case 'ALWAYS': return true;
-    case 'ANY_RECRUITER_CODE': return Boolean(code);
-    case 'RECRUITER_CODE': return code === String(c.code || '').toLowerCase();
-    case 'SOURCE': return String(app.source || app.recruitmentSource || '').toLowerCase() === String(c.source || '').toLowerCase();
-    case 'ANSWER_CONTAINS': {
-      const q = String(c.question || '').toLowerCase();
-      const v = String(c.value || '').toLowerCase();
-      return answersOf(app).some((x) => (!q || x.q.toLowerCase().includes(q)) && x.a.toLowerCase().includes(v));
+  const say = (q: string) => answersOf(app).filter((a) => !q || a.q.toLowerCase().includes(q.toLowerCase()));
+  let r: boolean;
+  switch (x.type) {
+    case 'ALWAYS': r = true; break;
+    case 'ANY_RECRUITER_CODE': r = Boolean(code); break;
+    case 'RECRUITER_CODE': r = code === String(x.code || '').toLowerCase(); break;
+    case 'CODE_PREFIX': r = Boolean(x.prefix) && code.startsWith(String(x.prefix).toLowerCase()); break;
+    case 'SOURCE': r = String(app.source || app.recruitmentSource || '').toLowerCase() === String(x.source || '').toLowerCase(); break;
+    case 'ANSWER_CONTAINS': r = say(String(x.question || '')).some((a) => a.a.toLowerCase().includes(String(x.value || '').toLowerCase())); break;
+    case 'ANSWER_EQUALS': r = say(String(x.question || '')).some((a) => a.a.trim().toLowerCase() === String(x.value || '').trim().toLowerCase()); break;
+    case 'SCORE_AT_LEAST': r = typeof app.screeningScore === 'number' && app.screeningScore >= Number(x.percent || 0); break;
+    case 'ACCOUNT_AGE_DAYS': {
+      const made = accountCreatedAt(app.applicantDiscordUserId || app.applicantDiscordId);
+      r = made !== null && ((ctx.now ?? Date.now()) - made) / 86_400_000 >= Number(x.days || 0);
+      break;
     }
-    default: return false;
+    case 'HAS_ROLE': r = Boolean(ctx.memberRoleIds?.includes(String(x.roleId))); break;
+    case 'RULE_MATCHED': r = Boolean(ctx.matched?.has(String(x.ruleId))); break;
+    default: r = false;
   }
+  return x.not ? !r : r;
+}
+
+export function ruleMatches(rule: RoleRule, app: any, ctx: RuleContext = {}): boolean {
+  const list = conditionsOf(rule);
+  return rule.match === 'ANY' ? list.some((c) => conditionMatches(c, app, ctx)) : list.every((c) => conditionMatches(c, app, ctx));
+}
+
+/**
+ * Goes through the rules from top to bottom. A rule can depend on earlier rules ("another rule matched"),
+ * and a rule marked "stop here" ends the list when it matches.
+ */
+export function evaluateRules(rules: RoleRule[], app: any, ctx: RuleContext = {}): { rule: RoleRule; matched: boolean; stopped?: boolean }[] {
+  const matched = new Set<string>();
+  const out: { rule: RoleRule; matched: boolean; stopped?: boolean }[] = [];
+  let stopped = false;
+  for (const rule of rules) {
+    if (!rule.enabled) { out.push({ rule, matched: false }); continue; }
+    if (stopped) { out.push({ rule, matched: false, stopped: true }); continue; }
+    const ok = ruleMatches(rule, app, { ...ctx, matched });
+    if (ok) { matched.add(rule.id); if (rule.stopAfter) stopped = true; }
+    out.push({ rule, matched: ok });
+  }
+  return out;
 }
 
 export const roleRules = {
@@ -38,12 +85,19 @@ export const roleRules = {
     const out = { applied: [] as string[], pending: false, errors: [] as string[] };
     if (!app) return out;
     const cfg = (await getToolkit(app.communityId)).roleRules;
-    const rules = cfg.enabled ? cfg.rules.filter((r) => r.enabled && ruleMatches(r, app)) : [];
-    if (!rules.length) return out;
+    if (!cfg.enabled || !cfg.rules.some((r) => r.enabled)) return out;
 
     const guild = await guildFor(app.communityId);
     const userId = app.applicantDiscordUserId || app.applicantDiscordId;
     const member = guild && isSnowflake(userId) ? await guild.members.fetch(userId).catch(() => null) : null;
+    const decided = evaluateRules(cfg.rules, app, { memberRoleIds: member ? Array.from(member.roles.cache.keys()) : null });
+    // Rules that look at the member's current roles cannot be decided until they have joined.
+    if (!member && decided.some((d) => d.rule.enabled && needsMember(d.rule))) {
+      await applicationsRepository.update(applicationId, { pendingRoleRules: true } as any).catch(() => undefined);
+      return { ...out, pending: true };
+    }
+    const rules = decided.filter((d) => d.matched).map((d) => d.rule);
+    if (!rules.length) return out;
     if (!member) {
       await applicationsRepository.update(applicationId, { pendingRoleRules: true } as any).catch(() => undefined);
       return { ...out, pending: true };
@@ -74,6 +128,11 @@ export const roleRules = {
     const app: any = await applicationsRepository.getById(applicationId);
     if (!app) return [];
     const cfg = (await getToolkit(app.communityId)).roleRules;
-    return cfg.rules.map((r) => ({ id: r.id, name: r.name, enabled: r.enabled, matches: ruleMatches(r, app) }));
+    const guild = await guildFor(app.communityId);
+    const userId = app.applicantDiscordUserId || app.applicantDiscordId;
+    const member = guild && isSnowflake(userId) ? await guild.members.fetch(userId).catch(() => null) : null;
+    return evaluateRules(cfg.rules, app, { memberRoleIds: member ? Array.from(member.roles.cache.keys()) : null })
+      .map((d) => ({ id: d.rule.id, name: d.rule.name, enabled: d.rule.enabled, matches: d.matched, skippedByStop: Boolean(d.stopped) }));
   },
+
 };
