@@ -27,10 +27,32 @@ export function scrollToHeading(text: string) {
       .find((e) => visible(e) && (exact ? norm(e.textContent || '').startsWith(want) : norm(e.textContent || '').includes(want)));
     const hit = pick('h1, h2, h3, h4', true) || pick('.font-bold, .font-black, .font-semibold, label', true) || pick('h1, h2, h3, h4, button', false);
     if (hit) {
-      const box = (hit.closest('section, .rounded-2xl, .rounded-xl') as HTMLElement) || hit;
-      box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      // The exact box that holds the text (not the whole card), so the highlight shows precisely what to fill in.
+      const box = (hit.closest('section, .rounded-2xl, .rounded-xl, .rounded-lg') as HTMLElement) || hit;
+      box.style.scrollMarginTop = '120px'; // keep clear of the sticky top bar and tab strip
+      const align = (smooth: boolean) => {
+        const tall = box.getBoundingClientRect().height > window.innerHeight * 0.7;
+        box.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: tall ? 'start' : 'center' });
+      };
+      align(true);
       box.classList.add('ring-4', 'ring-indigo-300', 'transition');
-      setTimeout(() => box.classList.remove('ring-4', 'ring-indigo-300'), 2500);
+      setTimeout(() => box.classList.remove('ring-4', 'ring-indigo-300'), 3500);
+      // Screens load their data after opening and push things around. Keep the box in place for a few seconds,
+      // unless the person starts scrolling themselves.
+      let touched = false;
+      const stop = () => { touched = true; };
+      const evs = ['wheel', 'touchstart', 'keydown', 'mousedown'] as const;
+      evs.forEach((e) => window.addEventListener(e, stop, { passive: true, once: true }));
+      let last = -1; const until = Date.now() + 4500;
+      const keep = () => {
+        if (touched || Date.now() > until || !box.isConnected) { evs.forEach((e) => window.removeEventListener(e, stop)); return; }
+        const r = box.getBoundingClientRect();
+        const want = r.height > window.innerHeight * 0.7 ? 120 : (window.innerHeight - r.height) / 2;
+        if (last >= 0 && Math.abs(r.top - want) > 40 && Math.abs(r.top - last) < 1) align(false);
+        last = Math.round(r.top);
+        setTimeout(keep, 350);
+      };
+      setTimeout(keep, 900);
       return;
     }
     if (Date.now() - started < 8000) setTimeout(tick, 200);

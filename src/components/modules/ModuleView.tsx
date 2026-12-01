@@ -171,7 +171,10 @@ export function ModuleView({ module, ctx }: { module: ModuleDef; ctx: ModuleCtx 
     return module.tabs.some((x) => x.id === t) ? (t as string) : module.tabs[0].id;
   };
   const [tab, setTab] = useState(pick);
-  useEffect(() => { setTab(pick()); }, [module.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Only re-pick when the module really changes. Running this on first mount threw away the tab the setup
+  // guide had just asked for (the first pick already used it) and fell back to the first tab of the module.
+  const shownModule = React.useRef(module.id);
+  useEffect(() => { if (shownModule.current === module.id) return; shownModule.current = module.id; setTab(pick()); }, [module.id]); // eslint-disable-line react-hooks/exhaustive-deps
   // Keep the open tab in the address so a reload comes back to it.
   useEffect(() => {
     try {
