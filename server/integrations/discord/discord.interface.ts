@@ -39,7 +39,7 @@ export interface IDiscordService {
   connect(): Promise<boolean>;
   disconnect(): Promise<void>;
   sendDM(discordUserId: string, content: string): Promise<DiscordMessageResult>;
-  sendChannelMessage(channelId: string, content: string, options?: { guildId?: string }): Promise<DiscordMessageResult>;
+  sendChannelMessage(channelId: string, content: string, options?: { guildId?: string; files?: { name: string; data: Buffer }[] }): Promise<DiscordMessageResult>;
   editChannelMessage(channelId: string, messageId: string, content: string, options?: { guildId?: string; allowedMentions?: any }): Promise<DiscordMessageResult>;
   fetchChannelMessage(channelId: string, messageId: string, options?: { guildId?: string }): Promise<{ success: boolean; messageId?: string; content?: string; error?: string }>;
   assignRole(guildId: string, discordUserId: string, roleId: string): Promise<{ success: boolean; error?: string }>;

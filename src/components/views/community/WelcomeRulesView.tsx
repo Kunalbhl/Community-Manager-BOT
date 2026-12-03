@@ -75,6 +75,7 @@ export function WelcomeRulesView({ communityId }: { communityId: string }) {
               {!cfg.welcomeChannelId && <div className="mt-2 text-xs text-slate-600">No channel yet. <button type="button" className="font-bold text-indigo-700 underline" onClick={async () => { try { const r = await toolkitApi('/provision', 'POST', { kind: 'welcome' }); setMsg({ ok: !r.errors?.length, text: r.errors?.length ? r.errors[0] : 'Welcome channel ready. Reloading…' }); if (!r.errors?.length) load(); } catch (e: any) { setMsg({ ok: false, text: e.message }); } }}>Create it for me</button> (reuses an existing welcome channel first; needs Manage Channels)</div>}
             </label>
             <TemplateField label="Message" value={cfg.serverWelcomeMessage || ''} onChange={(v) => set({ serverWelcomeMessage: v })} vars={WELCOME_VARS} braces="double" rows={3} />
+            <WelcomeCardEditor communityId={communityId} card={cfg.welcomeCard || {}} onChange={(c: any) => set({ welcomeCard: c })} />
           </Row>
           <Row title="Send a private welcome (DM)" hint="Only the new member sees it. Good for first steps and useful links." on={!!cfg.enablePersonalDm} onToggle={(v) => set({ enablePersonalDm: v })}>
             <TemplateField label="Message" value={cfg.personalWelcomeMessage || ''} onChange={(v) => set({ personalWelcomeMessage: v })} vars={WELCOME_VARS} braces="double" rows={3} />
@@ -132,5 +133,30 @@ function BotRoleCard({ communityId }: { communityId: string }) {
         </div>
       )}
     </Card>
+  );
+}
+
+
+/** The welcome picture: avatar, "<name> just joined the server" and the member number, with a live preview. */
+function WelcomeCardEditor({ communityId, card, onChange }: { communityId: string; card: any; onChange: (c: any) => void }) {
+  const set = (p: any) => onChange({ ...card, ...p });
+  const [nonce, setNonce] = useState(0);
+  const q = new URLSearchParams({ communityId, title: card.title || '{{memberName}} just joined the server', subtitle: card.subtitle ?? 'Member #{{memberCount}}', bg: card.bgColor || '#0b0d12', accent: card.accentColor || '#ffffff', text: card.textColor || '#ffffff', ...(card.backgroundUrl ? { image: card.backgroundUrl } : {}), v: String(nonce) });
+  useEffect(() => { const t = setTimeout(() => setNonce((n) => n + 1), 600); return () => clearTimeout(t); }, [card.title, card.subtitle, card.bgColor, card.accentColor, card.textColor, card.backgroundUrl]); // eslint-disable-line react-hooks/exhaustive-deps
+  const color = (label: string, key: string, d: string) => <label className="text-sm font-semibold text-slate-700">{label}<input type="color" className="mt-1 block h-9 w-full cursor-pointer rounded-lg border border-slate-300 bg-white p-1" value={card[key] || d} onChange={(e) => set({ [key]: e.target.value })} /></label>;
+  return (
+    <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
+      <label className="flex items-center gap-2 text-sm font-bold text-slate-900"><input type="checkbox" checked={!!card.enabled} onChange={(e) => set({ enabled: e.target.checked })} />Add a welcome picture <span className="font-normal text-slate-500">· the member’s avatar, their name and their member number</span></label>
+      {card.enabled && <div className="mt-4 grid gap-4 lg:grid-cols-2">
+        <div className="space-y-3">
+          <label className="block text-sm font-semibold text-slate-700">Big text<input className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" value={card.title ?? '{{memberName}} just joined the server'} maxLength={120} onChange={(e) => set({ title: e.target.value })} /></label>
+          <label className="block text-sm font-semibold text-slate-700">Small text<input className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" value={card.subtitle ?? 'Member #{{memberCount}}'} maxLength={120} onChange={(e) => set({ subtitle: e.target.value })} /></label>
+          <p className="text-xs text-slate-500">You can use <code>{'{{memberName}}'}</code>, <code>{'{{memberCount}}'}</code> and <code>{'{{communityName}}'}</code>.</p>
+          <div className="grid grid-cols-3 gap-3">{color('Background', 'bgColor', '#0b0d12')}{color('Ring', 'accentColor', '#ffffff')}{color('Text', 'textColor', '#ffffff')}</div>
+          <label className="block text-sm font-semibold text-slate-700">Background picture <span className="font-normal text-slate-500">· optional, a link starting with https://</span><input className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" value={card.backgroundUrl || ''} placeholder="https://…/banner.png" onChange={(e) => set({ backgroundUrl: e.target.value.trim() })} /></label>
+        </div>
+        <div><div className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-400">Preview</div><img alt="Welcome picture preview" className="w-full rounded-lg border border-slate-200 bg-black" src={`/api/v1/community/welcome-card/preview?${q}`} /></div>
+      </div>}
+    </div>
   );
 }

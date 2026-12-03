@@ -406,7 +406,19 @@ export class WelcomeOnboardingService {
           for (const r of roles) serverText = serverText.split(`@${r.name}`).join(`<@&${r.id}>`);
         }
       } catch { /* keep plain text */ }
-      const chanRes = await discordService.sendChannelMessage(config.welcomeChannelId, serverText);
+      let files: { name: string; data: Buffer }[] | undefined;
+      const card = (config as any).welcomeCard;
+      if (card?.enabled) {
+        try {
+          const { renderWelcomeCard, fillCard, DEFAULT_CARD } = await import('./welcomeCard.service.js');
+          const comm2: any = await communitiesRepository.getById(communityId);
+          const g2: any = discordService.getGuild(comm2?.discordGuildId || comm2?.guildId);
+          const m2: any = g2 ? await g2.members.fetch(applicantDiscordUserId).catch(() => null) : null;
+          const v = { memberName: m2?.displayName || applicantUsername, memberCount, communityName };
+          files = [{ name: 'welcome.png', data: await renderWelcomeCard({ name: v.memberName, avatarUrl: m2?.displayAvatarURL?.({ extension: 'png', size: 256 }), title: fillCard(card.title || DEFAULT_CARD.title, v), subtitle: fillCard(card.subtitle ?? DEFAULT_CARD.subtitle, v), bgColor: card.bgColor, accentColor: card.accentColor, textColor: card.textColor, backgroundUrl: card.backgroundUrl }) }];
+        } catch { /* the text welcome still goes out */ }
+      }
+      const chanRes = await discordService.sendChannelMessage(config.welcomeChannelId, serverText, files ? { files } : undefined);
       if (chanRes.success) {
         serverWelcomeStatus = 'SENT';
       } else {

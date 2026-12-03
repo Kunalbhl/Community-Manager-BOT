@@ -102,6 +102,7 @@ import {
   acknowledgeRules,
   getMemberJourneyStatus,
   retryOnboardingOperations,
+  previewWelcomeCard,
 } from '../controllers/welcome.controller.js';
 import { listUsers, getUser, updateUserRole } from '../controllers/users.controller.js';
 import {
@@ -616,6 +617,7 @@ router.get('/community', listCommunities);
 router.get('/community/welcome-config', getWelcomeConfig);
 router.put('/community/welcome-config', updateWelcomeConfig);
 router.patch('/community/welcome-config', updateWelcomeConfig);
+router.get('/community/welcome-card/preview', previewWelcomeCard);
 router.get('/community/welcome-audits', getWelcomeAuditHistory);
 router.post('/community/welcome-preview', previewWelcomeMessages);
 router.get('/community/setup-status', getSetupStatus);
