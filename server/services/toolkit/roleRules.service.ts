@@ -49,7 +49,7 @@ export function conditionMatches(c: RuleCondition, app: any, ctx: RuleContext = 
       break;
     }
     case 'HAS_ROLE': r = Boolean(ctx.memberRoleIds?.includes(String(x.roleId))); break;
-    case 'RULE_MATCHED': r = Boolean(ctx.matched?.has(String(x.ruleId))); break;
+    case 'RULE_MATCHED': r = x.ruleId ? Boolean(ctx.matched?.has(String(x.ruleId))) : Boolean(ctx.matched && ctx.matched.size > 0); break;
     default: r = false;
   }
   return x.not ? !r : r;

@@ -136,7 +136,7 @@ export async function saveToolkitSectionHandler(req: Request, res: Response) {
         if (t === 'SCORE_AT_LEAST') o.percent = int(c.percent, 0, 100, 70);
         if (t === 'ACCOUNT_AGE_DAYS') o.days = int(c.days, 0, 3650, 7);
         if (t === 'HAS_ROLE') o.roleId = isSnowflake(c.roleId) ? c.roleId : '';
-        if (t === 'RULE_MATCHED') o.ruleId = key(c.ruleId || '');
+        if (t === 'RULE_MATCHED') o.ruleId = c.ruleId ? key(c.ruleId) : '';
         return o;
       };
       const rules = (Array.isArray(b.rules) ? b.rules : []).slice(0, 50).map((r: any) => {

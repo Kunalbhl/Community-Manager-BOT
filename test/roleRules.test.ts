@@ -10,4 +10,5 @@ assert.deepEqual(m([{ ...base, id: 'a', name: 'a', conditions: [{ type: 'ANSWER_
 assert.deepEqual(m([{ ...base, id: 'a', name: 'a', stopAfter: true, conditions: [{ type: 'ALWAYS' }] }, { ...base, id: 'b', name: 'b', conditions: [{ type: 'ALWAYS' }] }]), [true, false]);
 assert.deepEqual(m([{ ...base, id: 'a', name: 'a', conditions: [{ type: 'HAS_ROLE', roleId: '1', not: true }] }], { memberRoleIds: ['1'] }), [false]);
 assert.deepEqual(m([{ ...base, id: 'a', name: 'a', conditions: [{ type: 'ACCOUNT_AGE_DAYS', days: 30 }] }]), [true]);
+assert.deepEqual(m([{ ...base, id: 'a', name: 'a', conditions: [{ type: 'ANY_RECRUITER_CODE', not: true }] }, { ...base, id: 'b', name: 'b', conditions: [{ type: 'RULE_MATCHED', ruleId: '', not: true }] }]), [false, true]);
 console.log('roleRules ok');

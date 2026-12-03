@@ -414,32 +414,45 @@ function WarningsTab({ api, cfg, onSave, communityId }: { api: any; cfg: any; on
 /* ------------------------------------------------------------------ */
 /* Role rules                                                          */
 /* ------------------------------------------------------------------ */
-const CONDITIONS: [string, string][] = [
-  ['ALWAYS', 'Everyone approved'],
-  ['ANY_RECRUITER_CODE', 'Used a recruiter code'],
-  ['RECRUITER_CODE', 'Used this recruiter code'],
-  ['CODE_PREFIX', 'Recruiter code starts with'],
-  ['SOURCE', 'Found us through'],
-  ['ANSWER_CONTAINS', 'An answer contains'],
-  ['ANSWER_EQUALS', 'An answer is exactly'],
-  ['SCORE_AT_LEAST', 'Quiz score is at least (%)'],
-  ['ACCOUNT_AGE_DAYS', 'Discord account is at least (days) old'],
-  ['HAS_ROLE', 'Already has the role'],
-  ['RULE_MATCHED', 'Another rule above already ran'],
+/** Each choice reads as a plain sentence; the "not" version is its own choice, so there is no Yes/Not dropdown. */
+const CHOICES: { key: string; type: string; not: boolean; label: string; field?: string; ph?: string; kind?: 'text' | 'number' | 'role' | 'question' }[] = [
+  { key: 'ANY_RECRUITER_CODE', type: 'ANY_RECRUITER_CODE', not: false, label: 'Used a recruiter code' },
+  { key: '!ANY_RECRUITER_CODE', type: 'ANY_RECRUITER_CODE', not: true, label: 'Did not use a recruiter code' },
+  { key: 'RECRUITER_CODE', type: 'RECRUITER_CODE', not: false, label: 'Used this recruiter code', field: 'code', ph: 'code' },
+  { key: '!RECRUITER_CODE', type: 'RECRUITER_CODE', not: true, label: 'Did not use this recruiter code', field: 'code', ph: 'code' },
+  { key: 'CODE_PREFIX', type: 'CODE_PREFIX', not: false, label: 'Recruiter code starts with', field: 'prefix', ph: 'e.g. DONS' },
+  { key: 'SOURCE', type: 'SOURCE', not: false, label: 'Found us through', field: 'source', ph: 'e.g. website' },
+  { key: '!SOURCE', type: 'SOURCE', not: true, label: 'Did not find us through', field: 'source', ph: 'e.g. website' },
+  { key: 'ANSWER_CONTAINS', type: 'ANSWER_CONTAINS', not: false, label: 'An answer contains', field: 'value', ph: 'word', kind: 'question' },
+  { key: '!ANSWER_CONTAINS', type: 'ANSWER_CONTAINS', not: true, label: 'No answer contains', field: 'value', ph: 'word', kind: 'question' },
+  { key: 'ANSWER_EQUALS', type: 'ANSWER_EQUALS', not: false, label: 'An answer is exactly', field: 'value', ph: 'answer', kind: 'question' },
+  { key: 'SCORE_AT_LEAST', type: 'SCORE_AT_LEAST', not: false, label: 'Quiz score is at least (%)', field: 'percent', ph: '70', kind: 'number' },
+  { key: '!SCORE_AT_LEAST', type: 'SCORE_AT_LEAST', not: true, label: 'Quiz score is below (%)', field: 'percent', ph: '70', kind: 'number' },
+  { key: 'ACCOUNT_AGE_DAYS', type: 'ACCOUNT_AGE_DAYS', not: false, label: 'Discord account is older than (days)', field: 'days', ph: '7', kind: 'number' },
+  { key: '!ACCOUNT_AGE_DAYS', type: 'ACCOUNT_AGE_DAYS', not: true, label: 'Discord account is newer than (days)', field: 'days', ph: '7', kind: 'number' },
+  { key: 'HAS_ROLE', type: 'HAS_ROLE', not: false, label: 'Already has the role', field: 'roleId', kind: 'role' },
+  { key: '!HAS_ROLE', type: 'HAS_ROLE', not: true, label: 'Does not have the role', field: 'roleId', kind: 'role' },
+  { key: 'RULE_MATCHED', type: 'RULE_MATCHED', not: false, label: 'A rule above already applied' },
+  { key: '!RULE_MATCHED', type: 'RULE_MATCHED', not: true, label: 'No rule above applied' },
 ];
-const condOf = (r: any): any[] => (r.conditions?.length ? r.conditions : [r.condition || { type: 'ALWAYS' }]);
+const choiceOf = (x: any) => CHOICES.find((c) => c.type === x.type && c.not === Boolean(x.not)) || CHOICES[0];
+/** "Everyone" = no conditions. A rule saved with only "everyone approved" shows as no conditions. */
+const condOf = (r: any): any[] => (r.conditions?.length ? r.conditions : [r.condition || { type: 'ALWAYS' }]).filter((x: any) => x.type !== 'ALWAYS');
 
 function RoleRulesTab({ cfg, res, onSave }: { cfg: any; res: Resources; onSave: (v: any) => Promise<void> }) {
   const [c, setC] = useState(() => ({ ...cfg, rules: (cfg.rules || []).map((r: any) => ({ ...r, conditions: condOf(r) })) }));
   const setRule = (i: number, p: any) => setC({ ...c, rules: c.rules.map((r: any, n: number) => (n === i ? { ...r, ...p } : r)) });
   const setCond = (i: number, j: number, p: any) => setRule(i, { conditions: c.rules[i].conditions.map((x: any, n: number) => (n === j ? { ...x, ...p } : x)) });
   const move = (i: number, d: number) => { const rules = [...c.rules]; const k = i + d; if (k < 0 || k >= rules.length) return; [rules[i], rules[k]] = [rules[k], rules[i]]; setC({ ...c, rules }); };
-  const f = (i: number, j: number, x: any, k: string, ph: string, type = 'text') => <input type={type} className={`${input} min-w-[10rem] flex-1`} placeholder={ph} value={x[k] ?? ''} onChange={(e) => setCond(i, j, { [k]: type === 'number' ? Number(e.target.value) : e.target.value })} />;
+  const roleName = (id: string) => '@' + (res.roles.find((o: any) => o.id === id)?.name || 'role');
+  const names = (ids: string[]) => (ids || []).map(roleName).join(', ');
+  const sel = 'rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm';
+  const save = () => onSave({ ...c, rules: c.rules.map((r: any) => ({ ...r, conditions: r.conditions.length ? r.conditions : [{ type: 'ALWAYS' }] })) });
   return (
-    <Card title="Role rules on approval" desc="When an application is approved, rules run from top to bottom. Each rule says who it is for, which roles to give and which to take away. If the person hasn’t joined yet, rules run when they join."
+    <Card title="Role rules on approval" desc="When someone is approved, these rules run from top to bottom. Each rule: who it is for → roles to give → roles to take away."
       right={<div className="flex items-center gap-3"><Toggle on={c.enabled} onChange={(v) => setC({ ...c, enabled: v })} label={c.enabled ? 'On' : 'Off'} />
-        <button className={ghost} onClick={() => setC({ ...c, rules: [...c.rules, { id: '', name: 'New rule', enabled: true, conditions: [{ type: 'ALWAYS' }], match: 'ALL', addRoleIds: [], removeRoleIds: [] }] })}><Plus className="h-4 w-4" /> Add rule</button></div>}>
-      {!c.rules.length && <p className="mb-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-500">No rules yet. Example: “Everyone approved” → give <b>@Member</b>, take away <b>@Applicant</b>. Then add a second rule “Used a recruiter code” → give <b>@Recruited</b>.</p>}
+        <button className={ghost} onClick={() => setC({ ...c, rules: [...c.rules, { id: '', name: 'New rule', enabled: true, conditions: [], match: 'ALL', addRoleIds: [], removeRoleIds: [] }] })}><Plus className="h-4 w-4" /> Add rule</button></div>}>
+      {!c.rules.length && <p className="mb-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-500">No rules yet. Start with: everyone approved → give <b>@Member</b>, take away <b>@Applicant</b>.</p>}
       <div className="space-y-4">
         {c.rules.map((r: any, i: number) => (
           <div key={i} className="rounded-xl border border-slate-200 p-5">
@@ -448,63 +461,64 @@ function RoleRulesTab({ cfg, res, onSave }: { cfg: any; res: Resources; onSave: 
               <input className={`${input} max-w-xs font-semibold`} value={r.name} onChange={(e) => setRule(i, { name: e.target.value })} />
               <Toggle on={r.enabled} onChange={(v) => setRule(i, { enabled: v })} label={r.enabled ? 'Enabled' : 'Disabled'} />
               <div className="ml-auto flex items-center gap-1">
-                <button className="rounded-lg px-2 py-1 text-slate-400 hover:bg-slate-100" onClick={() => move(i, -1)} aria-label="Move up" disabled={i === 0}>↑</button>
-                <button className="rounded-lg px-2 py-1 text-slate-400 hover:bg-slate-100" onClick={() => move(i, 1)} aria-label="Move down" disabled={i === c.rules.length - 1}>↓</button>
+                <button className="rounded-lg px-2 py-1 text-slate-400 hover:bg-slate-100 disabled:opacity-30" onClick={() => move(i, -1)} aria-label="Move up" disabled={i === 0}>↑</button>
+                <button className="rounded-lg px-2 py-1 text-slate-400 hover:bg-slate-100 disabled:opacity-30" onClick={() => move(i, 1)} aria-label="Move down" disabled={i === c.rules.length - 1}>↓</button>
                 <button className="rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600" onClick={() => setC({ ...c, rules: c.rules.filter((_: any, n: number) => n !== i) })} aria-label="Delete rule"><Trash2 className="h-4 w-4" /></button>
               </div>
             </div>
+
+            <div className="mt-4 rounded-lg bg-indigo-50 px-4 py-2.5 text-sm text-indigo-900">
+              {r.conditions.length ? 'Some approved people' : 'Everyone approved'} → {r.addRoleIds.length ? <>gets <b>{names(r.addRoleIds)}</b></> : 'gets no roles'}{r.removeRoleIds.length ? <>, loses <b>{names(r.removeRoleIds)}</b></> : ''}.
+            </div>
+
             <div className="mt-4 text-sm font-medium text-slate-700">
-              <div className="mb-2 flex flex-wrap items-center gap-2">
-                Run this rule when
-                {r.conditions.length > 1 && (
-                  <select style={{ width: "auto" }} className={input} value={r.match || 'ALL'} onChange={(e) => setRule(i, { match: e.target.value })}>
-                    <option value="ALL">all of these are true</option><option value="ANY">any one of these is true</option>
-                  </select>
-                )}
-              </div>
-              <div className="space-y-2">
-                {r.conditions.map((x: any, j: number) => (
-                  <div key={j} className="flex flex-wrap items-center gap-2">
-                    {x.type !== 'ALWAYS' && (
-                      <select style={{ width: "auto" }} className={input} value={x.not ? 'no' : 'yes'} onChange={(e) => setCond(i, j, { not: e.target.value === 'no' })}>
-                        <option value="yes">Yes:</option><option value="no">Not:</option>
-                      </select>
-                    )}
-                    <select style={{ width: "auto" }} className={input} value={x.type} onChange={(e) => setCond(i, j, { type: e.target.value, not: e.target.value === 'ALWAYS' ? false : x.not })}>
-                      {CONDITIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-                    </select>
-                    {(x.type === 'ANSWER_CONTAINS' || x.type === 'ANSWER_EQUALS') && (<>{f(i, j, x, 'question', 'Question (optional)')}{f(i, j, x, 'value', 'Answer')}</>)}
-                    {x.type === 'RECRUITER_CODE' && f(i, j, x, 'code', 'Recruiter code')}
-                    {x.type === 'CODE_PREFIX' && f(i, j, x, 'prefix', 'e.g. DONS')}
-                    {x.type === 'SOURCE' && f(i, j, x, 'source', 'e.g. website')}
-                    {x.type === 'SCORE_AT_LEAST' && f(i, j, x, 'percent', '70', 'number')}
-                    {x.type === 'ACCOUNT_AGE_DAYS' && f(i, j, x, 'days', '7', 'number')}
-                    {x.type === 'HAS_ROLE' && (
-                      <select style={{ width: "auto" }} className={input} value={x.roleId || ''} onChange={(e) => setCond(i, j, { roleId: e.target.value })}>
-                        <option value="">Pick a role…</option>{res.roles.map((o: any) => <option key={o.id} value={o.id}>@{o.name}</option>)}
-                      </select>
-                    )}
-                    {x.type === 'RULE_MATCHED' && (
-                      <select style={{ width: "auto" }} className={input} value={x.ruleId || ''} onChange={(e) => setCond(i, j, { ruleId: e.target.value })}>
-                        <option value="">Pick a rule…</option>{c.rules.slice(0, i).map((o: any, n: number) => <option key={n} value={o.id || ''} disabled={!o.id}>{o.name}{o.id ? '' : ' (save first)'}</option>)}
-                      </select>
-                    )}
-                    {r.conditions.length > 1 && <button className="rounded-lg p-1.5 text-slate-400 hover:text-rose-600" onClick={() => setRule(i, { conditions: r.conditions.filter((_: any, n: number) => n !== j) })} aria-label="Remove condition"><Trash2 className="h-3.5 w-3.5" /></button>}
+              <div className="mb-2">1 · Who is this for?</div>
+              {!r.conditions.length ? (
+                <p className="text-sm font-normal text-slate-600">Everyone who is approved. <button className="font-semibold text-indigo-600 hover:underline" onClick={() => setRule(i, { conditions: [{ type: 'ANY_RECRUITER_CODE' }] })}>Only some people…</button></p>
+              ) : (
+                <div className="space-y-2">
+                  {r.conditions.length > 1 && (
+                    <div className="flex items-center gap-2 text-sm font-normal">Must match
+                      <div className="inline-flex overflow-hidden rounded-lg border border-slate-200">
+                        {([['ALL', 'all'], ['ANY', 'any one']] as const).map(([v, l]) => <button key={v} className={`px-3 py-1.5 text-xs font-semibold ${(r.match || 'ALL') === v ? 'bg-indigo-600 text-white' : 'bg-white text-slate-600'}`} onClick={() => setRule(i, { match: v })}>{l}</button>)}
+                      </div> of these:
+                    </div>
+                  )}
+                  {r.conditions.map((x: any, j: number) => {
+                    const ch = choiceOf(x);
+                    return (
+                      <div key={j} className="flex flex-wrap items-center gap-2 font-normal">
+                        <select className={sel} value={ch.key} onChange={(e) => { const n = CHOICES.find((k) => k.key === e.target.value)!; setCond(i, j, { type: n.type, not: n.not }); }}>
+                          {CHOICES.map((k) => <option key={k.key} value={k.key}>{k.label}</option>)}
+                        </select>
+                        {ch.kind === 'question' && <input className={`${sel} w-40`} placeholder="Question (optional)" value={x.question ?? ''} onChange={(e) => setCond(i, j, { question: e.target.value })} />}
+                        {ch.kind === 'role' ? (
+                          <select className={sel} value={x.roleId || ''} onChange={(e) => setCond(i, j, { roleId: e.target.value })}><option value="">Pick a role…</option>{res.roles.map((o: any) => <option key={o.id} value={o.id}>@{o.name}</option>)}</select>
+                        ) : ch.field && (
+                          <input type={ch.kind === 'number' ? 'number' : 'text'} className={`${sel} w-40`} placeholder={ch.ph} value={x[ch.field] ?? ''} onChange={(e) => setCond(i, j, { [ch.field!]: ch.kind === 'number' ? Number(e.target.value) : e.target.value })} />
+                        )}
+                        <button className="rounded-lg p-1.5 text-slate-400 hover:text-rose-600" onClick={() => setRule(i, { conditions: r.conditions.filter((_: any, n: number) => n !== j) })} aria-label="Remove"><Trash2 className="h-3.5 w-3.5" /></button>
+                      </div>
+                    );
+                  })}
+                  <div className="flex gap-4 text-xs font-semibold">
+                    {r.conditions.length < 8 && <button className="text-indigo-600 hover:underline" onClick={() => setRule(i, { conditions: [...r.conditions, { type: 'ANY_RECRUITER_CODE' }] })}>+ Add another</button>}
+                    <button className="text-slate-500 hover:underline" onClick={() => setRule(i, { conditions: [] })}>Back to everyone</button>
                   </div>
-                ))}
-              </div>
-              {r.conditions.length < 8 && <button className="mt-2 text-xs font-semibold text-indigo-600 hover:underline" onClick={() => setRule(i, { conditions: [...r.conditions, { type: 'ANY_RECRUITER_CODE' }] })}>+ Add another condition</button>}
+                </div>
+              )}
             </div>
+
             <div className="mt-4 grid gap-4 lg:grid-cols-2">
-              <div className="text-sm font-medium text-slate-700">Give roles<div className="mt-2"><MultiPick options={res.roles} value={r.addRoleIds} onChange={(v) => setRule(i, { addRoleIds: v })} placeholder="Add a role" prefix="@" /></div></div>
-              <div className="text-sm font-medium text-slate-700">Take away roles<div className="mt-2"><MultiPick options={res.roles} value={r.removeRoleIds} onChange={(v) => setRule(i, { removeRoleIds: v })} placeholder="Add a role" prefix="@" /></div></div>
+              <div className="text-sm font-medium text-slate-700">2 · Give these roles<div className="mt-2"><MultiPick options={res.roles} value={r.addRoleIds} onChange={(v) => setRule(i, { addRoleIds: v })} placeholder="Add a role" prefix="@" /></div></div>
+              <div className="text-sm font-medium text-slate-700">3 · Take away these roles<div className="mt-2"><MultiPick options={res.roles} value={r.removeRoleIds} onChange={(v) => setRule(i, { removeRoleIds: v })} placeholder="Add a role" prefix="@" /></div></div>
             </div>
-            <label className="mt-4 flex items-center gap-2 text-xs text-slate-600"><input type="checkbox" checked={Boolean(r.stopAfter)} onChange={(e) => setRule(i, { stopAfter: e.target.checked })} /> If this rule applies, skip all rules below it</label>
+            <label className="mt-4 flex items-center gap-2 text-xs text-slate-600"><input type="checkbox" checked={Boolean(r.stopAfter)} onChange={(e) => setRule(i, { stopAfter: e.target.checked })} /> If this rule applies, don’t run the rules below it</label>
           </div>
         ))}
       </div>
       <p className="mt-4 text-xs text-slate-500">The bot’s own role must be above every role it gives or removes (Server Settings → Roles).</p>
-      <div className="mt-5"><SaveBar onSave={() => onSave(c)} /></div>
+      <div className="mt-5"><SaveBar onSave={save} /></div>
     </Card>
   );
 }
