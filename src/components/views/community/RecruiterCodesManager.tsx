@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Plus, Download, Upload, Search, Pencil, Trash2, History, Send, X, CheckCircle2, AlertTriangle, Hash } from 'lucide-react';
 import { MemberSelect, MemberName, RoleSelect, ChannelSelect, useDiscordResources } from '../../common/DiscordPickers.js';
 import { Card, useApi } from './ServerToolsView.js';
+import { TemplateField } from '../../common/TemplateField.js';
+import { RECORD_VARS } from './RecruitmentSettingsView.js';
 import { buildCode, nameWords } from '../../../../shared/utils/nameWords.js';
 
 /**
@@ -222,10 +224,8 @@ function SeriesCard({ communityId, api, rules: rules0, series, dmOnCreate, codeF
           <p className="text-xs font-normal text-slate-500">Every code gets one message here: owner, status, uses and expiry. When a code is renamed, paused, used or deleted, that same message is updated, not a new one. Picking a channel posts all existing codes once.</p>
           <div className="mt-1"><ChannelSelect communityId={communityId} value={codeCh} onChange={(v: any) => { setCodeCh(v || ''); saveCh({ codeChannelId: v || '' }); }} placeholder="Don't post codes" /></div>
         </div>
-        <div className="text-sm font-semibold text-slate-700">Recruiter channel
-          <p className="text-xs font-normal text-slate-500">The join thank-yous and each recruiter&apos;s single live reward message (invites, roles, balance, latest rewards) go in one channel. It is set in <b>Recruitment → Recruiter credit announcement</b>, so there is only one place to manage it.</p>
-        </div>
-        <p className="text-xs text-indigo-700 md:col-span-2">{chMsg || 'The code channel saves on its own as soon as you pick a channel. The other settings in this box save with the Save button at the top.'}</p>
+        <RecruiterChannelBox communityId={communityId} onMsg={setChMsg} />
+        <p className="text-xs text-indigo-700 md:col-span-2">{chMsg || 'Channels save on their own as soon as you pick one. The other settings in this box save with the Save button at the top.'}</p>
         <div className="md:col-span-2 grid gap-4 md:grid-cols-2">
           <div><div className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-400">How a code message looks</div>
             <div className="rounded-lg border-l-4 border-emerald-400 bg-[#2b2d31] p-3 text-[13px] text-slate-200">
@@ -385,5 +385,33 @@ function EditDialog({ api, communityId, code, series, dmDefault, onClose, onSave
         <div className="flex justify-end gap-2 pt-2"><button className={btn} onClick={onClose}>Cancel</button><button className={primary} disabled={!f.recruiterDiscordId} onClick={save}>{code ? 'Save changes' : 'Create code'}</button></div>
       </div>
     </Dialog>
+  );
+}
+
+
+/** One public channel for recruiters: the join thank-you and each recruiter's single live reward message. */
+function RecruiterChannelBox({ communityId, onMsg }: { communityId: string; onMsg: (t: string) => void }) {
+  const [rec, setRec] = useState<any>(null);
+  const headers = { 'Content-Type': 'application/json', 'x-community-id': communityId };
+  const url = `/api/v1/communities/${encodeURIComponent(communityId)}/settings`;
+  useEffect(() => { fetch(url, { credentials: 'include', headers }).then((r) => r.json()).then((j) => setRec(j?.data?.recruitment || {})).catch(() => setRec({})); }, [communityId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const save = async (patch: any) => {
+    onMsg('Saving…');
+    const r = await fetch(url, { method: 'PATCH', credentials: 'include', headers, body: JSON.stringify({ recruitment: patch }) });
+    const j = await r.json().catch(() => ({}));
+    onMsg(r.ok && j.success !== false ? '✓ Saved.' : j?.message || 'Could not save.');
+  };
+  if (!rec) return <div className="h-24 animate-pulse rounded-xl bg-slate-200/60" />;
+  const on = rec.recordEnabled !== false;
+  return (
+    <div className="text-sm font-semibold text-slate-700">Recruiter channel
+      <p className="text-xs font-normal text-slate-500">One public channel for recruiters: each recruiter&apos;s single live reward message (invites, roles, balance, latest rewards, edited and never re-posted) and, if you want, a thank-you when someone joins with their code.</p>
+      <div className="mt-1"><ChannelSelect communityId={communityId} value={rec.recordChannelId || ''} onChange={(v: any) => { setRec({ ...rec, recordChannelId: v || '' }); save({ recordChannelId: v || '' }); }} placeholder="Use the reward rule's channel" /></div>
+      <label className="mt-3 flex items-center gap-2 text-sm font-semibold text-slate-700"><input type="checkbox" checked={on} onChange={(e) => { setRec({ ...rec, recordEnabled: e.target.checked }); save({ recordEnabled: e.target.checked }); }} />Also post a thank-you each time someone joins with a code</label>
+      {on && <div className="mt-2 font-normal">
+        <TemplateField label="Thank-you message" value={rec.recordTemplate || ''} onChange={(v) => setRec({ ...rec, recordTemplate: v })} vars={RECORD_VARS} braces="double" rows={3} />
+        <button className={`${primary} mt-2`} onClick={() => save({ recordTemplate: rec.recordTemplate || '' })}>Save message</button>
+      </div>}
+    </div>
   );
 }
