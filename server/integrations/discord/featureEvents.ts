@@ -69,6 +69,8 @@ export function attachFeatureHandlers(client: Client) {
   client.on(Events.GuildMemberRemove, (member: any) => safe('invite rewards leave', async () => {
     const { inviteRewards } = await import('../../services/rewards/inviteRewards.service.js');
     await inviteRewards.onMemberLeft(await communityOf(member.guild.id), member.id);
+    const { recruiterBoards } = await import('../../services/recruitment/recruiterBoards.service.js');
+    await recruiterBoards.removeRecruiter(await communityOf(member.guild.id), member.id);
   }));
   client.on(Events.GuildMemberAdd, (member: any) => safe('apply DM', async () => {
     if (member.user?.bot) return;

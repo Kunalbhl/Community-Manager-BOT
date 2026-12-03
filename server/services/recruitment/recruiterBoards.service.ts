@@ -135,6 +135,20 @@ export const recruiterBoards = {
     } catch (e: any) { logger.warn(`[LivingPosts] board ${memberId}: ${e?.message}`); return false; }
   },
 
+  /** The recruiter left the server: their board message is removed (the wallet history stays; a new one is posted if they return). */
+  async removeRecruiter(communityId: string, memberId: string) {
+    try {
+      const id = postId(communityId, 'board', memberId);
+      const prev: any = await postsRepository.getById(id).catch(() => null);
+      if (!prev) return false;
+      const guild = await guildFor(communityId);
+      const msg = await guild?.channels.cache.get(prev.channelId)?.messages?.fetch(prev.messageId).catch(() => null);
+      await msg?.delete().catch(() => undefined);
+      await postsRepository.delete(id).catch(() => undefined);
+      return true;
+    } catch (e: any) { logger.warn(`[LivingPosts] board remove ${memberId}: ${e?.message}`); return false; }
+  },
+
   /** Board channel for a member: the setting, else the announcement channel of their last reward rule. */
   async refreshRecruiter(communityId: string, memberId: string) {
     const cfg: any = (await getToolkit(communityId)).recruitment;

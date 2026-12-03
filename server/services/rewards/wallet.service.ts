@@ -193,7 +193,7 @@ export const wallet = {
     const pending = !p.byStaff && item.claimApproval === 'STAFF' && !(item.autoApproveUpTo && amount <= item.autoApproveUpTo);
     const tx = await walletTxRepository.create({ communityId, itemId: item.id, memberId: p.memberId, memberName: p.memberName, kind: 'CLAIM', amount: -amount, status: pending ? 'PENDING' : 'APPROVED', forEvent: (p.forEvent || '').slice(0, 120), by: p.by, decidedBy: pending ? undefined : p.by, decidedAt: pending ? undefined : nowIso(), createdAt: nowIso() } as any);
     const left = bal.available - amount;
-    if (pending) await this.postApproval(communityId, item, tx, left);
+    if (pending) { await this.postApproval(communityId, item, tx, left); void import('../recruitment/recruiterBoards.service.js').then(({ recruiterBoards }) => recruiterBoards.refreshRecruiter(communityId, p.memberId)).catch(() => undefined); }
     else await this.log(communityId, tx, `🎯 <@${p.memberId}> used **${amount}× ${item.emoji} ${item.name}**${tx.forEvent ? ` for *${tx.forEvent}*` : ''}${p.byStaff ? ` (recorded by ${p.by})` : ''}. **${left}** left.`, item.pingRoleIds);
     return { tx, item, left, pending };
   },
@@ -202,6 +202,7 @@ export const wallet = {
     if (!tx || tx.communityId !== communityId || tx.kind !== 'CLAIM') throw new Error('Request not found.');
     if (tx.status !== 'PENDING') throw new Error(`Already ${tx.status === 'APPROVED' ? 'approved' : 'handled'}${tx.decidedBy ? ` by ${tx.decidedBy}` : ''}.`);
     const why = (reason || '').trim().slice(0, 200);
+    if (!approve && why.length < 3) throw new Error('Add a short reason for declining, so the member and other approvers can see why.');
     const out = await walletTxRepository.update(tx.id, { status: approve ? 'APPROVED' : 'DENIED', decidedBy: by, decidedAt: nowIso(), ...(why ? { note: why } : {}) } as any);
     void import('../recruitment/recruiterBoards.service.js').then(({ recruiterBoards }) => recruiterBoards.refreshRecruiter(communityId, tx.memberId)).catch(() => undefined);
     const item = await this.item(communityId, tx.itemId).catch(() => null);
@@ -209,6 +210,7 @@ export const wallet = {
     const guild: any = await guildFor(communityId);
     const member: any = guild ? await guild.members.fetch(tx.memberId).catch(() => null) : null;
     await member?.send({ content: approve ? `✅ Your use of **${-tx.amount}× ${item?.emoji} ${item?.name}** in [**${guild.name || 'the server'}**](https://discord.com/channels/${guild.id || ''}) was approved by ${byId ? `<@${byId}>` : by}.\n**Balance:** ${bal.available - tx.amount} → **${bal.available}** (used ${-tx.amount}) · used so far: ${bal.used}.` : `❌ Your request to use **${-tx.amount}× ${item?.emoji} ${item?.name}** in [**${guild.name || 'the server'}**](https://discord.com/channels/${guild.id || ''}) was declined by ${byId ? `<@${byId}>` : by}${why ? `: *${why}*` : ''}. Nothing was taken; you still have **${bal.available}**.` }).catch(() => undefined);
+    if (!approve && item) await this.log(communityId, out as any, `❌ ${byId ? `<@${byId}>` : by} declined <@${tx.memberId}>'s use of **${-tx.amount}× ${item.emoji} ${item.name}**${tx.forEvent ? ` for *${tx.forEvent}*` : ''}. **Reason:** ${why}. Nothing was taken; they still have **${bal.available}**.`, item.pingRoleIds);
     if (approve && item) await this.log(communityId, out as any, `🎯 <@${tx.memberId}> used **${-tx.amount}× ${item.emoji} ${item.name}**${tx.forEvent ? ` for *${tx.forEvent}*` : ''} (approved by ${byId ? `<@${byId}>` : by}). **${bal.available}** left.`, item.pingRoleIds);
     // The approval request turns into the result (same message), wherever it was decided.
     if ((tx as any).approvalMessageId) {
