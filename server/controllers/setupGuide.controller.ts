@@ -11,7 +11,14 @@ import { communityQuestionsService } from '../services/communityQuestions.servic
 import { autoModerationRulesRepository } from '../repositories/index.js';
 import { listModules } from '../services/modules.service.js';
 import { welcomeOnboardingService } from '../services/welcomeOnboarding.service.js';
-import { communitiesRepository } from '../repositories/index.js';
+import { communitiesRepository, eventsRepository, pollsRepository, announcementsRepository, blacklistEntriesRepository } from '../repositories/index.js';
+import { buttonRolePanelsRepository, giveawaysRepository } from '../services/features/community.service.js';
+import { giveawayFormsRepository } from '../services/giveawayForms.service.js';
+import { rewardRulesRepository } from '../services/rewards/inviteRewards.service.js';
+import { statCountersRepository } from '../services/features/serverStats.service.js';
+import { tempRolesRepository } from '../services/toolkit/tempRoles.service.js';
+
+const countOf = (repo: any, communityId: string): Promise<number> => repo.listForTenant(communityId).then((x: any[]) => x.length).catch(() => 0);
 
 /** feature: the switch in "Choose your features" this step belongs to (hidden while it is off). check: just a place to review, not counted. */
 interface Step { label: string; done: boolean; section: string; tab?: string; hint?: string; required?: boolean; find?: string; feature?: string; check?: boolean }
@@ -20,7 +27,7 @@ interface Module { key: string; title: string; description: string; steps: Step[
 export async function setupGuideHandler(req: Request, res: Response) {
   try {
     const { communityId } = req.params;
-    const [t, f, gate, guild, qs, iqs, rules, automod, mods, welcome, community] = await Promise.all([
+    const [t, f, gate, guild, qs, iqs, rules, automod, mods, welcome, community, nPanels, nGiveaways, nForms, nEvents, nPolls, nMessages, nBlacklist, nRewards, nStats, nTemp] = await Promise.all([
       getToolkit(communityId), getFeatures(communityId, true), getGate(communityId), guildFor(communityId),
       communityQuestionsService.listApplicationQuestions(communityId).catch(() => []),
       communityQuestionsService.listInterviewQuestions(communityId).catch(() => []),
@@ -29,7 +36,14 @@ export async function setupGuideHandler(req: Request, res: Response) {
       listModules(communityId).catch(() => []),
       welcomeOnboardingService.getWelcomeConfig(communityId).catch(() => ({} as any)),
       communitiesRepository.getById(communityId).catch(() => null),
+      countOf(buttonRolePanelsRepository, communityId), countOf(giveawaysRepository, communityId), countOf(giveawayFormsRepository, communityId),
+      countOf(eventsRepository, communityId), countOf(pollsRepository, communityId), countOf(announcementsRepository, communityId),
+      countOf(blacklistEntriesRepository, communityId), countOf(rewardRulesRepository, communityId), countOf(statCountersRepository, communityId), countOf(tempRolesRepository, communityId),
     ]);
+    const used = (n: number, what: string) => (n > 0 ? ` (${n} ${what})` : '');
+    const am: any = (t as any).automod || {};
+    const sg: any = (t as any).suggestions || {};
+    const anyFilter = Object.values(am.filters || {}).some((x: any) => x?.enabled);
     const me = guild?.members?.me;
     const perm = (p: bigint) => Boolean(me?.permissions?.has(p));
     const r = t.recruitment;
@@ -82,7 +96,10 @@ export async function setupGuideHandler(req: Request, res: Response) {
         key: 'moderation', title: 'Moderation & safety', description: 'Warnings with automatic actions, auto-moderation and logs.',
         steps: [
           { label: 'Warning system on', done: t.warnings.enabled, section: 'server-tools', tab: 'warnings', find: 'How warnings work' , feature: 'warnings' },
-          { label: 'Auto-moderation rules', done: (automod as any[]).length > 0, section: 'automod', find: 'Auto-Moderation' },
+          { label: 'Auto-moderation filters (spam, invites, mentions, links, words)', done: Boolean(am.enabled && anyFilter), section: 'moderation', tab: 'automod', find: 'Auto-moderation', feature: 'automod', hint: 'Pick what to catch and what happens to the message.' },
+          { label: 'Raid protection', done: Boolean(am.raid?.enabled), section: 'moderation', tab: 'automod', find: 'Raid', feature: 'automod', hint: 'Alert, kick or lock the server when many people join at once.' },
+          { label: 'Blacklist: people kept out of the server' + used(nBlacklist, 'entries'), done: false, check: true, section: 'moderation', tab: 'blacklist' },
+          { label: 'Bulk tools: do one thing to many members or channels', done: false, check: true, section: 'moderation', tab: 'bulk' },
           { label: 'Server logs channel', done: Boolean(f.logs.enabled && f.logs.channelId), section: 'community-features', tab: 'logs', find: 'Server logs' , feature: 'logs' },
         ],
       },
@@ -100,7 +117,28 @@ export async function setupGuideHandler(req: Request, res: Response) {
           { label: 'Verification for new members', done: f.verification.enabled, section: 'community-features', tab: 'verification', find: 'Verification', feature: 'verification' },
           { label: 'Birthdays', done: f.birthdays.enabled, section: 'community-features', tab: 'birthdays', find: 'Birthdays', feature: 'birthdays' },
           { label: 'Starboard', done: f.starboard.enabled, section: 'community-features', tab: 'starboard', find: 'Starboard', feature: 'starboard' },
+          { label: 'Voice time and voice XP', done: Boolean(f.levels.voiceTrack || f.levels.voiceXpPerMinute), section: 'members', tab: 'levels', find: 'voice', feature: 'levels', hint: 'Count time in voice channels and show a voice leaderboard.' },
+          { label: 'Suggestions channel and staff roles', done: Boolean(sg.enabled && sg.channelId), section: 'engagement', tab: 'suggestions', find: 'Suggestions', feature: 'suggestions', hint: 'Members use /suggest and /feedback.' },
           { label: 'Custom commands', done: f.customCommands.enabled, section: 'community-features', tab: 'custom', find: 'Custom commands', feature: 'customCommands' },
+        ],
+      },
+      {
+        key: 'engagement', title: 'Engagement tools', description: 'Always available. Use them when you need them; nothing is switched on or off here.',
+        steps: [
+          { label: 'Messages: send now, later, repeat or remind', done: nMessages > 0, check: true, section: 'engagement', tab: 'messages' },
+          { label: 'Polls' + used(nPolls, 'created'), done: nPolls > 0, check: true, section: 'engagement', tab: 'polls' },
+          { label: 'Events with sign-up buttons' + used(nEvents, 'created'), done: nEvents > 0, check: true, section: 'engagement', tab: 'events' },
+          { label: 'Giveaways: button in Discord or a web form' + used(nGiveaways + nForms, 'created'), done: nGiveaways + nForms > 0, check: true, section: 'engagement', tab: 'giveaways' },
+          { label: 'Message templates', done: false, check: true, section: 'engagement', tab: 'templates' },
+        ],
+      },
+      {
+        key: 'memberTools', title: 'Member tools', description: 'Role panels, temporary roles, server stats and rewards for recruiters.',
+        steps: [
+          { label: 'Role panels: members pick their own roles' + used(nPanels, 'panels'), done: nPanels > 0, check: true, section: 'members', tab: 'role-panels' },
+          { label: 'Temporary roles' + used(nTemp, 'given'), done: nTemp > 0, check: true, section: 'members', tab: 'temp-roles' },
+          { label: 'Server stats channels' + used(nStats, 'counters'), done: nStats > 0, check: true, section: 'members', tab: 'server-stats' },
+          { label: 'Recruiter rewards' + used(nRewards, 'rules'), done: nRewards > 0, check: true, section: 'recruitment', tab: 'rewards' },
         ],
       },
       {
@@ -109,6 +147,7 @@ export async function setupGuideHandler(req: Request, res: Response) {
           { label: 'Who can use the dashboard (Team & access)', done: false, check: true, section: 'team-access' },
           { label: 'Where staff alerts are sent (Notifications)', done: false, check: true, section: 'notifications' },
           { label: 'Server time zone and bot name', done: false, check: true, section: 'settings', tab: 'server', find: 'Server time zone' },
+          { label: 'Activity log: who changed what (kept 30 days)', done: false, check: true, section: 'settings', tab: 'activity' },
         ],
       },
       {

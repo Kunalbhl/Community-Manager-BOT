@@ -17,8 +17,10 @@ const DEFS: { key: string; label: string; description: string; group: ModuleInfo
   { key: 'reviewRooms', label: 'Review rooms', description: 'A private channel and voice room for each application.', group: 'Core' },
   { key: 'tickets', label: 'Tickets', description: 'Private support tickets opened with a button.', group: 'Moderation' },
   { key: 'warnings', label: 'Warnings', description: 'Warning points with automatic timeouts, kicks or bans.', group: 'Moderation' },
+  { key: 'automod', label: 'Auto-moderation', description: 'Catches spam, invite links, mass mentions and bad words by itself. Raid protection is set up in the same place.', group: 'Moderation' },
   { key: 'verification', label: 'Verification', description: 'Members press a button or solve a question to unlock the server.', group: 'Moderation' },
   { key: 'levels', label: 'Levels & XP', description: 'XP for chatting, level roles and a leaderboard.', group: 'Community' },
+  { key: 'suggestions', label: 'Suggestions & feedback', description: 'Members send ideas with /suggest and /feedback; staff approve or decline them.', group: 'Community' },
   { key: 'starboard', label: 'Starboard', description: 'Posts popular messages in a showcase channel.', group: 'Community' },
   { key: 'birthdays', label: 'Birthdays', description: 'Birthday messages and an optional birthday role.', group: 'Community' },
   { key: 'customCommands', label: 'Custom commands', description: 'Your own text commands such as !rules.', group: 'Community' },
@@ -29,7 +31,7 @@ export async function listModules(communityId: string): Promise<ModuleInfo[]> {
   const [t, f, w] = await Promise.all([getToolkit(communityId), getFeatures(communityId, true), welcomeOnboardingService.getWelcomeConfig(communityId)]);
   const state: Record<string, boolean> = {
     recruitment: Boolean(t.recruitment.applyEnabled), welcome: Boolean(w.enableServerWelcome), logs: Boolean(f.logs.enabled),
-    roleRules: Boolean(t.roleRules.enabled), reviewRooms: Boolean(t.reviewRooms.enabled), tickets: Boolean(t.tickets.enabled), warnings: Boolean(t.warnings.enabled),
+    roleRules: Boolean(t.roleRules.enabled), reviewRooms: Boolean(t.reviewRooms.enabled), tickets: Boolean(t.tickets.enabled), automod: Boolean((t as any).automod?.enabled), suggestions: Boolean((t as any).suggestions?.enabled), warnings: Boolean(t.warnings.enabled),
     verification: Boolean(f.verification.enabled), levels: Boolean(f.levels.enabled), starboard: Boolean(f.starboard.enabled),
     birthdays: Boolean(f.birthdays.enabled), customCommands: Boolean(f.customCommands.enabled),
   };
@@ -46,14 +48,16 @@ export async function setModule(communityId: string, key: string, enabled: boole
   if (key === 'recruitment') await saveToolkit(communityId, { recruitment: { ...t.recruitment, applyEnabled: enabled } });
   else if (key === 'welcome') await welcomeOnboardingService.updateWelcomeConfig(communityId, { enableServerWelcome: enabled } as any);
   else if (key === 'logs') await saveFeatures(communityId, { logs: { ...f.logs, enabled } });
+  else if (key === 'automod') await saveToolkit(communityId, { automod: { ...t.automod, enabled } } as any);
+  else if (key === 'suggestions') await saveToolkit(communityId, { suggestions: { ...t.suggestions, enabled } } as any);
   else if (['roleRules', 'reviewRooms', 'tickets', 'warnings'].includes(key)) await saveToolkit(communityId, { [key]: { ...t[key], enabled } } as any);
   else await saveFeatures(communityId, { [key]: { ...f[key], enabled } } as any);
 
   // Channels are created only when a feature is switched ON, and only the ones it needs.
   // (The welcome channel is created by updateWelcomeConfig itself when it is switched on.)
-  if (enabled && ['recruitment', 'logs'].includes(key)) {
+  if (enabled && ['recruitment', 'logs', 'suggestions'].includes(key)) {
     const { provisionForFeature } = await import('../integrations/discord/setupProvision.js');
-    const r = await provisionForFeature(communityId, key as 'recruitment' | 'logs').catch((e: any) => ({ made: [] as string[], errors: [String(e?.message || e)] }));
+    const r = await provisionForFeature(communityId, key as 'recruitment' | 'logs' | 'suggestions').catch((e: any) => ({ made: [] as string[], errors: [String(e?.message || e)] }));
     out.made = r.made as string[];
     out.errors = r.errors;
   }

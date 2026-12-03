@@ -72,6 +72,7 @@ export const PATTERNS = {
   reviewerRole: [/^reviewer$/, /^(application|app) reviewer$/, /^recruiter$/, /\breviewer\b/],
   // Standard: the newcomer role is always exactly "Applicant" (never a look-alike such as Guest or Pending).
   applicantRole: [/^applicant$/],
+  suggestions: [/^suggestions?$/, /^(suggestion|idea|feedback)s?( box| channel)?$/, /\bsuggestions?\b/],
   memberRole: [/^member$/, /^(verified|approved|verified member|community member)$/, /^member\b/],
 };
 
@@ -198,18 +199,19 @@ export async function standardApplicant(guild: any, savedId: string | undefined,
   return r;
 }
 
-export type FeatureKind = 'recruitment' | 'logs' | 'welcome';
+export type FeatureKind = 'recruitment' | 'logs' | 'welcome' | 'suggestions';
 
 /** Which features are switched on for a server (channels are only ever created for these). */
 export async function enabledFeatures(communityId: string) {
   const [t, f, w] = await Promise.all([getToolkit(communityId), getFeatures(communityId, true), welcomeOnboardingService.getWelcomeConfig(communityId)]);
-  return { recruitment: Boolean(t.recruitment.applyEnabled), logs: Boolean(f.logs.enabled), welcome: Boolean(w.enableServerWelcome) };
+  return { recruitment: Boolean(t.recruitment.applyEnabled), logs: Boolean(f.logs.enabled), welcome: Boolean(w.enableServerWelcome), suggestions: Boolean((t as any).suggestions?.enabled) };
 }
 
 const NEEDS: Record<FeatureKind, { perms: bigint[]; label: string }> = {
   recruitment: { perms: [P.ManageChannels, P.ManageRoles], label: 'Manage Channels and Manage Roles' },
   logs: { perms: [P.ManageChannels], label: 'Manage Channels' },
   welcome: { perms: [P.ManageChannels], label: 'Manage Channels' },
+  suggestions: { perms: [P.ManageChannels], label: 'Manage Channels' },
 };
 
 /**
@@ -275,6 +277,16 @@ export const create = {
     return made;
   },
 
+  /** Public read-only channel where /suggest and /feedback posts appear (an existing suggestions channel is reused). */
+  async suggestions(guild: any, communityId: string, made: Created = []) {
+    const t: any = await getToolkit(communityId);
+    if (!live(guild, t.suggestions?.channelId)) {
+      const c = await publicChannel(guild, '💡・suggestions', 'Ideas and feedback from members. Use /suggest or /feedback.', made, 'suggestions', communityId);
+      await saveToolkit(communityId, { suggestions: { ...t.suggestions, channelId: c.id } } as any);
+    }
+    return made;
+  },
+
   async logs(guild: any, communityId: string, made: Created = []) {
     const f = await getFeatures(communityId, true);
     if (!live(guild, f.logs.channelId)) {
@@ -290,7 +302,7 @@ export const create = {
     const made: Created = [];
     const errors: string[] = [];
     const on = await enabledFeatures(communityId);
-    const steps = ([...(on.recruitment ? ['staff', 'roles', 'apps'] : []), ...(on.welcome ? ['welcome'] : []), ...(on.logs ? ['logs'] : [])]) as ('staff' | 'roles' | 'apps' | 'welcome' | 'logs')[];
+    const steps = ([...(on.recruitment ? ['staff', 'roles', 'apps'] : []), ...(on.welcome ? ['welcome'] : []), ...(on.logs ? ['logs'] : []), ...(on.suggestions ? ['suggestions'] : [])]) as ('staff' | 'roles' | 'apps' | 'welcome' | 'logs' | 'suggestions')[];
     for (const k of steps) {
       try { await (create as any)[k](guild, communityId, made); } catch (e: any) { errors.push(`${k}: ${e?.message || e}`); }
     }
