@@ -203,6 +203,7 @@ export const wallet = {
     if (tx.status !== 'PENDING') throw new Error(`Already ${tx.status === 'APPROVED' ? 'approved' : 'handled'}${tx.decidedBy ? ` by ${tx.decidedBy}` : ''}.`);
     const why = (reason || '').trim().slice(0, 200);
     if (!approve && why.length < 3) throw new Error('Add a short reason for declining, so the member and other approvers can see why.');
+    void import('../activityLog.service.js').then(({ activity }) => activity.record({ communityId, source: 'BOT', actorId: byId || by, area: 'Rewards', summary: `${approve ? 'Approved' : 'Declined'} reward use: ${-tx.amount}× for ${tx.memberId}${approve ? '' : ` (${why})`}`, targetId: tx.memberId })).catch(() => undefined);
     const out = await walletTxRepository.update(tx.id, { status: approve ? 'APPROVED' : 'DENIED', decidedBy: by, decidedAt: nowIso(), ...(why ? { note: why } : {}) } as any);
     void import('../recruitment/recruiterBoards.service.js').then(({ recruiterBoards }) => recruiterBoards.refreshRecruiter(communityId, tx.memberId)).catch(() => undefined);
     const item = await this.item(communityId, tx.itemId).catch(() => null);

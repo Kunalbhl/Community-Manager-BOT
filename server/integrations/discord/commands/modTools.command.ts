@@ -2,6 +2,7 @@
 import { SlashCommandBuilder, ChatInputCommandInteraction, PermissionFlagsBits } from 'discord.js';
 import { SlashCommandDefinition, CommandContext } from './types.js';
 import { automod, tempBanRepository } from '../../../services/toolkit/automod.service.js';
+import { activity } from '../../../services/activityLog.service.js';
 import { serverLogs } from '../../../services/features/community.service.js';
 
 type P = bigint;
@@ -20,7 +21,10 @@ function mod(name: string, desc: string, perm: P, permName: string, build: (b: S
 }
 const why = (i: ChatInputCommandInteraction) => i.options.getString('reason') || 'No reason given';
 const reasonOpt = (o: any) => o.setName('reason').setDescription('Reason (the member sees it)').setMaxLength(300);
-const log = (c: CommandContext, i: ChatInputCommandInteraction, title: string, text: string) => serverLogs.send(c.communityId, i.guild, 'moderation', title, text).catch(() => undefined);
+const log = (c: CommandContext, i: ChatInputCommandInteraction, title: string, text: string) => {
+  activity.record({ communityId: c.communityId, source: 'DISCORD', actorId: i.user.id, area: 'Moderation', summary: `${title.replace(/^\S+\s/, '')}: ${text.replace(/<[@#]&?(\d+)>/g, '$1').replace(/\*\*/g, '').replace(/\n/g, ' · ')}`.slice(0, 280) });
+  return serverLogs.send(c.communityId, i.guild, 'moderation', title, text).catch(() => undefined);
+};
 async function target(i: ChatInputCommandInteraction) {
   const user = i.options.getUser('member', true);
   if (user.id === i.user.id || user.bot && user.id === i.client.user?.id) { await reply(i, '⚠️ You can’t do that to this member.'); return null; }

@@ -1,3 +1,4 @@
+import { ActivityLogView } from '../views/community/ActivityLogView.js';
 import React, { lazy, Suspense, useEffect, useState } from 'react';
 import {
   ClipboardList, Inbox, Mic, MessageSquareText, DoorOpen, Gift, Settings as SettingsIcon, Activity,
@@ -113,6 +114,7 @@ export const MODULES: Record<string, ModuleDef> = {
       { id: 'team', label: 'Team & access', icon: UserCog, hint: 'Which Discord roles can open the dashboard and what they can do.', render: (c) => <TeamAccessView communityId={c.communityId} canEdit={c.canEdit} /> },
       { id: 'integrations', label: 'Integrations', icon: Plug, hint: 'Services connected to the bot.', render: (c) => <ConnectionCenterView communityId={c.communityId} /> },
       { id: 'notifications', label: 'Notifications', icon: Bell, hint: 'Where staff alerts are sent.', render: (c) => <CommunitySettingsView communityId={c.communityId} currentRole={c.currentRole} only="notifications" /> },
+      { id: 'activity', label: 'Activity log', icon: ScrollText, hint: 'Who changed what on this server, and what the bot did. Kept 30 days.', render: (c) => <ActivityLogView communityId={c.communityId} /> },
       { id: 'plan', label: 'Plan & usage', icon: CreditCard, hint: 'What your plan includes and how much you’ve used.', render: (c) => <CommunitySettingsView communityId={c.communityId} currentRole={c.currentRole} only="plansUsage" /> },
       { id: 'security', label: 'Security', icon: Lock, hint: 'Sign-in and audit settings.', render: (c) => <CommunitySettingsView communityId={c.communityId} currentRole={c.currentRole} only="security" /> },
     ],

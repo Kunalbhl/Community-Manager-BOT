@@ -1,3 +1,4 @@
+import { activityMiddleware, activity } from '../services/activityLog.service.js';
 import { listLinks, linkOptions, createLink, deleteLink } from '../controllers/links.controller.js';
 import { Router } from 'express';
 import { config } from '../config/env.js';
@@ -309,6 +310,7 @@ import { InsightsController } from '../controllers/insights.controller.js';
 import * as WorkspaceController from '../controllers/workspace.controller.js';
 
 const router = Router();
+router.use(activityMiddleware); // one short line per change made from the dashboard
 
 // Workspace Routes
 router.post('/workspaces', WorkspaceController.createWorkspace);
@@ -370,6 +372,13 @@ router.get('/communities/:communityId/discord/members', DiscordResourcesControll
 // Community Persistent Discord Settings
 // SocialCord Notifier add-on (separate bot; this only stores the on/off choice and links).
 // Community features: levels, giveaways, button roles, verification, logs, starboard, birthdays, custom commands
+router.get('/communities/:communityId/activity', requireTenantAccess(), requirePermission('community.manage'), async (req, res) => {
+  try {
+    const q: any = req.query;
+    const rows = await activity.list(req.params.communityId, { limit: Number(q.limit) || 50, before: q.before ? String(q.before) : undefined, source: q.source ? String(q.source) : undefined, area: q.area ? String(q.area) : undefined });
+    res.json({ success: true, data: rows });
+  } catch (e: any) { res.status(500).json({ success: false, error: { message: e?.message || 'Could not load.' } }); }
+});
 const ft = '/communities/:communityId/features';
 const view = [requireTenantAccess(), requirePermission('community.view')];
 const manage = [requireTenantAccess(), requirePermission('settings.manage')];

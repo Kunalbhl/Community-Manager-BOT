@@ -8,6 +8,7 @@ import { FirestoreRepository } from '../../repositories/firestore.repository.js'
 import { logger } from '../../logging/logger.js';
 import { getToolkit, guildFor, AutoModFilter } from './toolkitConfig.js';
 import { warningPolicy } from './warningPolicy.service.js';
+import { activity } from '../activityLog.service.js';
 import { serverLogs } from '../features/community.service.js';
 
 interface LockDoc { id: string; communityId: string; guildId: string; until?: string; saved: Record<string, 'allow' | 'deny' | 'neutral'>; by: string; at: string }
@@ -59,6 +60,7 @@ export function inspect(text: string, cfg: any, key: string): { filter: string; 
 const LABEL: Record<string, string> = { invites: 'Invite link', links: 'Link', caps: 'Capitals', mentions: 'Mass mentions', spam: 'Fast spam', duplicates: 'Repeated message', emojis: 'Emoji spam', words: 'Blocked word' };
 
 async function report(communityId: string, guild: any, cfg: any, title: string, text: string, fields: { name: string; value: string; inline?: boolean }[]) {
+  activity.record({ communityId, source: 'BOT', actorId: 'AUTOMOD', area: 'Moderation', summary: `${title.replace(/^\S+\s/, '')}: ${text.replace(/<[@#]&?(\d+)>/g, '$1').replace(/\*\*/g, '').replace(/\n/g, ' · ')}`.slice(0, 280) });
   const ch: any = cfg.logChannelId ? guild.channels.cache.get(cfg.logChannelId) : null;
   if (ch) await ch.send({ allowedMentions: { parse: [] }, embeds: [{ title, description: text, color: 0xff5c8a, fields, timestamp: new Date().toISOString() }] }).catch(() => undefined);
   else await serverLogs.send(communityId, guild, 'moderation', title, text, fields).catch(() => undefined);
