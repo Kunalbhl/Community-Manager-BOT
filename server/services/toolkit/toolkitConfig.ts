@@ -60,6 +60,8 @@ export interface RoleRule {
   match?: 'ALL' | 'ANY';
   /** When this rule matches, the rules below it are ignored. */
   stopAfter?: boolean;
+  /** NEW = only when someone is approved (default). ALL = also applies to people already in the server. */
+  scope?: 'NEW' | 'ALL';
   addRoleIds: string[];
   removeRoleIds: string[];
 }

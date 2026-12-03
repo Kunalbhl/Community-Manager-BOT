@@ -4,6 +4,7 @@
  * the rules run again automatically when they join.
  */
 import { applicationsRepository } from '../../repositories/index.js';
+import { allMembers } from '../../integrations/discord/memberFetch.js';
 import { logger } from '../../logging/logger.js';
 import { getToolkit, guildFor, isSnowflake, RoleRule, RuleCondition } from './toolkitConfig.js';
 
@@ -114,6 +115,50 @@ export const roleRules = {
     }
     await applicationsRepository.update(applicationId, { pendingRoleRules: false, roleRulesAppliedAt: new Date().toISOString(), roleRulesResult: out } as any).catch(() => undefined);
     if (out.errors.length) logger.warn(`[RoleRules] ${applicationId}: ${out.errors.join('; ')}`);
+    return out;
+  },
+
+  /**
+   * Runs the rules marked "also current members" on everyone already in the server.
+   * A member with an application is judged by it (only approved ones); a member without one is judged only by
+   * what Discord shows (their roles, account age) - rules that need an application answer simply don't match them.
+   */
+  async syncExisting(communityId: string, dryRun: boolean) {
+    const cfg = (await getToolkit(communityId)).roleRules;
+    const rules = cfg.rules.filter((r) => r.scope === 'ALL');
+    const out = { checked: 0, changed: 0, added: 0, removed: 0, errors: [] as string[], sample: [] as string[], dryRun };
+    if (!cfg.enabled || !rules.some((r) => r.enabled)) return out;
+    const guild = await guildFor(communityId);
+    if (!guild) throw new Error('The bot is not in this server right now.');
+    const apps: any[] = await applicationsRepository.list({ where: [{ field: 'communityId', operator: '==', value: communityId }] });
+    const byUser = new Map<string, any>();
+    for (const a of apps) {
+      const id = String(a.applicantDiscordUserId || a.applicantDiscordId || '');
+      const prev = byUser.get(id);
+      if (id && (!prev || String(a.createdAt || '') > String(prev.createdAt || ''))) byUser.set(id, a);
+    }
+    const members = await allMembers(guild);
+    for (const member of members.values()) {
+      if (member.user?.bot) continue;
+      const app = byUser.get(member.id);
+      if (app && app.status !== 'APPROVED') continue;
+      out.checked++;
+      const roleIds = Array.from(member.roles.cache.keys()) as string[];
+      const subject = app || { applicantDiscordUserId: member.id };
+      const matched = evaluateRules(rules, subject, { memberRoleIds: roleIds }).filter((d) => d.matched).map((d) => d.rule);
+      const add = new Set<string>(), remove = new Set<string>();
+      for (const r of matched) { r.addRoleIds.forEach((x) => add.add(x)); r.removeRoleIds.forEach((x) => remove.add(x)); }
+      const toAdd = [...add].filter((id) => isSnowflake(id) && !roleIds.includes(id) && !remove.has(id));
+      const toRemove = [...remove].filter((id) => isSnowflake(id) && roleIds.includes(id));
+      if (!toAdd.length && !toRemove.length) continue;
+      out.changed++; out.added += toAdd.length; out.removed += toRemove.length;
+      if (out.sample.length < 5) out.sample.push(`${member.displayName || member.user?.username}: ${[...toAdd.map((i) => '+' + (guild.roles.cache.get(i)?.name || i)), ...toRemove.map((i) => '-' + (guild.roles.cache.get(i)?.name || i))].join(' ')}`);
+      if (dryRun) continue;
+      for (const id of toAdd) await member.roles.add(id, 'Role rules: current members').catch((e: any) => out.errors.push(e?.message));
+      for (const id of toRemove) await member.roles.remove(id, 'Role rules: current members').catch((e: any) => out.errors.push(e?.message));
+    }
+    if (out.errors.length) logger.warn(`[RoleRules] sync ${communityId}: ${out.errors.slice(0, 3).join('; ')}`);
+    out.errors = out.errors.slice(0, 3);
     return out;
   },
 
