@@ -457,7 +457,7 @@ function RoleRulesTab({ cfg, res, onSave }: { cfg: any; res: Resources; onSave: 
               <div className="mb-2 flex flex-wrap items-center gap-2">
                 Run this rule when
                 {r.conditions.length > 1 && (
-                  <select className={`${input} w-auto`} value={r.match || 'ALL'} onChange={(e) => setRule(i, { match: e.target.value })}>
+                  <select style={{ width: "auto" }} className={input} value={r.match || 'ALL'} onChange={(e) => setRule(i, { match: e.target.value })}>
                     <option value="ALL">all of these are true</option><option value="ANY">any one of these is true</option>
                   </select>
                 )}
@@ -466,11 +466,11 @@ function RoleRulesTab({ cfg, res, onSave }: { cfg: any; res: Resources; onSave: 
                 {r.conditions.map((x: any, j: number) => (
                   <div key={j} className="flex flex-wrap items-center gap-2">
                     {x.type !== 'ALWAYS' && (
-                      <select className={`${input} w-auto`} value={x.not ? 'no' : 'yes'} onChange={(e) => setCond(i, j, { not: e.target.value === 'no' })}>
+                      <select style={{ width: "auto" }} className={input} value={x.not ? 'no' : 'yes'} onChange={(e) => setCond(i, j, { not: e.target.value === 'no' })}>
                         <option value="yes">Yes:</option><option value="no">Not:</option>
                       </select>
                     )}
-                    <select className={`${input} w-auto`} value={x.type} onChange={(e) => setCond(i, j, { type: e.target.value, not: e.target.value === 'ALWAYS' ? false : x.not })}>
+                    <select style={{ width: "auto" }} className={input} value={x.type} onChange={(e) => setCond(i, j, { type: e.target.value, not: e.target.value === 'ALWAYS' ? false : x.not })}>
                       {CONDITIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                     </select>
                     {(x.type === 'ANSWER_CONTAINS' || x.type === 'ANSWER_EQUALS') && (<>{f(i, j, x, 'question', 'Question (optional)')}{f(i, j, x, 'value', 'Answer')}</>)}
@@ -480,12 +480,12 @@ function RoleRulesTab({ cfg, res, onSave }: { cfg: any; res: Resources; onSave: 
                     {x.type === 'SCORE_AT_LEAST' && f(i, j, x, 'percent', '70', 'number')}
                     {x.type === 'ACCOUNT_AGE_DAYS' && f(i, j, x, 'days', '7', 'number')}
                     {x.type === 'HAS_ROLE' && (
-                      <select className={`${input} w-auto`} value={x.roleId || ''} onChange={(e) => setCond(i, j, { roleId: e.target.value })}>
+                      <select style={{ width: "auto" }} className={input} value={x.roleId || ''} onChange={(e) => setCond(i, j, { roleId: e.target.value })}>
                         <option value="">Pick a role…</option>{res.roles.map((o: any) => <option key={o.id} value={o.id}>@{o.name}</option>)}
                       </select>
                     )}
                     {x.type === 'RULE_MATCHED' && (
-                      <select className={`${input} w-auto`} value={x.ruleId || ''} onChange={(e) => setCond(i, j, { ruleId: e.target.value })}>
+                      <select style={{ width: "auto" }} className={input} value={x.ruleId || ''} onChange={(e) => setCond(i, j, { ruleId: e.target.value })}>
                         <option value="">Pick a rule…</option>{c.rules.slice(0, i).map((o: any, n: number) => <option key={n} value={o.id || ''} disabled={!o.id}>{o.name}{o.id ? '' : ' (save first)'}</option>)}
                       </select>
                     )}
