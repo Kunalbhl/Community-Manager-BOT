@@ -212,7 +212,7 @@ export const wallet = {
     // The approval request turns into the result (same message), wherever it was decided.
     if ((tx as any).approvalMessageId) {
       const m = await guild?.channels.cache.get((tx as any).approvalChannelId)?.messages.fetch((tx as any).approvalMessageId).catch(() => null);
-      await m?.edit({ content: `${approve ? '✅ Approved' : '❌ Declined'} by ${byId ? `<@${byId}>` : by}${why ? `: *${why}*` : ''}. <@${tx.memberId}> has **${bal.available}** left.`, embeds: [], components: [], allowedMentions: { parse: [] } }).catch(() => undefined);
+      await m?.edit({ content: `${item?.emoji || ''} A **${item?.name || 'reward'}** use request was ${approve ? '✅ approved' : '❌ declined'} by ${byId ? `<@${byId}>` : by}.`, embeds: [], components: [], allowedMentions: { parse: [] } }).catch(() => undefined);
     }
     return { tx: out, available: bal.available };
   },
@@ -224,7 +224,7 @@ export const wallet = {
     const guild: any = await guildFor(communityId);
     if (tx.approvalMessageId) {
       const m = await guild?.channels.cache.get(tx.approvalChannelId)?.messages.fetch(tx.approvalMessageId).catch(() => null);
-      await m?.edit({ content: how === 'expired' ? `⌛ Closed: nobody answered in time. <@${tx.memberId}> got the rewards back.` : `↩️ Cancelled by <@${tx.memberId}>.`, embeds: [], components: [], allowedMentions: { parse: [] } }).catch(() => undefined);
+      await m?.edit({ content: how === 'expired' ? '⌛ A reward use request closed: nobody answered in time.' : '↩️ A reward use request was cancelled by the member.', embeds: [], components: [], allowedMentions: { parse: [] } }).catch(() => undefined);
     }
     if (how === 'expired') {
       const item = await this.item(communityId, tx.itemId).catch(() => null);
@@ -251,7 +251,7 @@ export const wallet = {
           const ch: any = tx.approvalChannelId ? guild?.channels.cache.get(tx.approvalChannelId) : null;
           const { staffRoleIds } = await import('./inviteRewards.service.js');
           const approvers = (item.approverRoleIds?.length ? item.approverRoleIds : await staffRoleIds(tx.communityId).catch(() => [] as string[])).filter((id) => guild?.roles.cache.has(id));
-          await ch?.send?.({ content: `⏰ ${approvers.map((r) => `<@&${r}>`).join(' ')} still waiting: <@${tx.memberId}> asked to use **${-tx.amount}× ${item.name}** ${Math.floor(hours)}h ago.`.trim(), reply: tx.approvalMessageId ? { messageReference: tx.approvalMessageId, failIfNotExists: false } : undefined, allowedMentions: { roles: approvers, users: [] } }).catch(() => undefined);
+          await ch?.send?.({ content: `⏰ ${approvers.map((r) => `<@&${r}>`).join(' ')} a **${item.name}** use request has been waiting ${Math.floor(hours)}h. Press **Review request** above.`.trim(), reply: tx.approvalMessageId ? { messageReference: tx.approvalMessageId, failIfNotExists: false } : undefined, allowedMentions: { roles: approvers, users: [] } }).catch(() => undefined);
         }
       } catch { /* try again next pass */ }
     }
@@ -271,20 +271,47 @@ export const wallet = {
     const pings = (pingRoleIds || []).filter((id) => ch?.guild?.roles.cache.has(id));
     await ch?.send?.({ content: `${pings.length ? `${pings.map((r) => `<@&${r}>`).join(' ')} ` : ''}${item.emoji} **${item.name}** · ${text}`.slice(0, 1900), allowedMentions: { roles: pings, users: [] } }).catch(() => undefined);
   },
-  async postApproval(communityId: string, item: RewardItem, tx: WalletTx, leftAfter: number) {
+  async postApproval(communityId: string, item: RewardItem, tx: WalletTx, _leftAfter: number) {
     const ch: any = await this.channel(communityId, item, true);
     if (!ch?.send) return;
-    const embed = new EmbedBuilder().setColor(0xf59e0b).setTitle(`${item.emoji} Use request: ${-tx.amount}× ${item.name}`)
-      .setDescription(`<@${tx.memberId}> wants to use **${-tx.amount}**${tx.forEvent ? ` for *${tx.forEvent}*` : ''}.\nThey will have **${leftAfter}** left if approved. Nothing is taken until you press Approve; Decline lets you give a reason.${item.expireAfterHours ? `\nCloses by itself after ${item.expireAfterHours}h without an answer.` : ''}`);
+    // The channel only shows that something is waiting. The details (who, balance, history) are shown
+    // privately to each approver who presses "Review request", so no channel permissions need to change.
     const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
-      new ButtonBuilder().setCustomId(`cm:rw:ok:${tx.id}`).setLabel('Approve').setEmoji('✅').setStyle(ButtonStyle.Success),
-      new ButtonBuilder().setCustomId(`cm:rw:no:${tx.id}`).setLabel('Decline').setEmoji('✖️').setStyle(ButtonStyle.Danger),
+      new ButtonBuilder().setCustomId(`cm:rw:rv:${tx.id}`).setLabel('Review request').setEmoji('🔎').setStyle(ButtonStyle.Primary),
     );
     const { staffRoleIds } = await import('./inviteRewards.service.js');
     const approvers = item.approverRoleIds?.length ? item.approverRoleIds : await staffRoleIds(communityId).catch(() => [] as string[]);
     const pings = [...new Set([...(item.pingRoleIds || []), ...approvers])].filter((id) => ch.guild?.roles.cache.has(id));
-    const msg = await ch.send({ content: pings.length ? `${pings.map((r) => `<@&${r}>`).join(' ')} a reward use is waiting for approval` : undefined, embeds: [embed], components: [row], allowedMentions: { roles: pings } }).catch(() => null);
+    const msg = await ch.send({ content: `${pings.length ? `${pings.map((r) => `<@&${r}>`).join(' ')} ` : ''}${item.emoji} A **${item.name}** use request is waiting. Approvers: press **Review request** to see the details (only you will see them).${item.expireAfterHours ? ` Closes by itself after ${item.expireAfterHours}h.` : ''}`, components: [row], allowedMentions: { roles: pings } }).catch(() => null);
     if (msg) await walletTxRepository.update(tx.id, { approvalChannelId: ch.id, approvalMessageId: msg.id } as any).catch(() => undefined);
+  },
+
+  /** What an approver sees privately (ephemeral): who asked, what, balance, history, and the buttons. */
+  async reviewCard(communityId: string, txId: string) {
+    const tx: any = await walletTxRepository.getById(txId).catch(() => null);
+    if (!tx || tx.communityId !== communityId || tx.kind !== 'CLAIM') throw new Error('Request not found.');
+    const item = await this.item(communityId, tx.itemId);
+    const [bal, history] = await Promise.all([this.balance(communityId, tx.memberId, tx.itemId), this.txs(communityId, { memberId: tx.memberId, itemId: tx.itemId })]);
+    const guild: any = await guildFor(communityId);
+    const member: any = guild ? await guild.members.fetch(tx.memberId).catch(() => null) : null;
+    const amount = -tx.amount;
+    const uses = history.filter((t) => t.kind === 'CLAIM' && t.id !== tx.id);
+    const codes = Object.entries(bal.byCode).filter(([, n]) => Number(n) > 0).map(([c, n]) => `${c} (${n})`).join(', ');
+    const recent = uses.slice(0, 5).map((t) => `${t.status === 'APPROVED' ? '✅' : t.status === 'DENIED' ? '❌' : t.status === 'PENDING' ? '⏳' : '↩️'} ${-t.amount}×${t.forEvent ? ` · ${t.forEvent}` : ''} · <t:${Math.floor(Date.parse(t.createdAt) / 1000)}:d>`).join('\n') || 'No earlier uses.';
+    const embed = new EmbedBuilder().setColor(tx.status === 'PENDING' ? 0xf59e0b : 0x64748b).setTitle(`${item.emoji} Use request: ${amount}× ${item.name}`)
+      .setDescription(`<@${tx.memberId}>${member?.displayName ? ` (${member.displayName})` : ''} wants to use **${amount}**${tx.forEvent ? ` for *${tx.forEvent}*` : ''}.\nAsked <t:${Math.floor(Date.parse(tx.createdAt) / 1000)}:R>.`)
+      .addFields(
+        { name: 'Balance', value: `Available now: **${bal.available + bal.pending}**\nAfter this: **${bal.available + bal.pending - amount}**\nWaiting (incl. this): ${bal.pending}`, inline: true },
+        { name: 'History', value: `Earned: ${bal.earned - bal.reversed}${bal.adjusted ? `\nAdjusted: ${bal.adjusted > 0 ? '+' : ''}${bal.adjusted}` : ''}\nUsed so far: ${bal.used}\nUses: ${uses.filter((t) => t.status === 'APPROVED').length} approved, ${uses.filter((t) => t.status === 'DENIED').length} declined`, inline: true },
+        ...(member?.joinedTimestamp ? [{ name: 'In the server since', value: `<t:${Math.floor(member.joinedTimestamp / 1000)}:D>`, inline: true }] : []),
+        ...(codes ? [{ name: 'Earned from recruiter codes', value: codes.slice(0, 300), inline: false }] : []),
+        { name: 'Recent uses', value: recent.slice(0, 900), inline: false },
+      );
+    const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
+      new ButtonBuilder().setCustomId(`cm:rw:ok:${tx.id}`).setLabel('Approve').setEmoji('✅').setStyle(ButtonStyle.Success),
+      new ButtonBuilder().setCustomId(`cm:rw:no:${tx.id}`).setLabel('Decline').setEmoji('✖️').setStyle(ButtonStyle.Danger),
+    );
+    return { embeds: [embed], components: tx.status === 'PENDING' ? [row] : [], content: tx.status === 'PENDING' ? undefined : `Already ${tx.status.toLowerCase()}${tx.decidedBy ? ` by ${tx.decidedBy}` : ''}.` };
   },
 
   /** The message with "Use" buttons that staff post before an event. */
