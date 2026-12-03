@@ -1,3 +1,4 @@
+import { TempRolesView } from '../views/community/TempRolesView.js';
 import { ActivityLogView } from '../views/community/ActivityLogView.js';
 import React, { lazy, Suspense, useEffect, useState } from 'react';
 import {
@@ -78,6 +79,7 @@ export const MODULES: Record<string, ModuleDef> = {
       { id: 'verification', label: 'Verification', icon: BadgeCheck, hint: 'New members press Verify (optionally solve a quick sum) before they can see the server.', render: (c) => <CommunityFeaturesView communityId={c.communityId} only="verification" /> },
       { id: 'role-panels', label: 'Role panels', icon: MousePointerClick, hint: 'Let members pick their own roles with buttons: games, regions, pings and more.', render: (c) => <CommunityFeaturesView communityId={c.communityId} only="buttonRoles" /> },
       { id: 'role-rules', label: 'Role rules', icon: UserCheck, hint: 'Which roles an approved applicant gets, and when.', render: (c) => <ServerToolsView communityId={c.communityId} only="roles" /> },
+      { id: 'temp-roles', label: 'Temporary roles', icon: Clock, hint: 'Give a role for a limited time to chosen members or everyone who has another role. The bot takes it back by itself.', render: (c) => <TempRolesView communityId={c.communityId} /> },
       { id: 'levels', label: 'Levels & XP', icon: TrendingUp, hint: 'Members earn XP by chatting and unlock reward roles.', render: (c) => <CommunityFeaturesView communityId={c.communityId} only="levels" /> },
       { id: 'birthdays', label: 'Birthdays', icon: Cake, hint: 'Members save their birthday with /birthday; the bot celebrates on the day.', render: (c) => <CommunityFeaturesView communityId={c.communityId} only="birthdays" /> },
       { id: 'server-stats', label: 'Server stats', icon: BarChart3, hint: 'Channels whose names show live numbers: members, a role’s members, online, boosts and more.', render: (c) => <CommunityFeaturesView communityId={c.communityId} only="stats" /> },

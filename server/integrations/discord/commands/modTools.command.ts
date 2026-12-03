@@ -132,4 +132,41 @@ export const unlockCommand = mod('unlock', 'Open everything that /lockdown locke
     await i.editReply(n ? `🔓 Unlocked **${n}** channel(s).` : 'Nothing was locked.');
   });
 
-export const modToolCommands = [timeoutCommand, untimeoutCommand, kickCommand, banCommand, unbanCommand, purgeCommand, slowmodeCommand, lockdownCommand, unlockCommand];
+export const modToolCommands: SlashCommandDefinition[] = [timeoutCommand, untimeoutCommand, kickCommand, banCommand, unbanCommand, purgeCommand, slowmodeCommand, lockdownCommand, unlockCommand];
+
+/** /temprole add | remove | list */
+export const tempRoleCommand: SlashCommandDefinition = {
+  data: new SlashCommandBuilder().setName('temprole').setDescription('Give a role for a limited time').setDefaultMemberPermissions(PermissionFlagsBits.ManageRoles).setDMPermission(false)
+    .addSubcommand((s) => s.setName('add').setDescription('Give a member a role for some time')
+      .addUserOption((o) => o.setName('member').setDescription('Member').setRequired(true))
+      .addRoleOption((o) => o.setName('role').setDescription('Role to give').setRequired(true))
+      .addIntegerOption((o) => o.setName('amount').setDescription('How long').setRequired(true).setMinValue(1).setMaxValue(10000))
+      .addStringOption((o) => o.setName('unit').setDescription('Minutes, hours or days').setRequired(true).addChoices({ name: 'minutes', value: 'minutes' }, { name: 'hours', value: 'hours' }, { name: 'days', value: 'days' }))
+      .addStringOption(reasonOpt))
+    .addSubcommand((s) => s.setName('remove').setDescription('Take a temporary role back now')
+      .addUserOption((o) => o.setName('member').setDescription('Member').setRequired(true))
+      .addRoleOption((o) => o.setName('role').setDescription('Role').setRequired(true)))
+    .addSubcommand((s) => s.setName('list').setDescription('Show active temporary roles')),
+  category: 'SECURITY_MODERATION', minimumRole: 'MEMBER', status: 'ACTIVE',
+  async execute(i, c) {
+    if (!i.memberPermissions?.has(PermissionFlagsBits.ManageRoles)) { await reply(i, '⛔ You need the **Manage Roles** permission.'); return; }
+    const svc = await import('../../../services/toolkit/tempRoles.service.js');
+    const sub = i.options.getSubcommand();
+    if (sub === 'list') {
+      const rows = (await svc.tempRoles.list(c.communityId)).slice(0, 25);
+      await i.reply({ content: rows.length ? rows.map((r) => `<@${r.userId}> · <@&${r.roleId}> · ends <t:${Math.floor(Date.parse(r.expiresAt) / 1000)}:R>`).join('\n') : 'No temporary roles right now.', ephemeral: true, allowedMentions: { parse: [] } });
+      return;
+    }
+    const user = i.options.getUser('member', true); const role = i.options.getRole('role', true);
+    if (sub === 'remove') {
+      const ok = await svc.tempRoles.end(c.communityId, `${c.communityId}_${user.id}_${role.id}`, `ended by ${i.user.tag}`);
+      await reply(i, ok ? `✅ Took **${role.name}** back from <@${user.id}>.` : '⚠️ That member has no active temporary role like that.');
+      return;
+    }
+    try {
+      const r = await svc.tempRoles.grant({ communityId: c.communityId, userIds: [user.id], roleId: role.id, ms: svc.toMs(i.options.getInteger('amount', true), i.options.getString('unit', true)), by: i.user.id, reason: i.options.getString('reason') || undefined });
+      await i.reply({ content: r.given ? `🎭 <@${user.id}> has **${role.name}** until <t:${Math.floor(Date.parse(r.expiresAt) / 1000)}:f>.` : '⚠️ I couldn’t give that role (the member left, or the bot’s role is below it).', allowedMentions: { parse: [] } });
+    } catch (e: any) { await reply(i, `⚠️ ${e.message}`); }
+  },
+};
+modToolCommands.push(tempRoleCommand);
