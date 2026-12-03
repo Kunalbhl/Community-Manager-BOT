@@ -771,7 +771,7 @@ export async function codeSettingsHandler(req: Request, res: Response) {
     }));
     const t = await getToolkit(communityId);
     const codeChannelId = isSnowflake(b.codeChannelId) ? b.codeChannelId : '';
-    const rewardBoardChannelId = isSnowflake(b.rewardBoardChannelId) ? b.rewardBoardChannelId : '';
+    const rewardBoardChannelId = 'rewardBoardChannelId' in b ? (isSnowflake(b.rewardBoardChannelId) ? b.rewardBoardChannelId : '') : String((t.recruitment as any).rewardBoardChannelId || '');
     const prev: any = t.recruitment;
     await saveToolkit(communityId, { recruitment: { ...t.recruitment, codeSeries: series, codeRules: rules, codeDmOnCreate: !!b.dmOnCreate, codeForNewMembers: !!b.codeForNewMembers, ...('codeNameQuestionId' in b ? { codeNameQuestionId: String(b.codeNameQuestionId || '') } : {}), codeChannelId, rewardBoardChannelId } as any });
     const { recruiterBoards } = await import('../services/recruitment/recruiterBoards.service.js');
