@@ -123,6 +123,9 @@ export async function saveToolkitSectionHandler(req: Request, res: Response) {
       }).sort((x: any, y: any) => x.points - y.points);
       if (!reasons.length) throw new Error('Add at least one warning reason.');
       patch = { warnings: { enabled: Boolean(b.enabled), expiryDays: int(b.expiryDays, 1, 365, 30), dmMember: Boolean(b.dmMember), reasons, thresholds } };
+    } else if (section === 'suggestions') {
+      patch = { suggestions: { enabled: Boolean(b.enabled), channelId: isSnowflake(b.channelId) ? b.channelId : undefined, allowAnonymous: b.allowAnonymous !== false, voting: b.voting !== false, staffRoleIds: ids(b.staffRoleIds), cooldownMinutes: int(b.cooldownMinutes, 0, 1440, 5), dmAuthor: b.dmAuthor !== false } };
+      if (patch.suggestions!.enabled && !patch.suggestions!.channelId) throw new Error('Choose the channel where suggestions and feedback are posted.');
     } else if (section === 'automod') {
       const filt = (x: any, d: any) => ({ enabled: Boolean(x?.enabled), action: ['DELETE', 'WARN', 'TIMEOUT'].includes(x?.action) ? x.action : d.action, timeoutMinutes: int(x?.timeoutMinutes, 1, 40320, d.timeoutMinutes) });
       const D = current.automod.filters; const F = b.filters || {};
@@ -1150,5 +1153,17 @@ export async function tempRolesExtendHandler(req: Request, res: Response) {
     const svc = await import('../services/toolkit/tempRoles.service.js');
     const unit = ['minutes', 'hours', 'days'].includes(req.body?.unit) ? req.body.unit : 'days';
     ok(res, { expiresAt: await svc.tempRoles.extend(req.params.communityId, req.params.id, svc.toMs(int(req.body?.amount, 1, 100000, 1), unit)) });
+  } catch (err) { fail(res, err); }
+}
+
+
+// ---------- suggestions & feedback ----------
+export async function suggestionsListHandler(req: Request, res: Response) {
+  try { ok(res, await (await import('../services/toolkit/suggestions.service.js')).suggestions.list(req.params.communityId, { status: req.query.status ? String(req.query.status) : undefined, kind: req.query.kind ? String(req.query.kind) : undefined })); } catch (err) { fail(res, err); }
+}
+export async function suggestionsStatusHandler(req: Request, res: Response) {
+  try {
+    const b = req.body || {};
+    ok(res, await (await import('../services/toolkit/suggestions.service.js')).suggestions.setStatus(req.params.communityId, req.params.id, String(b.status), actor(req), actor(req), str(b.reason, 300)));
   } catch (err) { fail(res, err); }
 }

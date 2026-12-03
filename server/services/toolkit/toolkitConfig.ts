@@ -114,6 +114,21 @@ export const DEFAULT_AUTOMOD: AutoModConfig = {
   },
   raid: { enabled: false, joins: 8, seconds: 10, action: 'ALERT', lockMinutes: 15, minAccountAgeDays: 0, youngAction: 'KICK' },
 };
+export interface SuggestionsConfig {
+  enabled: boolean;
+  /** Where every suggestion and piece of feedback is posted (one message each). */
+  channelId?: string;
+  /** Members can post without their name showing (staff still see who in the dashboard). */
+  allowAnonymous: boolean;
+  /** Members vote with 👍 / 👎 on suggestions. */
+  voting: boolean;
+  /** Who can change the status. Empty = people with Manage Server. */
+  staffRoleIds: string[];
+  /** A member can send one every N minutes. */
+  cooldownMinutes: number;
+  /** DM the author when staff change the status. */
+  dmAuthor: boolean;
+}
 export interface ReviewTier { name: string; roleIds: string[] }
 
 export interface ToolkitConfig {
@@ -125,6 +140,7 @@ export interface ToolkitConfig {
   reviewRooms: { enabled: boolean; categoryId?: string; applicantCanSee: boolean; tiers: ReviewTier[]; deleteAfterHours: number; specialMemberIds?: string[] };
   recruitment: RecruitmentDiscordConfig;
   automod: AutoModConfig;
+  suggestions: SuggestionsConfig;
   /** 2 = features start switched off. Older saved configs (no value) keep the settings they were working with. */
   defaultsVersion?: number;
   updatedAt: string;
@@ -231,6 +247,7 @@ export function defaultToolkit(communityId: string): ToolkitConfig {
       interview: { mode: 'MANUAL' },
     },
     automod: JSON.parse(JSON.stringify(DEFAULT_AUTOMOD)),
+    suggestions: { enabled: false, allowAnonymous: true, voting: true, staffRoleIds: [], cooldownMinutes: 5, dmAuthor: true },
     defaultsVersion: 2,
     updatedAt: new Date().toISOString(),
   };
@@ -249,6 +266,7 @@ export async function getToolkit(communityId: string): Promise<ToolkitConfig> {
     tickets: { ...d.tickets, ...(saved.tickets || {}) },
     warnings: { ...d.warnings, ...(saved.warnings || {}) },
     roleRules: { ...d.roleRules, ...(saved.roleRules || {}) },
+    suggestions: { ...d.suggestions, ...((saved as any).suggestions || {}) },
     automod: (() => { const sv: any = (saved as any).automod || {}; const f: any = {}; for (const k of Object.keys(d.automod.filters)) f[k] = { ...(d.automod.filters as any)[k], ...(sv.filters?.[k] || {}) }; return { ...d.automod, ...sv, filters: f, raid: { ...d.automod.raid, ...(sv.raid || {}) } }; })(),
     reviewRooms: { ...d.reviewRooms, ...(saved.reviewRooms || {}) },
     recruitment: { ...d.recruitment, ...((saved as any).recruitment || {}), messages: (() => { const m = { ...d.recruitment.messages, ...((saved as any).recruitment?.messages || {}) }; if (m.panelText === OLD_PANEL_TEXT) m.panelText = d.recruitment.messages.panelText; return m; })(), screening: { ...d.recruitment.screening, ...((saved as any).recruitment?.screening || {}) }, interview: { ...d.recruitment.interview, ...((saved as any).recruitment?.interview || {}) } },
