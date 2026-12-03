@@ -322,6 +322,8 @@ export function attachGatewayEventHandlers(client: Client): void {
     // Auto-moderation: every channel, staff with Manage Messages are exempt.
     try {
       const isStaff = message.member?.permissions?.has?.('ManageMessages');
+      const { automod } = await import('../../../services/toolkit/automod.service.js');
+      if (await automod.onMessage(communityId, message)) return;
       if (!isStaff) {
         const verdict = await autoModerationService.evaluateMessage(communityId, message.author.id, message.content || '', message.channel.id);
         if (verdict.actionExecuted && verdict.actionType !== 'LOG') {
