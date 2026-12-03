@@ -208,7 +208,8 @@ export const wallet = {
     const bal = await this.balance(communityId, tx.memberId, tx.itemId);
     const guild: any = await guildFor(communityId);
     const member: any = guild ? await guild.members.fetch(tx.memberId).catch(() => null) : null;
-    await member?.send({ content: approve ? `✅ Your use of **${-tx.amount}× ${item?.emoji} ${item?.name}** in [**${guild.name || 'the server'}**](https://discord.com/channels/${guild.id || ''}) was approved by ${byId ? `<@${byId}>` : by}. You have **${bal.available}** left.` : `❌ Your request to use **${-tx.amount}× ${item?.emoji} ${item?.name}** in [**${guild.name || 'the server'}**](https://discord.com/channels/${guild.id || ''}) was declined by ${byId ? `<@${byId}>` : by}${why ? `: *${why}*` : ''}. Nothing was taken; you still have **${bal.available}**.` }).catch(() => undefined);
+    await member?.send({ content: approve ? `✅ Your use of **${-tx.amount}× ${item?.emoji} ${item?.name}** in [**${guild.name || 'the server'}**](https://discord.com/channels/${guild.id || ''}) was approved by ${byId ? `<@${byId}>` : by}.\n**Balance:** ${bal.available - tx.amount} → **${bal.available}** (used ${-tx.amount}) · used so far: ${bal.used}.` : `❌ Your request to use **${-tx.amount}× ${item?.emoji} ${item?.name}** in [**${guild.name || 'the server'}**](https://discord.com/channels/${guild.id || ''}) was declined by ${byId ? `<@${byId}>` : by}${why ? `: *${why}*` : ''}. Nothing was taken; you still have **${bal.available}**.` }).catch(() => undefined);
+    if (approve && item) await this.log(communityId, out as any, `🎯 <@${tx.memberId}> used **${-tx.amount}× ${item.emoji} ${item.name}**${tx.forEvent ? ` for *${tx.forEvent}*` : ''} (approved by ${byId ? `<@${byId}>` : by}). **${bal.available}** left.`, item.pingRoleIds);
     // The approval request turns into the result (same message), wherever it was decided.
     if ((tx as any).approvalMessageId) {
       const m = await guild?.channels.cache.get((tx as any).approvalChannelId)?.messages.fetch((tx as any).approvalMessageId).catch(() => null);
@@ -251,7 +252,7 @@ export const wallet = {
           const ch: any = tx.approvalChannelId ? guild?.channels.cache.get(tx.approvalChannelId) : null;
           const { staffRoleIds } = await import('./inviteRewards.service.js');
           const approvers = (item.approverRoleIds?.length ? item.approverRoleIds : await staffRoleIds(tx.communityId).catch(() => [] as string[])).filter((id) => guild?.roles.cache.has(id));
-          await ch?.send?.({ content: `⏰ ${approvers.map((r) => `<@&${r}>`).join(' ')} a **${item.name}** use request has been waiting ${Math.floor(hours)}h. Press **Review request** above.`.trim(), reply: tx.approvalMessageId ? { messageReference: tx.approvalMessageId, failIfNotExists: false } : undefined, allowedMentions: { roles: approvers, users: [] } }).catch(() => undefined);
+          await ch?.send?.({ content: `⏰ ${approvers.map((r) => `<@&${r}>`).join(' ')} a **${item.name}** use request has been waiting ${Math.floor(hours)}h. Press **Reward Use Request** above.`.trim(), reply: tx.approvalMessageId ? { messageReference: tx.approvalMessageId, failIfNotExists: false } : undefined, allowedMentions: { roles: approvers, users: [] } }).catch(() => undefined);
         }
       } catch { /* try again next pass */ }
     }
@@ -275,14 +276,14 @@ export const wallet = {
     const ch: any = await this.channel(communityId, item, true);
     if (!ch?.send) return;
     // The channel only shows that something is waiting. The details (who, balance, history) are shown
-    // privately to each approver who presses "Review request", so no channel permissions need to change.
+    // privately to each approver who presses "Reward Use Request", so no channel permissions need to change.
     const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
-      new ButtonBuilder().setCustomId(`cm:rw:rv:${tx.id}`).setLabel('Review request').setEmoji('🔎').setStyle(ButtonStyle.Primary),
+      new ButtonBuilder().setCustomId(`cm:rw:rv:${tx.id}`).setLabel('Reward Use Request').setEmoji('🔎').setStyle(ButtonStyle.Primary),
     );
     const { staffRoleIds } = await import('./inviteRewards.service.js');
     const approvers = item.approverRoleIds?.length ? item.approverRoleIds : await staffRoleIds(communityId).catch(() => [] as string[]);
     const pings = [...new Set([...(item.pingRoleIds || []), ...approvers])].filter((id) => ch.guild?.roles.cache.has(id));
-    const msg = await ch.send({ content: `${pings.length ? `${pings.map((r) => `<@&${r}>`).join(' ')} ` : ''}${item.emoji} A **${item.name}** use request is waiting. Approvers: press **Review request** to see the details (only you will see them).${item.expireAfterHours ? ` Closes by itself after ${item.expireAfterHours}h.` : ''}`, components: [row], allowedMentions: { roles: pings } }).catch(() => null);
+    const msg = await ch.send({ content: `${pings.length ? `${pings.map((r) => `<@&${r}>`).join(' ')} ` : ''}${item.emoji} A **${item.name}** use request is waiting. Approvers: press **Reward Use Request** to see the details (only you will see them).${item.expireAfterHours ? ` Closes by itself after ${item.expireAfterHours}h.` : ''}`, components: [row], allowedMentions: { roles: pings } }).catch(() => null);
     if (msg) await walletTxRepository.update(tx.id, { approvalChannelId: ch.id, approvalMessageId: msg.id } as any).catch(() => undefined);
   },
 
