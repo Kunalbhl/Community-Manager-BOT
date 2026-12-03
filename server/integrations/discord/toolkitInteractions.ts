@@ -68,6 +68,14 @@ export async function handleToolkitInteraction(interaction: any): Promise<boolea
         const n = Number(interaction.fields.getTextInputValue('n'));
         const r = await wallet.claim(communityId, { itemId, memberId: interaction.user.id, memberName: interaction.member?.displayName || interaction.user.username, amount: n, forEvent, by: interaction.user.username, byStaff: false });
         await interaction.reply({ content: r.pending ? `⏳ Sent ${n} to staff for approval. **${r.left}** left after this. Nothing is used until they approve.` : `✅ Used ${n}× ${r.item.emoji} ${r.item.name}. **${r.left}** left.`, ephemeral: true, components: r.pending ? [new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId(`cm:rw:cx:${r.tx.id}`).setLabel('Cancel request').setStyle(ButtonStyle.Secondary))] : [] });
+      } else if (action === 'rv') {
+        // An approver opens the private details. Everyone else is told it is not for them.
+        const tx0: any = await wallet.tx(rest).catch(() => null);
+        const item0: any = tx0 ? await wallet.item(communityId, tx0.itemId).catch(() => null) : null;
+        const { canApprove } = await import('../../services/rewards/inviteRewards.service.js');
+        if (!(await canApprove(communityId, interaction.member, item0?.approverRoleIds))) { await interaction.reply({ content: '⛔ Only the approvers of this reward can see and decide this.', ephemeral: true }); return true; }
+        if (tx0 && tx0.memberId === interaction.user.id && !item0?.allowSelfApprove) { await interaction.reply({ content: '⛔ This is your own request. Another approver has to decide it.', ephemeral: true }); return true; }
+        await interaction.reply({ ...(await wallet.reviewCard(communityId, rest)), ephemeral: true, allowedMentions: { parse: [] } });
       } else if (action === 'ok' || action === 'no' || action === 'nom') {
         const tx0: any = await wallet.tx(rest).catch(() => null);
         const item0: any = tx0 ? await wallet.item(communityId, tx0.itemId).catch(() => null) : null;
@@ -82,11 +90,12 @@ export async function handleToolkitInteraction(interaction: any): Promise<boolea
         }
         if (action === 'nom' && interaction.isModalSubmit()) {
           const r = await wallet.decide(communityId, rest, false, interaction.user.username, interaction.user.id, interaction.fields.getTextInputValue('why'));
-          await interaction.reply({ content: `❌ Declined. <@${r.tx.memberId}> was told.`, ephemeral: true, allowedMentions: { parse: [] } });
+          const done = { content: `❌ Declined. <@${r.tx.memberId}> was told.`, embeds: [] as any[], components: [] as any[], allowedMentions: { parse: [] as any[] } };
+          if ((interaction as any).isFromMessage?.()) await (interaction as any).update(done); else await interaction.reply({ ...done, ephemeral: true });
           return true;
         }
         const r = await wallet.decide(communityId, rest, true, interaction.user.username, interaction.user.id);
-        await interaction.update({ content: `✅ Approved by <@${interaction.user.id}>. <@${r.tx.memberId}> has **${r.available}** left.`, embeds: [], components: [], allowedMentions: { parse: [] } });
+        await interaction.update({ content: `✅ Approved. <@${r.tx.memberId}> has **${r.available}** left and was told.`, embeds: [], components: [], allowedMentions: { parse: [] } });
       } else if (action === 'cx') {
         await wallet.cancel(communityId, rest, interaction.user.id);
         await interaction.update({ content: '↩️ Request cancelled. Your rewards are free again.', components: [] });
