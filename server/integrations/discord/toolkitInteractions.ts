@@ -2,7 +2,7 @@
  * Buttons, menus and forms for tickets and review rooms. Custom ids start with "cm:".
  * Modals must be shown immediately (before any database work) to beat Discord's 3-second limit.
  */
-import { ActionRowBuilder, ModalBuilder, TextInputBuilder, TextInputStyle } from 'discord.js';
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ModalBuilder, TextInputBuilder, TextInputStyle } from 'discord.js';
 import { ticketService } from '../../services/toolkit/tickets.service.js';
 import { reviewRooms, reviewRoomsRepository } from '../../services/toolkit/reviewRooms.service.js';
 import { communityForGuild, getToolkit } from '../../services/toolkit/toolkitConfig.js';
@@ -60,21 +60,36 @@ export async function handleToolkitInteraction(interaction: any): Promise<boolea
         await interaction.reply({ content: lines.length ? `**Your rewards**\n${lines.join('\n')}` : 'No rewards yet.', ephemeral: true });
       } else if (action === 'use1') {
         const r = await wallet.claim(communityId, { itemId, memberId: interaction.user.id, memberName: interaction.member?.displayName || interaction.user.username, amount: 1, forEvent, by: interaction.user.username, byStaff: false });
-        await interaction.reply({ content: r.pending ? `⏳ Sent to staff for approval. **${r.left}** left after this.` : `✅ Used 1× ${r.item.emoji} ${r.item.name}. **${r.left}** left.`, ephemeral: true });
+        await interaction.reply({ content: r.pending ? `⏳ Sent to staff for approval. **${r.left}** left after this. Nothing is used until they approve.` : `✅ Used 1× ${r.item.emoji} ${r.item.name}. **${r.left}** left.`, ephemeral: true, components: r.pending ? [new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId(`cm:rw:cx:${r.tx.id}`).setLabel('Cancel request').setStyle(ButtonStyle.Secondary))] : [] });
       } else if (action === 'usen') {
         await interaction.showModal(new ModalBuilder().setCustomId(`cm:rw:usem:${rest}`.slice(0, 100)).setTitle('Use rewards').addComponents(
           new ActionRowBuilder<TextInputBuilder>().addComponents(new TextInputBuilder().setCustomId('n').setLabel('How many?').setStyle(TextInputStyle.Short).setMinLength(1).setMaxLength(3).setRequired(true).setValue('2'))));
       } else if (action === 'usem' && interaction.isModalSubmit()) {
         const n = Number(interaction.fields.getTextInputValue('n'));
         const r = await wallet.claim(communityId, { itemId, memberId: interaction.user.id, memberName: interaction.member?.displayName || interaction.user.username, amount: n, forEvent, by: interaction.user.username, byStaff: false });
-        await interaction.reply({ content: r.pending ? `⏳ Sent ${n} to staff for approval. **${r.left}** left after this.` : `✅ Used ${n}× ${r.item.emoji} ${r.item.name}. **${r.left}** left.`, ephemeral: true });
-      } else if (action === 'ok' || action === 'no') {
+        await interaction.reply({ content: r.pending ? `⏳ Sent ${n} to staff for approval. **${r.left}** left after this. Nothing is used until they approve.` : `✅ Used ${n}× ${r.item.emoji} ${r.item.name}. **${r.left}** left.`, ephemeral: true, components: r.pending ? [new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId(`cm:rw:cx:${r.tx.id}`).setLabel('Cancel request').setStyle(ButtonStyle.Secondary))] : [] });
+      } else if (action === 'ok' || action === 'no' || action === 'nom') {
         const tx0: any = await wallet.tx(rest).catch(() => null);
         const item0: any = tx0 ? await wallet.item(communityId, tx0.itemId).catch(() => null) : null;
         const { canApprove } = await import('../../services/rewards/inviteRewards.service.js');
         if (!(await canApprove(communityId, interaction.member, item0?.approverRoleIds))) { await interaction.reply({ content: '⛔ Only the approvers of this reward can decide.', ephemeral: true }); return true; }
-        const r = await wallet.decide(communityId, rest, action === 'ok', interaction.user.username, interaction.user.id);
-        await interaction.update({ content: `${action === 'ok' ? '✅ Approved' : '❌ Declined'} by <@${interaction.user.id}>. <@${r.tx.memberId}> has **${r.available}** left.`, components: [], allowedMentions: { parse: [] } });
+        if (tx0 && tx0.memberId === interaction.user.id && !item0?.allowSelfApprove) { await interaction.reply({ content: '⛔ You can’t decide your own request. Another approver has to.', ephemeral: true }); return true; }
+        if (action === 'no') {
+          // Ask for a short reason (optional) before declining.
+          await interaction.showModal(new ModalBuilder().setCustomId(`cm:rw:nom:${rest}`.slice(0, 100)).setTitle('Decline this use').addComponents(
+            new ActionRowBuilder<TextInputBuilder>().addComponents(new TextInputBuilder().setCustomId('why').setLabel('Reason (the member will see it)').setStyle(TextInputStyle.Short).setMaxLength(150).setRequired(false))));
+          return true;
+        }
+        if (action === 'nom' && interaction.isModalSubmit()) {
+          const r = await wallet.decide(communityId, rest, false, interaction.user.username, interaction.user.id, interaction.fields.getTextInputValue('why'));
+          await interaction.reply({ content: `❌ Declined. <@${r.tx.memberId}> was told.`, ephemeral: true, allowedMentions: { parse: [] } });
+          return true;
+        }
+        const r = await wallet.decide(communityId, rest, true, interaction.user.username, interaction.user.id);
+        await interaction.update({ content: `✅ Approved by <@${interaction.user.id}>. <@${r.tx.memberId}> has **${r.available}** left.`, embeds: [], components: [], allowedMentions: { parse: [] } });
+      } else if (action === 'cx') {
+        await wallet.cancel(communityId, rest, interaction.user.id);
+        await interaction.update({ content: '↩️ Request cancelled. Your rewards are free again.', components: [] });
       } else return false;
     } catch (e: any) {
       const m = { content: `⚠️ ${e.message}`, ephemeral: true };
