@@ -1444,6 +1444,8 @@ export interface WelcomeOnboardingConfig {
   serverWelcomeMessage: string;
   welcomeChannelId?: string;
   welcomeChannelNameSnapshot?: string;
+  /** A picture posted with the server welcome: avatar, "<name> just joined", member number. */
+  welcomeCard?: { enabled?: boolean; title?: string; subtitle?: string; bgColor?: string; accentColor?: string; textColor?: string; backgroundUrl?: string };
   /** Where the server's rules are posted (shown to new members and linked in messages). */
   rulesChannelId?: string;
   /** All channels that hold rules or guides (first one is the main rules channel). */

@@ -257,3 +257,18 @@ export async function retryOnboardingOperations(req: Request, res: Response, nex
   }
 }
 
+
+/** A sample welcome picture for the dashboard preview (not stored anywhere). */
+export async function previewWelcomeCard(req: Request, res: Response, next: NextFunction) {
+  try {
+    const q = req.query as Record<string, string>;
+    const { renderWelcomeCard, fillCard, DEFAULT_CARD } = await import('../services/welcomeCard.service.js');
+    const v = { memberName: String(q.name || 'Aarav').slice(0, 40), memberCount: 1248, communityName: String(q.server || 'Your server').slice(0, 40) };
+    const png = await renderWelcomeCard({
+      name: v.memberName, title: fillCard(String(q.title || DEFAULT_CARD.title).slice(0, 120), v), subtitle: fillCard(String(q.subtitle ?? DEFAULT_CARD.subtitle).slice(0, 120), v),
+      bgColor: q.bg, accentColor: q.accent, textColor: q.text, backgroundUrl: q.image,
+    });
+    res.setHeader('Content-Type', 'image/png'); res.setHeader('Cache-Control', 'no-store');
+    res.send(png);
+  } catch (error) { next(error); }
+}

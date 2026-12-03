@@ -359,7 +359,7 @@ export class RealDiscordProvider implements DiscordProvider {
     }
   }
 
-  async sendChannelMessage(channelId: string, content: string, options?: { guildId?: string }): Promise<DiscordMessageResult> {
+  async sendChannelMessage(channelId: string, content: string, options?: { guildId?: string; files?: { name: string; data: Buffer }[] }): Promise<DiscordMessageResult> {
     if (!this.isConnected() || !this.client) {
       throw new Error('DISCORD_BOT_NOT_CONNECTED: Cannot send channel message because the bot is not connected to Discord Gateway.');
     }
@@ -401,7 +401,7 @@ export class RealDiscordProvider implements DiscordProvider {
         const problem = await ensureSelfAccess(channel, content);
         if (problem) return { messageId: '', channelId, sentAt: new Date().toISOString(), success: false, failureReason: `DISCORD_PERMISSION_REQUIRED: ${problem}` };
       }
-      const msg = await (channel as unknown as { send: (c: string) => Promise<{ id: string; channelId: string; createdAt: Date }> }).send(content);
+      const msg = await (channel as unknown as { send: (c: any) => Promise<{ id: string; channelId: string; createdAt: Date }> }).send(options?.files?.length ? { content, files: options.files.map((f) => ({ attachment: f.data, name: f.name })) } : content);
       return {
         messageId: msg.id,
         channelId: msg.channelId,
