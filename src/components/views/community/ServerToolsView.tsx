@@ -105,7 +105,7 @@ export function ServerToolsView({ communityId, only }: { communityId: string; on
           {tab === 'recruit' && <RecruitTab communityId={communityId} api={api} cfg={config.recruitment} rooms={config.reviewRooms} res={res} onSave={(v) => save('recruitment', v)} onSaveRooms={(v) => save('reviewRooms', v)} goRooms={() => setTab('rooms')} />}
           {tab === 'tickets' && <TicketsTab communityId={communityId} api={api} cfg={config.tickets} res={res} onSave={(v) => save('tickets', v)} />}
           {tab === 'warnings' && <WarningsTab communityId={communityId} api={api} cfg={config.warnings} onSave={(v) => save('warnings', v)} />}
-          {tab === 'roles' && <RoleRulesTab cfg={config.roleRules} res={res} onSave={(v) => save('roleRules', v)} />}
+          {tab === 'roles' && <RoleRulesTab api={api} cfg={config.roleRules} res={res} onSave={(v) => save('roleRules', v)} />}
           {tab === 'rooms' && <ReviewRoomsTab communityId={communityId} api={api} cfg={config.reviewRooms} res={res} onSave={(v) => save('reviewRooms', v)} />}
           {tab === 'bulk' && <BulkTab communityId={communityId} api={api} res={res} />}
         </>
@@ -439,7 +439,11 @@ const choiceOf = (x: any) => CHOICES.find((c) => c.type === x.type && c.not === 
 /** "Everyone" = no conditions. A rule saved with only "everyone approved" shows as no conditions. */
 const condOf = (r: any): any[] => (r.conditions?.length ? r.conditions : [r.condition || { type: 'ALWAYS' }]).filter((x: any) => x.type !== 'ALWAYS');
 
-function RoleRulesTab({ cfg, res, onSave }: { cfg: any; res: Resources; onSave: (v: any) => Promise<void> }) {
+function RoleRulesTab({ api, cfg, res, onSave }: { api: any; cfg: any; res: Resources; onSave: (v: any) => Promise<void> }) {
+  const [sync, setSync] = useState<any>(null);
+  const [syncBusy, setSyncBusy] = useState(false);
+  const [syncErr, setSyncErr] = useState('');
+  const runSync = async (dryRun: boolean) => { setSyncBusy(true); setSyncErr(''); try { setSync({ ...(await api('/role-rules/sync', 'POST', { dryRun })), done: !dryRun }); } catch (e: any) { setSyncErr(e.message); } setSyncBusy(false); };
   const [c, setC] = useState(() => ({ ...cfg, rules: (cfg.rules || []).map((r: any) => ({ ...r, conditions: condOf(r) })) }));
   const setRule = (i: number, p: any) => setC({ ...c, rules: c.rules.map((r: any, n: number) => (n === i ? { ...r, ...p } : r)) });
   const setCond = (i: number, j: number, p: any) => setRule(i, { conditions: c.rules[i].conditions.map((x: any, n: number) => (n === j ? { ...x, ...p } : x)) });
@@ -513,12 +517,29 @@ function RoleRulesTab({ cfg, res, onSave }: { cfg: any; res: Resources; onSave: 
               <div className="text-sm font-medium text-slate-700">2 · Give these roles<div className="mt-2"><MultiPick options={res.roles} value={r.addRoleIds} onChange={(v) => setRule(i, { addRoleIds: v })} placeholder="Add a role" prefix="@" /></div></div>
               <div className="text-sm font-medium text-slate-700">3 · Take away these roles<div className="mt-2"><MultiPick options={res.roles} value={r.removeRoleIds} onChange={(v) => setRule(i, { removeRoleIds: v })} placeholder="Add a role" prefix="@" /></div></div>
             </div>
-            <label className="mt-4 flex items-center gap-2 text-xs text-slate-600"><input type="checkbox" checked={Boolean(r.stopAfter)} onChange={(e) => setRule(i, { stopAfter: e.target.checked })} /> If this rule applies, don’t run the rules below it</label>
+            <div className="mt-4 flex flex-wrap items-center gap-2 text-sm font-medium text-slate-700">Who gets it?
+              <div className="inline-flex overflow-hidden rounded-lg border border-slate-200">
+                {([['NEW', 'Only people approved from now on'], ['ALL', 'Also people already in the server']] as const).map(([v, l]) => <button key={v} className={`px-3 py-1.5 text-xs font-semibold ${(r.scope || 'NEW') === v ? 'bg-indigo-600 text-white' : 'bg-white text-slate-600'}`} onClick={() => setRule(i, { scope: v })}>{l}</button>)}
+              </div>
+            </div>
+            <label className="mt-3 flex items-start gap-2 text-sm text-slate-700"><input type="checkbox" className="mt-1" checked={Boolean(r.stopAfter)} onChange={(e) => setRule(i, { stopAfter: e.target.checked })} /><span><b>Stop here for these people.</b> <span className="text-slate-500">If someone matches this rule, skip every rule below it. Leave it off and the rules below can still give or remove more roles.</span></span></label>
           </div>
         ))}
       </div>
       <p className="mt-4 text-xs text-slate-500">The bot’s own role must be above every role it gives or removes (Server Settings → Roles).</p>
       <div className="mt-5"><SaveBar onSave={save} /></div>
+      {c.rules.some((r: any) => r.scope === 'ALL') && (
+        <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
+          <b>Rules set to “Also people already in the server”</b> are not applied to current members automatically. Save first, then check who would change and apply.
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <button className={ghost} disabled={syncBusy} onClick={() => runSync(true)}>{syncBusy ? 'Checking…' : 'Check who would change'}</button>
+            {sync && !sync.done && sync.changed > 0 && <button className="rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50" disabled={syncBusy} onClick={() => runSync(false)}>Apply to {sync.changed} member{sync.changed === 1 ? '' : 's'}</button>}
+          </div>
+          {sync && <p className="mt-3">{sync.done ? 'Done. ' : ''}Checked {sync.checked} members: {sync.changed} {sync.done ? 'changed' : 'would change'} ({sync.added} roles given, {sync.removed} taken away).{sync.sample?.length ? <> Examples: {sync.sample.join(' · ')}</> : null}{sync.errors?.length ? <span className="text-rose-600"> Problems: {sync.errors.join('; ')}</span> : null}</p>}
+          {syncErr && <p className="mt-3 text-rose-600">{syncErr}</p>}
+          <p className="mt-2 text-xs text-slate-500">People who applied but are not approved are skipped. Members with no application are judged only by their Discord roles and account age, so rules that need an application answer or recruiter code won’t match them.</p>
+        </div>
+      )}
     </Card>
   );
 }

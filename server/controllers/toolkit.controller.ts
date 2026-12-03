@@ -141,7 +141,7 @@ export async function saveToolkitSectionHandler(req: Request, res: Response) {
       };
       const rules = (Array.isArray(b.rules) ? b.rules : []).slice(0, 50).map((r: any) => {
         const list = (Array.isArray(r.conditions) && r.conditions.length ? r.conditions : [r.condition || { type: 'ALWAYS' }]).slice(0, 8).map(cond);
-        return { id: key(r.id || r.name), name: str(r.name, 80) || 'Rule', enabled: r.enabled !== false, conditions: list, match: r.match === 'ANY' ? 'ANY' : 'ALL', stopAfter: Boolean(r.stopAfter), addRoleIds: ids(r.addRoleIds), removeRoleIds: ids(r.removeRoleIds) };
+        return { id: key(r.id || r.name), name: str(r.name, 80) || 'Rule', enabled: r.enabled !== false, conditions: list, match: r.match === 'ANY' ? 'ANY' : 'ALL', stopAfter: Boolean(r.stopAfter), scope: r.scope === 'ALL' ? 'ALL' : 'NEW', addRoleIds: ids(r.addRoleIds), removeRoleIds: ids(r.removeRoleIds) };
       });
       patch = { roleRules: { enabled: Boolean(b.enabled), rules } };
     } else if (section === 'reviewRooms') {
@@ -1003,6 +1003,14 @@ export async function membersListHandler(req: Request, res: Response) {
 export function previewCode(series: any, name: string) { return seriesCode(series, Number(series?.next) || 1, name); }
 
 /** Bots that join get this role automatically (Members & onboarding). */
+/** Apply the "also current members" rules to everyone already in the server (dryRun = only count). */
+export async function roleRulesSyncHandler(req: Request, res: Response) {
+  try {
+    const { roleRules } = await import('../services/toolkit/roleRules.service.js');
+    ok(res, await roleRules.syncExisting(req.params.communityId, Boolean(req.body?.dryRun)));
+  } catch (err) { fail(res, err); }
+}
+
 export async function botRoleHandler(req: Request, res: Response) {
   try {
     const t: any = await getToolkit(req.params.communityId);
