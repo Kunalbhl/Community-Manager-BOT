@@ -49,5 +49,5 @@ steps:
 
 options:
   dynamicSubstitutions: true
-  logging: CLOUD_LOGGING_ONLY
+  logging: LEGACY
 timeout: 1800s
