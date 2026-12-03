@@ -144,6 +144,12 @@ const TAB_KEY = 'cm_module_tab';
 export function resolveSection(section: string): { section: string; tab?: string } {
   let pending: string | null = null;
   try { pending = sessionStorage.getItem('cm_open_tab'); } catch { /* ignore */ }
+  // A real module asked for one of its own tabs (search, setup guide): that wins over the old-name fallback below,
+  // which maps e.g. "members" to the Member list and used to hijack "Role rules".
+  if (MODULES[section] && pending && MODULES[section].tabs.some((t) => t.id === pending)) {
+    try { sessionStorage.removeItem('cm_open_tab'); } catch { /* ignore */ }
+    return { section, tab: pending };
+  }
   const hit = (pending && LEGACY[`${section}:${pending}`]) || LEGACY[section];
   if (hit) {
     try { sessionStorage.removeItem('cm_open_tab'); if (hit[2]) sessionStorage.setItem('cm_sub', `${hit[1]}:${hit[2]}`); } catch { /* ignore */ }

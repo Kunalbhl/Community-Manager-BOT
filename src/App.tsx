@@ -165,6 +165,13 @@ export default function App() {
       if (typeof window === 'undefined') return 'dashboard' as CommunitySection;
       const q = new URLSearchParams(window.location.search);
       if (q.get('application')) return 'recruitment' as CommunitySection;
+      // A reload or shared link with ?s=module&t=tab goes straight to that tab.
+      const ws = q.get('s') || '', wt = q.get('t') || '';
+      if (MODULES[ws] && MODULES[ws].tabs.some((x) => x.id === wt)) {
+        try { sessionStorage.removeItem('cm_open_tab'); } catch { /* ignore */ }
+        setPendingModuleTab(wt);
+        return ws as CommunitySection;
+      }
       const r = resolveSection(q.get('s') || 'dashboard'); // a reload stays on the same page
       if (r.tab) setPendingModuleTab(r.tab);
       return r.section as CommunitySection;
