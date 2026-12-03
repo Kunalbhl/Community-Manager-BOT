@@ -99,8 +99,10 @@ const Label = ({ t, children }: { t: string; children: React.ReactNode }) => <la
 function LevelsTab({ api, cfg, res, onSave }: any) {
   const [c, setC] = useState(cfg);
   const [board, setBoard] = useState<any[] | null>(null);
-  const loadBoard = useCallback(() => api('/features/leaderboard').then(setBoard).catch(() => setBoard([])), [api]);
-  useEffect(() => { loadBoard(); }, [loadBoard]);
+  const [kind, setKind] = useState<'xp' | 'week' | 'month' | 'voiceall'>('xp');
+  const loadBoard = useCallback(() => api(kind === 'xp' ? '/features/leaderboard' : `/features/leaderboard?type=voice&period=${kind === 'voiceall' ? 'all' : kind}`).then(setBoard).catch(() => setBoard([])), [api, kind]);
+  useEffect(() => { setBoard(null); loadBoard(); }, [loadBoard]);
+  const fmt = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`);
   return (
     <div className="grid gap-6 2xl:grid-cols-[1.3fr_1fr]">
       <div className="space-y-6">
@@ -120,6 +122,7 @@ function LevelsTab({ api, cfg, res, onSave }: any) {
             <div className="text-sm font-medium text-slate-700 md:col-span-3 lg:col-span-2">No XP for roles<div className="mt-1"><MultiPick options={res.roles} value={c.noXpRoleIds} onChange={(v) => setC({ ...c, noXpRoleIds: v })} placeholder="Add a role" prefix="@" /></div></div>
             <div className="rounded-xl border border-slate-200 p-4 md:col-span-3">
               <div className="font-semibold text-slate-900">Voice XP</div>
+              <label className="mb-3 flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={c.voiceTrack !== false} onChange={(e) => setC({ ...c, voiceTrack: e.target.checked })} />Keep each member’s voice time (for the voice leaderboard, even when XP per minute is 0)</label>
               <p className="text-xs text-slate-500">Members also earn XP every minute they spend in voice channels. Messages in a voice channel’s text chat already count like normal messages. Discord doesn’t let bots hear who is talking without recording, so “active” means not deafened{c.voiceIgnoreMuted !== false ? ' or muted' : ''}.</p>
               <div className="mt-3 grid gap-3 md:grid-cols-3">
                 <Label t="XP per minute in voice (0 = off)"><input type="number" min={0} max={100} className={input} value={c.voiceXpPerMinute || 0} onChange={(e) => setC({ ...c, voiceXpPerMinute: Number(e.target.value) })} /></Label>
@@ -147,15 +150,15 @@ function LevelsTab({ api, cfg, res, onSave }: any) {
           <div className="mt-5"><SaveBar onSave={() => onSave(c)} /></div>
         </Card>
       </div>
-      <Card title="Leaderboard" right={<button className={ghost} onClick={loadBoard}><RefreshCw className="h-4 w-4" /></button>}>
-        {!board ? <div className="h-40 animate-pulse rounded-xl bg-slate-100" /> : !board.length ? <p className="text-sm text-slate-500">No XP earned yet.</p> : (
+      <Card title="Leaderboard" right={<div className="flex items-center gap-2"><select className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm" value={kind} onChange={(e) => setKind(e.target.value as any)}><option value="xp">XP and level</option><option value="week">Voice time · this week</option><option value="month">Voice time · this month</option><option value="voiceall">Voice time · all time</option></select><button className={ghost} onClick={loadBoard}><RefreshCw className="h-4 w-4" /></button></div>}>
+        {!board ? <div className="h-40 animate-pulse rounded-xl bg-slate-100" /> : !board.length ? <p className="text-sm text-slate-500">{kind === 'xp' ? 'No XP earned yet.' : 'No voice time recorded yet. It counts time spent with others in voice, not deafened or muted.'}</p> : (
           <ol className="space-y-2">
             {board.slice(0, 25).map((m) => (
               <li key={m.userId} className="flex items-center gap-3 rounded-xl border border-slate-100 px-3 py-2">
                 <span className={`grid h-8 w-8 place-items-center rounded-full text-sm font-bold ${m.rank <= 3 ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-500'}`}>{m.rank <= 3 ? <Trophy className="h-4 w-4" /> : m.rank}</span>
                 <div className="min-w-0 flex-1"><div className="truncate font-semibold text-slate-900">{m.username}</div>
-                  <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full bg-indigo-500" style={{ width: `${Math.round((m.into / m.needed) * 100)}%` }} /></div></div>
-                <div className="text-right text-xs text-slate-500"><div className="text-sm font-bold text-slate-900">Lv {m.level}</div>{m.xp} XP</div>
+                  {kind === 'xp' && <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full bg-indigo-500" style={{ width: `${Math.round((m.into / m.needed) * 100)}%` }} /></div>}</div>
+                {kind === 'xp' ? <div className="text-right text-xs text-slate-500"><div className="text-sm font-bold text-slate-900">Lv {m.level}</div>{m.xp} XP</div> : <div className="text-sm font-bold text-slate-900">{fmt(m.minutes)}</div>}
               </li>
             ))}
           </ol>
@@ -339,7 +342,9 @@ function VerificationTab({ api, cfg, res, onSave }: any) {
 }
 
 /* ---------------- Logs ---------------- */
-const LOG_EVENTS: [string, string][] = [['memberJoin', 'Members joining'], ['memberLeave', 'Members leaving'], ['messageDelete', 'Deleted messages'], ['messageEdit', 'Edited messages'], ['roleChange', 'Role changes'], ['nicknameChange', 'Nickname changes'], ['moderation', 'Warnings and automatic actions']];
+const LOG_EVENTS: [string, string][] = [['memberJoin', 'Members joining'], ['memberLeave', 'Members leaving'], ['messageDelete', 'Deleted messages'], ['messageEdit', 'Edited messages'], ['roleChange', 'Role changes'], ['nicknameChange', 'Nickname changes'], ['moderation', 'Warnings and automatic actions'],
+  ['ban', 'Bans'], ['unban', 'Unbans'], ['timeout', 'Timeouts'], ['channelCreate', 'Channels created'], ['channelDelete', 'Channels deleted'], ['roleCreate', 'Roles created'], ['roleDelete', 'Roles deleted'],
+  ['voiceJoin', 'Joining voice'], ['voiceLeave', 'Leaving voice'], ['voiceMove', 'Moving between voice channels'], ['inviteCreate', 'Invites created'], ['inviteDelete', 'Invites deleted']];
 function LogsTab({ cfg, res, onSave }: any) {
   const [c, setC] = useState(cfg);
   return (

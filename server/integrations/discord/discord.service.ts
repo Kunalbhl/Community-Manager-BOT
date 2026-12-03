@@ -28,6 +28,8 @@ export const AUTHORITATIVE_GATEWAY_INTENTS = [
   GatewayIntentBits.MessageContent,
   GatewayIntentBits.DirectMessages,
   GatewayIntentBits.GuildVoiceStates, // voice XP and interview voice rooms
+  GatewayIntentBits.GuildModeration, // ban / unban log lines
+  GatewayIntentBits.GuildInvites, // invite created / deleted log lines
   // GuildPresences removed: privileged, unused, and heavy on memory/bandwidth.
 ] as const;
 

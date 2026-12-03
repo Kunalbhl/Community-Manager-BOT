@@ -15,8 +15,8 @@ const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…`
 /* ================================================================== */
 /* Server logs                                                         */
 /* ================================================================== */
-type LogEvent = 'memberJoin' | 'memberLeave' | 'messageDelete' | 'messageEdit' | 'roleChange' | 'nicknameChange' | 'moderation';
-const LOG_COLORS: Record<LogEvent, number> = { memberJoin: 0x7fe0b0, memberLeave: 0xffc46b, messageDelete: 0xff5c8a, messageEdit: 0x7c8cff, roleChange: 0xa7b0ff, nicknameChange: 0xa7b0ff, moderation: 0xff5c8a };
+type LogEvent = 'memberJoin' | 'memberLeave' | 'messageDelete' | 'messageEdit' | 'roleChange' | 'nicknameChange' | 'moderation' | 'voiceJoin' | 'voiceLeave' | 'voiceMove' | 'channelCreate' | 'channelDelete' | 'roleCreate' | 'roleDelete' | 'ban' | 'unban' | 'timeout' | 'inviteCreate' | 'inviteDelete';
+const LOG_COLORS: Record<LogEvent, number> = { memberJoin: 0x7fe0b0, memberLeave: 0xffc46b, messageDelete: 0xff5c8a, messageEdit: 0x7c8cff, roleChange: 0xa7b0ff, nicknameChange: 0xa7b0ff, moderation: 0xff5c8a, voiceJoin: 0x7fe0b0, voiceLeave: 0xffc46b, voiceMove: 0xa7b0ff, channelCreate: 0x7fe0b0, channelDelete: 0xff5c8a, roleCreate: 0x7fe0b0, roleDelete: 0xff5c8a, ban: 0xff5c8a, unban: 0x7fe0b0, timeout: 0xffc46b, inviteCreate: 0xa7b0ff, inviteDelete: 0xa7b0ff };
 
 export const serverLogs = {
   async send(communityId: string, guild: any, event: LogEvent, title: string, description: string, fields: { name: string; value: string; inline?: boolean }[] = []) {

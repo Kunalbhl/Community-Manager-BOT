@@ -12,6 +12,10 @@ export interface MemberLevelDoc {
   userId: string;
   username: string;
   xp: number; // total XP
+  /** Minutes spent in voice with other people (not deafened). */
+  voiceMinutes?: number;
+  /** Minutes per day (UTC date), last 40 days: lets the leaderboard show this week / this month. */
+  voiceDays?: Record<string, number>;
   level: number;
   messages: number;
   lastXpAt: number;
@@ -31,6 +35,36 @@ export function levelFromXp(total: number) {
 }
 
 const cooldown = new Map<string, number>();
+
+/* Voice minutes are collected in memory and written every 5 minutes, so a busy server doesn't write every minute. */
+const dayKey = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+const voicePending = new Map<string, { communityId: string; userId: string; username: string; minutes: number }>();
+const voiceFlushedAt = new Map<string, number>();
+function voiceBuffer(communityId: string, m: any) {
+  const k = `${communityId}_${m.id}`;
+  const cur = voicePending.get(k) || { communityId, userId: m.id, username: m.displayName || m.user?.username || m.id, minutes: 0 };
+  cur.minutes += 1;
+  voicePending.set(k, cur);
+}
+async function flushVoice(communityId: string) {
+  if (Date.now() - (voiceFlushedAt.get(communityId) || 0) < 5 * 60_000) return;
+  voiceFlushedAt.set(communityId, Date.now());
+  const today = dayKey(Date.now());
+  const cutoff = dayKey(Date.now() - 40 * 86_400_000);
+  for (const [k, v] of Array.from(voicePending)) {
+    if (v.communityId !== communityId) continue;
+    voicePending.delete(k);
+    try {
+      const doc: any = await memberLevelsRepository.getById(k).catch(() => null);
+      const days: Record<string, number> = {};
+      for (const [d, n] of Object.entries(doc?.voiceDays || {})) if (d >= cutoff) days[d] = n as number;
+      days[today] = (days[today] || 0) + v.minutes;
+      const patch = { voiceMinutes: (doc?.voiceMinutes || 0) + v.minutes, voiceDays: days, username: v.username, updatedAt: new Date().toISOString() };
+      if (doc) await memberLevelsRepository.update(k, patch as any);
+      else await memberLevelsRepository.create(k, { id: k, communityId, userId: v.userId, xp: 0, level: 0, messages: 0, lastXpAt: 0, ...patch } as any);
+    } catch (e: any) { logger.warn(`[Levels] voice flush failed: ${e?.message}`); }
+  }
+}
 
 export const levels = {
   async onMessage(communityId: string, message: any) {
@@ -63,8 +97,7 @@ export const levels = {
     const before = doc ? levelFromXp(doc.xp).level : 0;
     const xp = (doc?.xp || 0) + gain;
     const after = levelFromXp(xp).level;
-    const data: any = { communityId, userId: member.id, username: member.displayName || member.user?.username, xp, level: after, messages: doc?.messages || 0, voiceMinutes: (doc as any)?.voiceMinutes || 0, lastXpAt: Date.now(), updatedAt: new Date().toISOString() };
-    if (source === 'voice') data.voiceMinutes += 1;
+    const data: any = { communityId, userId: member.id, username: member.displayName || member.user?.username, xp, level: after, messages: doc?.messages || 0, lastXpAt: Date.now(), updatedAt: new Date().toISOString() };
     if (doc) await memberLevelsRepository.update(key, data); else await memberLevelsRepository.create(key, { id: key, ...data });
     if (after > before) await this.onLevelUp(communityId, { member, author: member.user, guild: member.guild, channel: where }, after).catch((err) => logger.warn(`[Levels] level-up failed: ${err?.message}`));
   },
@@ -77,19 +110,31 @@ export const levels = {
   async voiceTick(communityId: string, guild: any) {
     const cfg = (await getFeatures(communityId)).levels;
     const per = Number(cfg.voiceXpPerMinute) || 0;
-    if (!cfg.enabled || per <= 0) return;
+    const xpOn = cfg.enabled && per > 0;
+    const track = cfg.voiceTrack !== false;
+    if (!xpOn && !track) return;
     for (const ch of guild.channels.cache.values()) {
-      if (!(ch.type === 2 || ch.type === 13) || ch.id === guild.afkChannelId || cfg.noXpChannelIds.includes(ch.id)) continue;
+      if (!(ch.type === 2 || ch.type === 13) || ch.id === guild.afkChannelId) continue;
       const humans = Array.from(ch.members.values()).filter((m: any) => !m.user.bot) as any[];
       if (cfg.voiceRequireOthers !== false && humans.length < 2) continue;
       for (const m of humans) {
         const v = m.voice;
         if (v.selfDeaf || v.serverDeaf) continue;
         if (cfg.voiceIgnoreMuted !== false && (v.selfMute || v.serverMute)) continue;
-        if (cfg.noXpRoleIds.some((r) => m.roles.cache.has(r))) continue;
-        await this.grant(communityId, m, per, ch, 'voice').catch(() => undefined);
+        if (track) voiceBuffer(communityId, m);
+        if (xpOn && !cfg.noXpChannelIds.includes(ch.id) && !cfg.noXpRoleIds.some((r) => m.roles.cache.has(r))) await this.grant(communityId, m, per, ch, 'voice').catch(() => undefined);
       }
     }
+    await flushVoice(communityId);
+  },
+
+  /** Voice-time leaderboard. period: week (7 days), month (30 days) or all. */
+  async voiceBoard(communityId: string, period: 'week' | 'month' | 'all' = 'all', limit = 25) {
+    const all = await memberLevelsRepository.list({ where: [{ field: 'communityId', operator: '==', value: communityId }] });
+    const since = period === 'all' ? null : dayKey(Date.now() - (period === 'week' ? 6 : 29) * 86_400_000);
+    return all
+      .map((d) => ({ userId: d.userId, username: d.username, minutes: since ? Object.entries(d.voiceDays || {}).filter(([k]) => k >= since).reduce((n, [, v]) => n + v, 0) : d.voiceMinutes || 0 }))
+      .filter((d) => d.minutes > 0).sort((a, b) => b.minutes - a.minutes).slice(0, limit).map((d, i) => ({ rank: i + 1, ...d }));
   },
 
   async onLevelUp(communityId: string, message: any, level: number) {

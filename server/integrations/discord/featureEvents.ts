@@ -130,6 +130,28 @@ export function attachFeatureHandlers(client: Client) {
     }
   }));
 
+  // ---- extra server-log events (each one is a switch in Moderation → Server logs) ----
+  const log = (guild: any, event: any, title: string, text: string, fields: { name: string; value: string; inline?: boolean }[] = []) =>
+    communityOf(guild.id).then((c) => serverLogs.send(c, guild, event, title, text, fields));
+  client.on(Events.VoiceStateUpdate, (a: any, b: any) => safe('log voice', async () => {
+    const m = b.member || a.member; if (!m || m.user?.bot) return;
+    if (!a.channelId && b.channelId) await log(b.guild, 'voiceJoin', '🔊 Joined voice', `<@${m.id}> joined <#${b.channelId}>`);
+    else if (a.channelId && !b.channelId) await log(a.guild, 'voiceLeave', '🔇 Left voice', `<@${m.id}> left <#${a.channelId}>`);
+    else if (a.channelId && b.channelId && a.channelId !== b.channelId) await log(b.guild, 'voiceMove', '🔀 Moved voice channel', `<@${m.id}> moved <#${a.channelId}> → <#${b.channelId}>`);
+  }));
+  client.on(Events.ChannelCreate, (ch: any) => safe('log channel create', async () => { if (ch.guild) await log(ch.guild, 'channelCreate', '➕ Channel created', `<#${ch.id}> · ${ch.name}`); }));
+  client.on(Events.ChannelDelete, (ch: any) => safe('log channel delete', async () => { if (ch.guild) await log(ch.guild, 'channelDelete', '➖ Channel deleted', `#${ch.name}`); }));
+  client.on(Events.GuildRoleCreate, (r: any) => safe('log role create', async () => { await log(r.guild, 'roleCreate', '➕ Role created', `<@&${r.id}> · ${r.name}`); }));
+  client.on(Events.GuildRoleDelete, (r: any) => safe('log role delete', async () => { await log(r.guild, 'roleDelete', '➖ Role deleted', `@${r.name}`); }));
+  client.on(Events.GuildBanAdd, (ban: any) => safe('log ban', async () => { await log(ban.guild, 'ban', '🔨 Member banned', `<@${ban.user.id}> · ${ban.user.username}`, [{ name: 'Reason', value: ban.reason || 'No reason given' }]); }));
+  client.on(Events.GuildBanRemove, (ban: any) => safe('log unban', async () => { await log(ban.guild, 'unban', '♻️ Member unbanned', `<@${ban.user.id}> · ${ban.user.username}`); }));
+  client.on(Events.InviteCreate, (inv: any) => safe('log invite create', async () => { if (inv.guild) await log(inv.guild, 'inviteCreate', '🔗 Invite created', `Code **${inv.code}** in <#${inv.channelId}>${inv.inviter ? ` by <@${inv.inviter.id}>` : ''}`); }));
+  client.on(Events.InviteDelete, (inv: any) => safe('log invite delete', async () => { if (inv.guild) await log(inv.guild, 'inviteDelete', '🔗 Invite deleted', `Code **${inv.code}**`); }));
+  client.on(Events.GuildMemberUpdate, (a: any, b: any) => safe('log timeout', async () => {
+    const was = a.communicationDisabledUntilTimestamp || 0, now = b.communicationDisabledUntilTimestamp || 0;
+    if (now > Date.now() && now !== was) await log(b.guild, 'timeout', '⏳ Member timed out', `<@${b.id}> until <t:${Math.floor(now / 1000)}:f>`);
+  }));
+
   client.on(Events.MessageReactionAdd, (reaction: any, user: any) => safe('starboard', async () => {
     if (user.bot) return;
     const guild = reaction.message?.guild;
