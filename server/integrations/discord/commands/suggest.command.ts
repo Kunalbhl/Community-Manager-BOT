@@ -10,9 +10,10 @@ const make = (name: string, kind: 'SUGGESTION' | 'FEEDBACK', desc: string, label
   category: 'COMMUNITY_MEMBER', minimumRole: 'APPLICANT', status: 'ACTIVE',
   async execute(i: ChatInputCommandInteraction, c: CommandContext) {
     try {
+      await i.deferReply({ ephemeral: true }); // posting can take over 3 seconds
       const d = await suggestions.create({ communityId: c.communityId, guild: i.guild, userId: i.user.id, userName: (i.member as any)?.displayName || i.user.username, kind, text: i.options.getString('text', true), anonymous: !!i.options.getBoolean('anonymous') });
-      await i.reply({ content: `✅ Thank you! Your ${kind === 'FEEDBACK' ? 'feedback' : 'suggestion'} was posted as **#${d.number}** in <#${d.channelId}>.${kind === 'SUGGESTION' ? ' Members can vote on it.' : ''}`, ephemeral: true });
-    } catch (e: any) { await i.reply({ content: `⚠️ ${e.message}`, ephemeral: true }); }
+      await i.editReply({ content: `✅ Thank you! Your ${kind === 'FEEDBACK' ? 'feedback' : 'suggestion'} was posted as **#${d.number}** in <#${d.channelId}>.${kind === 'SUGGESTION' ? ' Members can vote on it.' : ''}`});
+    } catch (e: any) { await (i.deferred || i.replied ? i.editReply({ content: `⚠️ ${e.message}` }) : i.reply({ content: `⚠️ ${e.message}`, ephemeral: true })).catch(() => undefined); }
   },
 });
 export const suggestCommand = make('suggest', 'SUGGESTION', 'Share an idea for the server', 'Your idea');

@@ -41,7 +41,8 @@ export async function handleToolkitInteraction(interaction: any): Promise<boolea
     try {
       if (action === 'up' || action === 'dn') {
         const d = await suggestions.vote(communityId, sid, interaction.user.id, action === 'up' ? 1 : -1);
-        await interaction.update(suggestionView(d, cfg.voting));
+        const view = suggestionView(d, cfg.voting);
+        await interaction.update(view).catch(async (e: any) => { if (!/already been sent or deferred/i.test(String(e?.message))) throw e; await interaction.editReply(view as any).catch(() => undefined); });
       } else if (action === 'st') {
         if (!(await isStaff())) { await interaction.reply({ content: '⛔ Only staff can change the status.', ephemeral: true }); return true; }
         const row = (items: [string, string, ButtonStyle][]) => new ActionRowBuilder<ButtonBuilder>().addComponents(items.map(([k, l, style]) => new ButtonBuilder().setCustomId(`cm:sg:ss:${sid}|${k}`.slice(0, 100)).setLabel(l).setStyle(style)));
@@ -52,15 +53,20 @@ export async function handleToolkitInteraction(interaction: any): Promise<boolea
           await interaction.showModal(new ModalBuilder().setCustomId(`cm:sg:dm:${sid}`.slice(0, 100)).setTitle('Decline: add a reason').addComponents(
             new ActionRowBuilder<TextInputBuilder>().addComponents(new TextInputBuilder().setCustomId('why').setLabel('Reason (the member and staff will see it)').setStyle(TextInputStyle.Paragraph).setMinLength(3).setMaxLength(300).setRequired(true))));
         } else {
+          // Acknowledge first: updating the post and sending the DM can take longer than Discord's 3 seconds.
+          await interaction.deferUpdate().catch(() => undefined);
           const d = await suggestions.setStatus(communityId, sid, st, interaction.member?.displayName || interaction.user.username, interaction.user.id);
-          await interaction.update({ content: `Status is now **${d.status.toLowerCase()}**.`, components: [] });
+          await interaction.editReply({ content: `Status is now **${d.status.toLowerCase()}**.`, components: [] }).catch(() => undefined);
         }
       } else if (action === 'dm' && interaction.isModalSubmit()) {
         if (!(await isStaff())) { await interaction.reply({ content: '⛔ Only staff can change the status.', ephemeral: true }); return true; }
         await suggestions.setStatus(communityId, sid, 'DECLINED', interaction.member?.displayName || interaction.user.username, interaction.user.id, interaction.fields.getTextInputValue('why'));
         await interaction.reply({ content: 'Declined. The reason is shown on the post and sent to the member.', ephemeral: true });
       }
-    } catch (e: any) { await (interaction.replied || interaction.deferred ? interaction.followUp : interaction.reply).call(interaction, { content: `⚠️ ${e.message}`, ephemeral: true }).catch(() => undefined); }
+    } catch (e: any) {
+      if (/already been sent or deferred/i.test(String(e?.message))) return true; // a duplicate delivery of the same click: nothing to tell the person
+      await (interaction.replied || interaction.deferred ? interaction.followUp : interaction.reply).call(interaction, { content: `⚠️ ${e.message}`, ephemeral: true }).catch(() => undefined);
+    }
     return true;
   }
 
