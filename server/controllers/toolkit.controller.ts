@@ -1119,3 +1119,36 @@ export async function appQuestionsHandler(req: Request, res: Response) {
     ok(res, { questions: qs, codeNameQuestionId: t2.recruitment.codeNameQuestionId || '', sourceQuestionId: t2.recruitment.sourceQuestionId || '', autoSourceQuestionId: sourceQuestionId(t2.recruitment, qs.filter((q: any) => q.enabled !== false)), sourcesOn: !!t2.recruitment.askSource });
   } catch (err) { fail(res, err); }
 }
+
+
+// ---------- temporary roles ----------
+export async function tempRolesListHandler(req: Request, res: Response) {
+  try { ok(res, await (await import('../services/toolkit/tempRoles.service.js')).tempRoles.list(req.params.communityId)); } catch (err) { fail(res, err); }
+}
+export async function tempRolesGrantHandler(req: Request, res: Response) {
+  try {
+    const { communityId } = req.params; const b = req.body || {};
+    const svc = await import('../services/toolkit/tempRoles.service.js');
+    if (!isSnowflake(b.roleId)) throw new Error('Choose the role to give.');
+    let userIds: string[] = ids(b.userIds, 100);
+    if (isSnowflake(b.fromRoleId)) {
+      const guild: any = await guildFor(communityId);
+      if (!guild) throw new Error('The bot is not connected to this server right now.');
+      await guild.members.fetch().catch(() => undefined);
+      userIds = Array.from(guild.members.cache.values()).filter((m: any) => !m.user.bot && m.roles.cache.has(b.fromRoleId)).map((m: any) => m.id).slice(0, 500) as string[];
+    }
+    if (!userIds.length) throw new Error('Choose at least one member (or a role whose members get it).');
+    const amount = int(b.amount, 1, 100000, 1); const unit = ['minutes', 'hours', 'days'].includes(b.unit) ? b.unit : 'days';
+    ok(res, await svc.tempRoles.grant({ communityId, userIds, roleId: b.roleId, ms: svc.toMs(amount, unit), by: actor(req), reason: str(b.reason, 200) || undefined, dm: b.dm !== false }));
+  } catch (err) { fail(res, err); }
+}
+export async function tempRolesEndHandler(req: Request, res: Response) {
+  try { ok(res, { ended: await (await import('../services/toolkit/tempRoles.service.js')).tempRoles.end(req.params.communityId, req.params.id, `ended by ${actor(req)}`) }); } catch (err) { fail(res, err); }
+}
+export async function tempRolesExtendHandler(req: Request, res: Response) {
+  try {
+    const svc = await import('../services/toolkit/tempRoles.service.js');
+    const unit = ['minutes', 'hours', 'days'].includes(req.body?.unit) ? req.body.unit : 'days';
+    ok(res, { expiresAt: await svc.tempRoles.extend(req.params.communityId, req.params.id, svc.toMs(int(req.body?.amount, 1, 100000, 1), unit)) });
+  } catch (err) { fail(res, err); }
+}
