@@ -8,7 +8,6 @@ import {
   Users,
   Bell,
   CreditCard,
-  Lock,
   Server,
   CheckCircle2,
   AlertTriangle,
@@ -55,7 +54,6 @@ const SECTION_TABS: { key: SettingsSectionKey; label: string; icon: React.Compon
   { key: 'recruitment', label: 'Recruitment', icon: Users },
   { key: 'notifications', label: 'Notifications', icon: Bell },
   { key: 'plansUsage', label: 'Plans & Usage', icon: CreditCard },
-  { key: 'security', label: 'Security', icon: Lock },
 ];
 
 const IANA_TIMEZONES = [
@@ -1185,84 +1183,6 @@ export const CommunitySettingsView: React.FC<CommunitySettingsViewProps> = ({ co
                   </div>
                 ))}
               </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ========================================================================= */}
-      {/* 7. SECURITY SETTINGS TAB */}
-      {/* ========================================================================= */}
-      {activeTab === 'security' && (
-        <div id="settings-section-security" className="space-y-6">
-          <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm space-y-6">
-            <div>
-              <h2 className="text-base font-semibold text-slate-900">Security Invariants & Moderation Baseline</h2>
-              <p className="mt-1 text-xs text-slate-500">
-                Enforce mass mention controls, baseline moderation severity, and immutable security audit retention policies.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-              <div>
-                <label className="block text-xs font-medium text-slate-700">Mass Mention Policy (@everyone / @here)</label>
-                <select
-                  value={settings.security.massMentionPolicy}
-                  onChange={(e) => updateSecurity({ massMentionPolicy: e.target.value as any })}
-                  className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:outline-none"
-                >
-                  <option value="DISABLED">DISABLED (Safe default)</option>
-                  <option value="RESTRICTED">RESTRICTED (Controllers & Admins only)</option>
-                  <option value="ADMIN_ONLY">ADMIN_ONLY (Server Owner only)</option>
-                </select>
-                <p className="mt-1 text-xs text-slate-500">Restricts unauthorized bulk pings in community channels.</p>
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-slate-700">Moderation Baseline Severity</label>
-                <select
-                  value={settings.security.moderationBaselineSeverity}
-                  onChange={(e) => updateSecurity({ moderationBaselineSeverity: e.target.value as any })}
-                  className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:outline-none"
-                >
-                  <option value="LOW">LOW (Standard warnings)</option>
-                  <option value="MEDIUM">MEDIUM (Balanced enforcement)</option>
-                  <option value="HIGH">HIGH (Aggressive auto-isolation)</option>
-                </select>
-              </div>
-
-              <DiscordChannelPicker
-                label="Moderation Log Target Channel"
-                communityId={communityId}
-                value={settings.security.moderationLogChannel}
-                onChange={(chanId, chanName) => updateSecurity({ moderationLogChannel: chanName || chanId })}
-                placeholder="Select live Discord moderation log channel..."
-              />
-
-              <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 p-3.5">
-                <div>
-                  <span className="text-xs font-semibold text-slate-800">Suspicious Activity Alerts</span>
-                  <p className="text-[11px] text-slate-500">Alert controllers on repeated join attempts or suspicious patterns.</p>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={settings.security.suspiciousActivityAlerts}
-                  onChange={(e) => updateSecurity({ suspiciousActivityAlerts: e.target.checked })}
-                  className="rounded text-indigo-600 focus:ring-indigo-500 h-4 w-4"
-                />
-              </div>
-            </div>
-
-            {/* Audit Retention Policy Notice */}
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2">
-              <div className="flex items-center gap-2">
-                <Lock className="h-4 w-4 text-slate-700" />
-                <span className="text-xs font-bold text-slate-800">Security Audit Trail Retention Policy</span>
-                <span className="rounded bg-slate-200 px-2 py-0.5 text-[10px] font-semibold text-slate-700">
-                  Fixed 30-Day Policy
-                </span>
-              </div>
-              <p className="text-xs text-slate-600">{settings.security.auditRetentionPolicyNotice}</p>
             </div>
           </div>
         </div>
