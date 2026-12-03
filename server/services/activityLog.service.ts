@@ -67,6 +67,16 @@ const AREA: Record<string, string> = {
   team: 'Team', automod: 'Moderation', roleRules: 'Recruitment', reviewRooms: 'Recruitment', levels: 'Settings', logs: 'Moderation', 'role-rules': 'Recruitment', integrations: 'Integrations', members: 'Members', roles: 'Roles', settings: 'Settings',
 };
 const SKIP = /\/(live|preview|search|lookup|read|seen|ai|chat|events\/stream|health|session|logout|login|auth|notifications\/(read|mark)|channels\/sync)(\/|$)/i;
+/** Turns Discord mentions (<#id>, <@id>, <@&id>) into readable names using what the bot already knows. */
+export function mentionNames(guild: any, text: string): string {
+  return String(text || '').replace(/<(#|@&|@!?)(\d+)>/g, (_m, kind, id) => {
+    try {
+      if (kind === '#') { const c = guild?.channels?.cache?.get(id); return c ? `#${c.name}` : '#channel'; }
+      if (kind === '@&') { const r = guild?.roles?.cache?.get(id); return r ? `@${r.name}` : '@role'; }
+      const m = guild?.members?.cache?.get(id); return m ? (m.displayName || m.user?.username) : 'a member';
+    } catch { return id; }
+  });
+}
 const human = (seg: string) => seg.replace(/[-_]/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
 
 /** Records every successful change made from the dashboard: who, when and what (not the content). */
@@ -80,6 +90,7 @@ export function activityMiddleware(req: Request, res: Response, next: NextFuncti
       const communityId = m?.[1] || (req.header('x-community-id') as string) || (req as any).user?.communityId;
       const rest = (m?.[2] || path.replace(/^\//, ''));
       if (!communityId || SKIP.test(`/${rest}`)) return;
+      if (req.method === 'POST' && /(^|\/)temp-roles$/.test(rest)) return; // the service records this one with names
       const segs = rest.split('/').filter((s) => s && !/^[0-9a-f-]{12,}$|^\d{6,}$|^[A-Za-z0-9_]{20,}$/.test(s));
       const first = segs[0] === 'toolkit' || segs[0] === 'features' ? (segs[1] === 'settings' ? segs[2] || segs[1] : segs[1] || segs[0]) : segs[0];
       const area = AREA[first || ''] || AREA[segs[0]] || 'Dashboard';

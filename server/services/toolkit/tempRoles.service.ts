@@ -5,7 +5,7 @@
 import { FirestoreRepository } from '../../repositories/firestore.repository.js';
 import { logger } from '../../logging/logger.js';
 import { guildFor } from './toolkitConfig.js';
-import { activity } from '../activityLog.service.js';
+import { activity, mentionNames } from '../activityLog.service.js';
 
 export interface TempRoleDoc { id: string; communityId: string; userId: string; roleId: string; expiresAt: string; grantedBy: string; reason?: string; status: 'ACTIVE' | 'ENDED'; createdAt: string; endedAt?: string; endedHow?: string }
 export const tempRolesRepository = new FirestoreRepository<TempRoleDoc>('temporaryRoles');
@@ -68,7 +68,8 @@ export const tempRoles = {
     const due = await tempRolesRepository.list({ where: [{ field: 'status', operator: '==', value: 'ACTIVE' }, { field: 'expiresAt', operator: '<=', value: new Date(now).toISOString() }], limit: 200 } as any).catch(() => [] as TempRoleDoc[]);
     for (const r of due) {
       await this.end(r.communityId, r.id, 'time ran out').catch((e: any) => logger.warn(`[TempRoles] end failed: ${e?.message}`));
-      activity.record({ communityId: r.communityId, source: 'BOT', actorId: 'BOT', area: 'Roles', summary: `Temporary role ended for ${r.userId} (role ${r.roleId})` });
+      const g: any = await guildFor(r.communityId).catch(() => null);
+      activity.record({ communityId: r.communityId, source: 'BOT', actorId: 'BOT', area: 'Roles', summary: `Temporary role ended: ${mentionNames(g, `<@&${r.roleId}>`)} for ${mentionNames(g, `<@${r.userId}>`)} (time ran out)` });
     }
     if (Math.floor(now / 60_000) % 360 === 0) {
       const old = await tempRolesRepository.list({ where: [{ field: 'status', operator: '==', value: 'ENDED' }, { field: 'endedAt', operator: '<', value: new Date(now - 30 * 86_400_000).toISOString() }], limit: 300 } as any).catch(() => [] as TempRoleDoc[]);
