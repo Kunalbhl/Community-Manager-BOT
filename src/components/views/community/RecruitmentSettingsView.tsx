@@ -83,14 +83,14 @@ export function RecruitmentSettingsView({ communityId }: { communityId: string }
         )}
       </Card>
 
-      <Card title="Recruiter credit announcement" desc="When a new member joins with a recruiter’s code, the bot thanks the recruiter in a channel everyone can see."
+      <Card title="Recruiter channel" desc="One public channel for recruiters: a thank-you when someone joins with their code, and one live reward message per recruiter (invites, roles, balance, latest rewards) that is edited, never re-posted."
         right={rec && <button onClick={() => saveRec({ recordEnabled: rec.recordEnabled !== false, recordChannelId: rec.recordChannelId || '', recordTemplate: rec.recordTemplate || '' })} className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-bold text-white hover:bg-indigo-700"><Save className="h-4 w-4" />Save</button>}>
         {!rec ? <div className="h-24 animate-pulse rounded-xl bg-slate-200/60" /> : <div className="space-y-4">
-          <label className="flex items-center gap-2 text-sm font-semibold text-slate-700"><input type="checkbox" checked={rec.recordEnabled !== false} onChange={(e) => setRec({ ...rec, recordEnabled: e.target.checked })} />Post the announcement</label>
+          <label className="block max-w-md text-sm font-semibold text-slate-700">Channel <span className="font-normal text-slate-500">· a public channel, e.g. #recruiter-record</span>
+            <div className="mt-1"><ChannelSelect communityId={communityId} value={rec.recordChannelId || ''} onChange={(id) => setRec({ ...rec, recordChannelId: id })} /></div>
+          </label>
+          <label className="flex items-center gap-2 text-sm font-semibold text-slate-700"><input type="checkbox" checked={rec.recordEnabled !== false} onChange={(e) => setRec({ ...rec, recordEnabled: e.target.checked })} />Also post a thank-you message each time someone joins with a code</label>
           {rec.recordEnabled !== false && <>
-            <label className="block max-w-md text-sm font-semibold text-slate-700">Channel <span className="font-normal text-slate-500">· a public channel, e.g. #recruiter-records</span>
-              <div className="mt-1"><ChannelSelect communityId={communityId} value={rec.recordChannelId || ''} onChange={(id) => setRec({ ...rec, recordChannelId: id })} /></div>
-            </label>
             <TemplateField label="Message" value={rec.recordTemplate || ''} onChange={(v) => setRec({ ...rec, recordTemplate: v })} vars={RECORD_VARS} braces="double" rows={3} />
           </>}
         </div>}

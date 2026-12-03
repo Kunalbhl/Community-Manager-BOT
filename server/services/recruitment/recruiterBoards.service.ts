@@ -101,7 +101,7 @@ export const recruiterBoards = {
   async syncRecruiter(communityId: string, memberId: string, fallbackChannelId?: string, latest?: string) {
     try {
       const cfg: any = (await getToolkit(communityId)).recruitment;
-      const channelId = isSnowflake(cfg.rewardBoardChannelId) ? cfg.rewardBoardChannelId : fallbackChannelId;
+      const channelId = isSnowflake(cfg.recordChannelId) ? cfg.recordChannelId : isSnowflake(cfg.rewardBoardChannelId) ? cfg.rewardBoardChannelId : fallbackChannelId;
       if (!channelId || !isSnowflake(memberId)) return false;
       const { inviteRewards } = await import('../rewards/inviteRewards.service.js');
       const { wallet } = await import('../rewards/wallet.service.js');
@@ -152,7 +152,7 @@ export const recruiterBoards = {
   /** Board channel for a member: the setting, else the announcement channel of their last reward rule. */
   async refreshRecruiter(communityId: string, memberId: string) {
     const cfg: any = (await getToolkit(communityId)).recruitment;
-    if (isSnowflake(cfg.rewardBoardChannelId)) return this.syncRecruiter(communityId, memberId);
+    if (isSnowflake(cfg.recordChannelId) || isSnowflake(cfg.rewardBoardChannelId)) return this.syncRecruiter(communityId, memberId);
     const prev: any = await postsRepository.getById(postId(communityId, 'board', memberId)).catch(() => null);
     if (prev?.channelId) return this.syncRecruiter(communityId, memberId, prev.channelId);
     return false;

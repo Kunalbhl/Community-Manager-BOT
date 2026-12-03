@@ -222,11 +222,10 @@ function SeriesCard({ communityId, api, rules: rules0, series, dmOnCreate, codeF
           <p className="text-xs font-normal text-slate-500">Every code gets one message here: owner, status, uses and expiry. When a code is renamed, paused, used or deleted, that same message is updated, not a new one. Picking a channel posts all existing codes once.</p>
           <div className="mt-1"><ChannelSelect communityId={communityId} value={codeCh} onChange={(v: any) => { setCodeCh(v || ''); saveCh({ codeChannelId: v || '' }); }} placeholder="Don't post codes" /></div>
         </div>
-        <div className="text-sm font-semibold text-slate-700">Recruiter reward board
-          <p className="text-xs font-normal text-slate-500">One message per recruiter with their invites, reward roles, latest rewards and wallet balance. The first reward posts it; every later reward, use or correction updates the same message. Empty = the announcement channel of the reward rule.</p>
-          <div className="mt-1"><ChannelSelect communityId={communityId} value={boardCh} onChange={(v: any) => { setBoardCh(v || ''); saveCh({ rewardBoardChannelId: v || '' }); }} placeholder="Use the reward rule's channel" /></div>
+        <div className="text-sm font-semibold text-slate-700">Recruiter channel
+          <p className="text-xs font-normal text-slate-500">The join thank-yous and each recruiter&apos;s single live reward message (invites, roles, balance, latest rewards) go in one channel. It is set in <b>Recruitment → Recruiter credit announcement</b>, so there is only one place to manage it.</p>
         </div>
-        <p className="text-xs text-indigo-700 md:col-span-2">{chMsg || 'These two save on their own as soon as you pick a channel. The other settings in this box save with the Save button at the top.'}</p>
+        <p className="text-xs text-indigo-700 md:col-span-2">{chMsg || 'The code channel saves on its own as soon as you pick a channel. The other settings in this box save with the Save button at the top.'}</p>
         <div className="md:col-span-2 grid gap-4 md:grid-cols-2">
           <div><div className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-400">How a code message looks</div>
             <div className="rounded-lg border-l-4 border-emerald-400 bg-[#2b2d31] p-3 text-[13px] text-slate-200">

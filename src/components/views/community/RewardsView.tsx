@@ -340,7 +340,7 @@ function RuleEditor({ communityId, rule, onClose, onSaved, api, staffRoleIds = [
             <TemplateField label="Private message to the recruiter (optional)" value={r.actions.dmMessage} onChange={(v) => set('actions.dmMessage', v)} vars={REWARD_VARS} rows={2} />
             <label className="block text-sm font-semibold text-slate-700">Announce in a channel (optional)<div className="mt-1 max-w-md"><ChannelSelect communityId={communityId} value={r.actions.announceChannelId} onChange={(id) => set('actions.announceChannelId', id)} placeholder="No announcement" /></div></label>
             {r.actions.announceChannelId && <TemplateField label="Announcement (optional)" value={r.actions.announceMessage} onChange={(v) => set('actions.announceMessage', v)} vars={REWARD_VARS} rows={2} />}
-            {r.actions.announceChannelId && <p className="text-xs text-slate-500">Posted <b>once per recruiter</b> in this channel, together with their live status card (invites, reward roles, balance). Every later reward edits that same message instead of posting again. If you set a <b>Recruiter reward board</b> channel in Recruiters &amp; codes, that channel is used instead.</p>}
+            {r.actions.announceChannelId && <p className="text-xs text-slate-500">Posted <b>once per recruiter</b> in this channel, together with their live status card (invites, reward roles, balance). Every later reward edits that same message instead of posting again. If you set the <b>Recruiter channel</b> in Recruitment settings, that channel is used instead.</p>}
           </Section>
 
           <Section n={5} title="How is it handled?">
