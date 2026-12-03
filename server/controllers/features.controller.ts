@@ -46,13 +46,14 @@ export async function saveFeatureSectionHandler(req: Request, res: Response) {
         message: str(b.message, 500) || cur.levels.message, noXpChannelIds: ids(b.noXpChannelIds, 100), noXpRoleIds: ids(b.noXpRoleIds, 50),
         rewards: (Array.isArray(b.rewards) ? b.rewards : []).filter((r: any) => isSnowflake(r?.roleId)).slice(0, 50).map((r: any) => ({ level: int(r.level, 1, 500, 5), roleId: r.roleId })).sort((x: any, y: any) => x.level - y.level),
         keepOldRewards: b.keepOldRewards !== false,
-        voiceXpPerMinute: int(b.voiceXpPerMinute, 0, 100, 0), voiceRequireOthers: b.voiceRequireOthers !== false, voiceIgnoreMuted: b.voiceIgnoreMuted !== false,
+        voiceTrack: b.voiceTrack !== false, voiceXpPerMinute: int(b.voiceXpPerMinute, 0, 100, 0), voiceRequireOthers: b.voiceRequireOthers !== false, voiceIgnoreMuted: b.voiceIgnoreMuted !== false,
       } };
     } else if (section === 'logs') {
       const e = b.events || {};
       patch = { logs: { enabled: bool(b.enabled), channelId: snow(b.channelId), events: {
         memberJoin: bool(e.memberJoin), memberLeave: bool(e.memberLeave), messageDelete: bool(e.messageDelete), messageEdit: bool(e.messageEdit),
         roleChange: bool(e.roleChange), nicknameChange: bool(e.nicknameChange), moderation: bool(e.moderation),
+        voiceJoin: bool(e.voiceJoin), voiceLeave: bool(e.voiceLeave), voiceMove: bool(e.voiceMove), channelCreate: bool(e.channelCreate), channelDelete: bool(e.channelDelete), roleCreate: bool(e.roleCreate), roleDelete: bool(e.roleDelete), ban: bool(e.ban), unban: bool(e.unban), timeout: bool(e.timeout), inviteCreate: bool(e.inviteCreate), inviteDelete: bool(e.inviteDelete),
       } } };
     } else if (section === 'starboard') {
       patch = { starboard: { enabled: bool(b.enabled), channelId: snow(b.channelId), emoji: str(b.emoji, 64) || '⭐', threshold: int(b.threshold, 1, 100, 3), allowSelfStar: bool(b.allowSelfStar) } };
@@ -81,7 +82,10 @@ export async function saveFeatureSectionHandler(req: Request, res: Response) {
 
 // ---------- levels ----------
 export async function leaderboardHandler(req: Request, res: Response) {
-  try { ok(res, await levels.leaderboard(req.params.communityId, 100)); } catch (err) { fail(res, err, 500); }
+  try {
+    if (req.query.type === 'voice') return ok(res, await levels.voiceBoard(req.params.communityId, (['week', 'month'].includes(String(req.query.period)) ? req.query.period : 'all') as any, 100));
+    ok(res, await levels.leaderboard(req.params.communityId, 100));
+  } catch (err) { fail(res, err, 500); }
 }
 export async function setXpHandler(req: Request, res: Response) {
   try {

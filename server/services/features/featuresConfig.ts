@@ -14,11 +14,12 @@ export interface FeaturesConfig {
     enabled: boolean; minXp: number; maxXp: number; cooldownSeconds: number;
     announce: 'SAME_CHANNEL' | 'CHANNEL' | 'DM' | 'OFF'; channelId?: string; message: string;
     noXpChannelIds: string[]; noXpRoleIds: string[]; rewards: LevelReward[]; keepOldRewards: boolean;
-    /** XP per minute spent in voice (0 = off). */ voiceXpPerMinute?: number; voiceRequireOthers?: boolean; voiceIgnoreMuted?: boolean;
+    /** XP per minute spent in voice (0 = off). */ /** Count each member's time in voice (needs no XP). */ voiceTrack?: boolean; voiceXpPerMinute?: number; voiceRequireOthers?: boolean; voiceIgnoreMuted?: boolean;
   };
   logs: {
     enabled: boolean; channelId?: string;
-    events: { memberJoin: boolean; memberLeave: boolean; messageDelete: boolean; messageEdit: boolean; roleChange: boolean; nicknameChange: boolean; moderation: boolean };
+    events: { memberJoin: boolean; memberLeave: boolean; messageDelete: boolean; messageEdit: boolean; roleChange: boolean; nicknameChange: boolean; moderation: boolean;
+      voiceJoin: boolean; voiceLeave: boolean; voiceMove: boolean; channelCreate: boolean; channelDelete: boolean; roleCreate: boolean; roleDelete: boolean; ban: boolean; unban: boolean; timeout: boolean; inviteCreate: boolean; inviteDelete: boolean };
   };
   starboard: { enabled: boolean; channelId?: string; emoji: string; threshold: number; allowSelfStar: boolean };
   birthdays: { enabled: boolean; channelId?: string; roleId?: string; message: string; hour: number; timezone: string; lastRunDate?: string; askOnJoin?: boolean };
@@ -40,7 +41,7 @@ export function defaultFeatures(communityId: string): FeaturesConfig {
     },
     logs: {
       enabled: false,
-      events: { memberJoin: true, memberLeave: true, messageDelete: true, messageEdit: true, roleChange: true, nicknameChange: true, moderation: true },
+      events: { memberJoin: true, memberLeave: true, messageDelete: true, messageEdit: true, roleChange: true, nicknameChange: true, moderation: true, voiceJoin: false, voiceLeave: false, voiceMove: false, channelCreate: true, channelDelete: true, roleCreate: true, roleDelete: true, ban: true, unban: true, timeout: true, inviteCreate: false, inviteDelete: false },
     },
     starboard: { enabled: false, emoji: '⭐', threshold: 3, allowSelfStar: false },
     birthdays: { enabled: false, message: '🎂 Happy birthday {user}! Have a great day!', hour: 9, timezone: 'Asia/Kolkata' },

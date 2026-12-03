@@ -42,11 +42,25 @@ export const rankCommand: SlashCommandDefinition = {
 
 /** /leaderboard */
 export const leaderboardCommand: SlashCommandDefinition = {
-  data: new SlashCommandBuilder().setName('leaderboard').setDescription('Top members by XP'),
+  data: new SlashCommandBuilder().setName('leaderboard').setDescription('Top members by XP or by time spent in voice')
+    .addStringOption((o) => o.setName('type').setDescription('What to rank').addChoices({ name: 'XP', value: 'xp' }, { name: 'Voice time', value: 'voice' }))
+    .addStringOption((o) => o.setName('period').setDescription('For voice time').addChoices({ name: 'This week', value: 'week' }, { name: 'This month', value: 'month' }, { name: 'All time', value: 'all' })),
   category: 'COMMUNITY_MEMBER',
   minimumRole: 'APPLICANT',
   status: 'ACTIVE',
   async execute(interaction: ChatInputCommandInteraction, context: CommandContext) {
+    if (interaction.options.getString('type') === 'voice') {
+      const period = (interaction.options.getString('period') || 'week') as 'week' | 'month' | 'all';
+      const rows = await levels.voiceBoard(context.communityId, period, 10);
+      if (!rows.length) { await interaction.reply({ content: 'No voice time recorded yet.', ephemeral: true }); return; }
+      const medals = ['🥇', '🥈', '🥉'];
+      const fmt = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`);
+      await interaction.reply({
+        embeds: [{ title: `🎙️ ${interaction.guild?.name} · voice time (${period === 'week' ? 'this week' : period === 'month' ? 'this month' : 'all time'})`, color: 0x7fe0b0, description: rows.map((t) => `${medals[t.rank - 1] || `**${t.rank}.**`} <@${t.userId}> · ${fmt(t.minutes)}`).join('\n'), footer: { text: 'Counts time spent with others in voice, not deafened or muted.' } }],
+        allowedMentions: { parse: [] },
+      });
+      return;
+    }
     const top = await levels.leaderboard(context.communityId, 10);
     if (!top.length) {
       await interaction.reply({ content: 'Nobody has XP yet.', ephemeral: true });
