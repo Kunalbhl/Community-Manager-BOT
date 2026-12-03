@@ -7,7 +7,7 @@ import {
   HandHeart, BadgeCheck, MousePointerClick, UserCheck, TrendingUp, Cake, Users,
   Lightbulb, Megaphone, Repeat, Clock, BarChart3, CalendarDays, PartyPopper, TerminalSquare, FileText,
   ShieldAlert, Scale, Ticket, ScrollText, Ban, Layers, Star,
-  Server, UserCog, Plug, Bell, CreditCard, Lock,
+  Server, UserCog, Plug, Bell, CreditCard,
 } from 'lucide-react';
 
 export interface ModuleCtx { communityId: string; currentRole: any; canEdit: boolean }
@@ -120,7 +120,6 @@ export const MODULES: Record<string, ModuleDef> = {
       { id: 'notifications', label: 'Notifications', icon: Bell, hint: 'Where staff alerts are sent.', render: (c) => <CommunitySettingsView communityId={c.communityId} currentRole={c.currentRole} only="notifications" /> },
       { id: 'activity', label: 'Activity log', icon: ScrollText, hint: 'Who changed what on this server, and what the bot did. Kept 30 days.', render: (c) => <ActivityLogView communityId={c.communityId} /> },
       { id: 'plan', label: 'Plan & usage', icon: CreditCard, hint: 'What your plan includes and how much you’ve used.', render: (c) => <CommunitySettingsView communityId={c.communityId} currentRole={c.currentRole} only="plansUsage" /> },
-      { id: 'security', label: 'Security', icon: Lock, hint: 'Sign-in and audit settings.', render: (c) => <CommunitySettingsView communityId={c.communityId} currentRole={c.currentRole} only="security" /> },
     ],
   },
 };
