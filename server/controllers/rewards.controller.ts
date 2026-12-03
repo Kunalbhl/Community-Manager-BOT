@@ -183,7 +183,7 @@ export async function useHandler(req: Request, res: Response) {
   } catch (err) { fail(res, err); }
 }
 export async function decideHandler(req: Request, res: Response) {
-  try { if (!['approve', 'deny'].includes(req.params.action)) throw new Error('Unknown action.'); ok(res, await wallet.decide(req.params.communityId, req.params.txId, req.params.action === 'approve', who(req))); } catch (err) { fail(res, err); }
+  try { if (!['approve', 'deny'].includes(req.params.action)) throw new Error('Unknown action.'); ok(res, await wallet.decide(req.params.communityId, req.params.txId, req.params.action === 'approve', who(req), undefined, String(req.body?.reason || ''))); } catch (err) { fail(res, err); }
 }
 export async function panelHandler(req: Request, res: Response) {
   try {

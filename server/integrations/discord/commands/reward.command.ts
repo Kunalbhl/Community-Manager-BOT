@@ -1,4 +1,4 @@
-import { SlashCommandBuilder, ChatInputCommandInteraction, PermissionFlagsBits } from 'discord.js';
+import { SlashCommandBuilder, ChatInputCommandInteraction, PermissionFlagsBits, ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
 import { SlashCommandDefinition, CommandContext } from './types.js';
 
 /**
@@ -56,7 +56,7 @@ export const rewardCommand: SlashCommandDefinition = {
       if (sub === 'use') {
         const item = await findItem(); if (!item) return;
         const r = await wallet.claim(c, { itemId: item.id, memberId: interaction.user.id, memberName: (interaction.member as any)?.displayName || interaction.user.username, amount: interaction.options.getInteger('amount') || 1, forEvent: interaction.options.getString('for') || '', by: interaction.user.username, byStaff: false });
-        await interaction.reply({ content: r.pending ? `⏳ Asked staff to approve **${-r.tx.amount}× ${item.emoji} ${item.name}**. It is held from your balance until they decide. **${r.left}** left after this.` : `✅ Used **${-r.tx.amount}× ${item.emoji} ${item.name}**. **${r.left}** left.`, ephemeral: true });
+        await interaction.reply({ content: r.pending ? `⏳ Asked staff to approve **${-r.tx.amount}× ${item.emoji} ${item.name}**. It is held from your balance until they decide, and nothing is used before they approve. **${r.left}** left after this.` : `✅ Used **${-r.tx.amount}× ${item.emoji} ${item.name}**. **${r.left}** left.`, ephemeral: true, components: r.pending ? [new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId(`cm:rw:cx:${r.tx.id}`).setLabel('Cancel request').setStyle(ButtonStyle.Secondary))] : [] });
         return;
       }
       if (!isStaff) return staffOnly();

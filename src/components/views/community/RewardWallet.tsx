@@ -70,7 +70,7 @@ export function RewardWallet({ communityId, api }: { communityId: string; api: (
                 <b><MemberName id={t.memberId} communityId={communityId} fallback={t.memberName} /></b><span>wants {-t.amount}× {itemOf(t.itemId).emoji} {itemOf(t.itemId).name}{t.forEvent ? ` for ${t.forEvent}` : ''}</span><span className="text-xs text-slate-400">{new Date(t.createdAt).toLocaleString()}</span>
                 <div className="ml-auto flex gap-1.5">
                   <button className={`${btn} bg-emerald-600 px-2.5 py-1 text-xs text-white hover:bg-emerald-700`} onClick={async () => { try { await api(`/rewards/wallet/tx/${t.id}/approve`, 'POST'); flash(true, 'Approved.'); load(); } catch (e: any) { flash(false, e.message); } }}>Approve</button>
-                  <button className={`${btn} border border-slate-300 px-2.5 py-1 text-xs`} onClick={async () => { try { await api(`/rewards/wallet/tx/${t.id}/deny`, 'POST'); flash(true, 'Declined. Nothing was taken.'); load(); } catch (e: any) { flash(false, e.message); } }}>Decline</button>
+                  <button className={`${btn} border border-slate-300 px-2.5 py-1 text-xs`} onClick={async () => { try { const reason = window.prompt('Reason for declining (the member will see it). You can leave it empty.') ; if (reason === null) return; await api(`/rewards/wallet/tx/${t.id}/deny`, 'POST', { reason }); flash(true, 'Declined. Nothing was taken.'); load(); } catch (e: any) { flash(false, e.message); } }}>Decline</button>
                 </div>
               </div>
             ))}
@@ -225,11 +225,28 @@ function ItemEditor({ communityId, item, onClose, onSave }: any) {
         <div className="space-y-4 px-6 py-5">
           <div className="flex gap-2"><EmojiField communityId={communityId} className="w-20 shrink-0" value={i.emoji} onChange={(v) => setI({ ...i, emoji: v })} /><input className={input} value={i.name} maxLength={60} onChange={(e) => setI({ ...i, name: e.target.value })} placeholder="e.g. Modded Heist" /></div>
           <input className={input} value={i.description} maxLength={300} onChange={(e) => setI({ ...i, description: e.target.value })} placeholder="What it is and how it’s used (shown on the Discord buttons)" />
-          <label className="block text-sm font-semibold text-slate-700">When a member uses it<select className={`${input} mt-1`} value={i.claimApproval} onChange={(e) => setI({ ...i, claimApproval: e.target.value })}><option value="AUTO">Take it from their balance at once</option><option value="STAFF">Staff approve each use (held until then)</option></select></label>
+          <div className="rounded-xl border border-slate-200 p-4 space-y-3">
+            <div className="text-sm font-bold text-slate-800">When a member uses it</div>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {([['AUTO', 'Use at once', 'Taken from their balance straight away.'], ['STAFF', 'Ask staff first', 'Held from their balance. Nothing is used until an approver says yes.']] as const).map(([v, t, d]) => (
+                <button key={v} type="button" onClick={() => setI({ ...i, claimApproval: v })} className={`rounded-xl border p-3 text-left text-sm ${i.claimApproval === v ? 'border-indigo-500 bg-indigo-50' : 'border-slate-200 hover:bg-slate-50'}`}><b>{t}</b><div className="text-xs text-slate-500">{d}</div></button>
+              ))}
+            </div>
+            {i.claimApproval === 'STAFF' && (<>
+              <label className="block text-sm font-semibold text-slate-700">Post requests in this channel <span className="font-normal text-slate-500">· approvers press Approve / Decline there</span><div className="mt-1"><ChannelSelect communityId={communityId} value={i.requestChannelId || ''} onChange={(id) => setI({ ...i, requestChannelId: id })} placeholder="Same as the log channel" /></div></label>
+              <RolesBox communityId={communityId} label="Roles that approve (and get pinged)" hint="Only people with these roles can press the buttons. Empty = your staff roles." ids={i.approverRoleIds || []} onChange={(l: string[]) => setI({ ...i, approverRoleIds: l })} />
+              <label className="block text-sm font-semibold text-slate-700">No approval needed up to <span className="font-normal text-slate-500">· uses of this many or fewer go through at once. 0 = every use is checked</span><input type="number" min={0} className={`${input} mt-1`} value={i.autoApproveUpTo || 0} onChange={(e) => setI({ ...i, autoApproveUpTo: Number(e.target.value) })} /></label>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="block text-sm font-semibold text-slate-700">Remind approvers after (hours)<input type="number" min={0} className={`${input} mt-1`} value={i.remindAfterHours || 0} onChange={(e) => setI({ ...i, remindAfterHours: Number(e.target.value) })} /><span className="text-xs font-normal text-slate-500">0 = no reminder</span></label>
+                <label className="block text-sm font-semibold text-slate-700">Close if nobody answers (hours)<input type="number" min={0} className={`${input} mt-1`} value={i.expireAfterHours || 0} onChange={(e) => setI({ ...i, expireAfterHours: Number(e.target.value) })} /><span className="text-xs font-normal text-slate-500">0 = wait forever. The rewards are released.</span></label>
+              </div>
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={Boolean(i.allowSelfApprove)} onChange={(e) => setI({ ...i, allowSelfApprove: e.target.checked })} />An approver may approve their own request</label>
+              <p className="text-xs text-slate-500">How it works: the member presses Use → a request appears in the channel and pings the approver roles → an approver presses Approve (rewards are used) or Decline with a reason (rewards are released). The member can cancel while it waits.</p>
+            </>)}
+          </div>
           <label className="block text-sm font-semibold text-slate-700">Most at one time <span className="font-normal text-slate-500">· 0 = no limit (staff can always record more)</span><input type="number" min={0} className={`${input} mt-1`} value={i.maxPerClaim} onChange={(e) => setI({ ...i, maxPerClaim: Number(e.target.value) })} /></label>
           <label className="block text-sm font-semibold text-slate-700">Log channel <span className="font-normal text-slate-500">· every gain, use and approval request is posted here</span><div className="mt-1"><ChannelSelect communityId={communityId} value={i.logChannelId || ''} onChange={(id) => setI({ ...i, logChannelId: id })} placeholder="Recruitment log channel" /></div></label>
           <RolesBox communityId={communityId} label="Ping these roles when it is used" hint="Every use (and every approval request) mentions them in the log channel." ids={i.pingRoleIds || []} onChange={(l: string[]) => setI({ ...i, pingRoleIds: l })} />
-          {i.claimApproval === 'STAFF' && <RolesBox communityId={communityId} label="Who can approve a use" hint="Only they can press Approve / Decline in Discord. Empty = your staff roles." ids={i.approverRoleIds || []} onChange={(l: string[]) => setI({ ...i, approverRoleIds: l })} />}
           <p className="text-xs text-slate-500">Members use it with the buttons on the reward panel or <code>/reward use</code>. Approval requests and the result appear as one message in the log channel above.</p>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={i.active} onChange={(e) => setI({ ...i, active: e.target.checked })} />Members can use it now</label>
         </div>

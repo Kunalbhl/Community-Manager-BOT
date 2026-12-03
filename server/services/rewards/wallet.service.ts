@@ -26,6 +26,16 @@ export interface RewardItem {
   pingRoleIds?: string[];
   /** Who may approve use requests (empty = the server's staff roles). */
   approverRoleIds?: string[];
+  /** Where approval requests are posted (empty = the log channel). */
+  requestChannelId?: string;
+  /** With STAFF approval: a member using this many or fewer needs no approval (0 = every use is checked). */
+  autoApproveUpTo?: number;
+  /** Approvers may approve their own request (off by default). */
+  allowSelfApprove?: boolean;
+  /** Ping the approvers again after this many hours without an answer (0 = never). */
+  remindAfterHours?: number;
+  /** Cancel the request and release the held rewards after this many hours (0 = never). */
+  expireAfterHours?: number;
   /** Most that can be used at once (0 = no limit). */
   maxPerClaim: number;
   active: boolean;
@@ -46,6 +56,10 @@ export interface WalletTx {
   amount: number;
   status: TxStatus;
   note?: string;
+  /** Approval message in Discord and the one-time reminder mark. */
+  approvalChannelId?: string;
+  approvalMessageId?: string;
+  remindedAt?: string;
   /** Where it came from. */
   grantId?: string;
   ruleName?: string;
@@ -108,6 +122,11 @@ export const wallet = {
     const data = {
       name, emoji: String(b?.emoji || '🎟️').trim().slice(0, 16), description: String(b?.description || '').trim().slice(0, 300),
       claimApproval: b?.claimApproval === 'STAFF' ? 'STAFF' : 'AUTO', logChannelId: snow(b?.logChannelId) ? b.logChannelId : '',
+      requestChannelId: snow(b?.requestChannelId) ? b.requestChannelId : '',
+      autoApproveUpTo: Math.max(0, Math.min(1000, Math.round(Number(b?.autoApproveUpTo) || 0))),
+      allowSelfApprove: Boolean(b?.allowSelfApprove),
+      remindAfterHours: Math.max(0, Math.min(720, Math.round(Number(b?.remindAfterHours) || 0))),
+      expireAfterHours: Math.max(0, Math.min(720, Math.round(Number(b?.expireAfterHours) || 0))),
       maxPerClaim: Math.max(0, Math.min(1000, Math.round(Number(b?.maxPerClaim) || 0))), active: b?.active !== false, updatedAt: nowIso(),
       pingRoleIds: (Array.isArray(b?.pingRoleIds) ? b.pingRoleIds : []).filter(snow).slice(0, 10),
       approverRoleIds: (Array.isArray(b?.approverRoleIds) ? b.approverRoleIds : []).filter(snow).slice(0, 10),
@@ -171,40 +190,76 @@ export const wallet = {
     if (item.maxPerClaim && amount > item.maxPerClaim && !p.byStaff) throw new Error(`You can use at most ${item.maxPerClaim} at a time.`);
     const bal = await this.balance(communityId, p.memberId, p.itemId);
     if (amount > bal.available) throw new Error(`Not enough ${item.emoji} ${item.name}: ${bal.available} available${bal.pending ? ` (${bal.pending} waiting for approval)` : ''}.`);
-    const pending = !p.byStaff && item.claimApproval === 'STAFF';
+    const pending = !p.byStaff && item.claimApproval === 'STAFF' && !(item.autoApproveUpTo && amount <= item.autoApproveUpTo);
     const tx = await walletTxRepository.create({ communityId, itemId: item.id, memberId: p.memberId, memberName: p.memberName, kind: 'CLAIM', amount: -amount, status: pending ? 'PENDING' : 'APPROVED', forEvent: (p.forEvent || '').slice(0, 120), by: p.by, decidedBy: pending ? undefined : p.by, decidedAt: pending ? undefined : nowIso(), createdAt: nowIso() } as any);
     const left = bal.available - amount;
     if (pending) await this.postApproval(communityId, item, tx, left);
     else await this.log(communityId, tx, `🎯 <@${p.memberId}> used **${amount}× ${item.emoji} ${item.name}**${tx.forEvent ? ` for *${tx.forEvent}*` : ''}${p.byStaff ? ` (recorded by ${p.by})` : ''}. **${left}** left.`, item.pingRoleIds);
     return { tx, item, left, pending };
   },
-  async decide(communityId: string, txId: string, approve: boolean, by: string, byId?: string) {
+  async decide(communityId: string, txId: string, approve: boolean, by: string, byId?: string, reason?: string) {
     const tx = await walletTxRepository.getById(txId).catch(() => null);
     if (!tx || tx.communityId !== communityId || tx.kind !== 'CLAIM') throw new Error('Request not found.');
     if (tx.status !== 'PENDING') throw new Error(`Already ${tx.status === 'APPROVED' ? 'approved' : 'handled'}${tx.decidedBy ? ` by ${tx.decidedBy}` : ''}.`);
-    const out = await walletTxRepository.update(tx.id, { status: approve ? 'APPROVED' : 'DENIED', decidedBy: by, decidedAt: nowIso() } as any);
+    const why = (reason || '').trim().slice(0, 200);
+    const out = await walletTxRepository.update(tx.id, { status: approve ? 'APPROVED' : 'DENIED', decidedBy: by, decidedAt: nowIso(), ...(why ? { note: why } : {}) } as any);
     void import('../recruitment/recruiterBoards.service.js').then(({ recruiterBoards }) => recruiterBoards.refreshRecruiter(communityId, tx.memberId)).catch(() => undefined);
     const item = await this.item(communityId, tx.itemId).catch(() => null);
     const bal = await this.balance(communityId, tx.memberId, tx.itemId);
     const guild: any = await guildFor(communityId);
     const member: any = guild ? await guild.members.fetch(tx.memberId).catch(() => null) : null;
-    await member?.send({ content: approve ? `✅ Your use of **${-tx.amount}× ${item?.emoji} ${item?.name}** in [**${guild.name || 'the server'}**](https://discord.com/channels/${guild.id || ''}) was approved by ${byId ? `<@${byId}>` : by}. You have **${bal.available}** left.` : `❌ Your request to use **${-tx.amount}× ${item?.emoji} ${item?.name}** in [**${guild.name || 'the server'}**](https://discord.com/channels/${guild.id || ''}) was declined by ${byId ? `<@${byId}>` : by}. Nothing was taken; you still have **${bal.available}**.` }).catch(() => undefined);
+    await member?.send({ content: approve ? `✅ Your use of **${-tx.amount}× ${item?.emoji} ${item?.name}** in [**${guild.name || 'the server'}**](https://discord.com/channels/${guild.id || ''}) was approved by ${byId ? `<@${byId}>` : by}. You have **${bal.available}** left.` : `❌ Your request to use **${-tx.amount}× ${item?.emoji} ${item?.name}** in [**${guild.name || 'the server'}**](https://discord.com/channels/${guild.id || ''}) was declined by ${byId ? `<@${byId}>` : by}${why ? `: *${why}*` : ''}. Nothing was taken; you still have **${bal.available}**.` }).catch(() => undefined);
     // The approval request turns into the result (same message), wherever it was decided.
     if ((tx as any).approvalMessageId) {
       const m = await guild?.channels.cache.get((tx as any).approvalChannelId)?.messages.fetch((tx as any).approvalMessageId).catch(() => null);
-      await m?.edit({ content: `${approve ? '✅ Approved' : '❌ Declined'} by ${byId ? `<@${byId}>` : by}. <@${tx.memberId}> has **${bal.available}** left.`, components: [], allowedMentions: { parse: [] } }).catch(() => undefined);
+      await m?.edit({ content: `${approve ? '✅ Approved' : '❌ Declined'} by ${byId ? `<@${byId}>` : by}${why ? `: *${why}*` : ''}. <@${tx.memberId}> has **${bal.available}** left.`, embeds: [], components: [], allowedMentions: { parse: [] } }).catch(() => undefined);
     }
     return { tx: out, available: bal.available };
   },
-  async cancel(communityId: string, txId: string, memberId: string) {
-    const tx = await walletTxRepository.getById(txId).catch(() => null);
-    if (!tx || tx.communityId !== communityId || tx.memberId !== memberId || tx.status !== 'PENDING') throw new Error('Nothing to cancel.');
-    return walletTxRepository.update(tx.id, { status: 'CANCELLED', decidedBy: 'member', decidedAt: nowIso() } as any);
+  async cancel(communityId: string, txId: string, memberId: string, how: 'member' | 'expired' = 'member') {
+    const tx: any = await walletTxRepository.getById(txId).catch(() => null);
+    if (!tx || tx.communityId !== communityId || (how === 'member' && tx.memberId !== memberId) || tx.status !== 'PENDING') throw new Error('Nothing to cancel.');
+    const out = await walletTxRepository.update(tx.id, { status: 'CANCELLED', decidedBy: how === 'expired' ? 'auto (no answer in time)' : 'member', decidedAt: nowIso() } as any);
+    void import('../recruitment/recruiterBoards.service.js').then(({ recruiterBoards }) => recruiterBoards.refreshRecruiter(communityId, tx.memberId)).catch(() => undefined);
+    const guild: any = await guildFor(communityId);
+    if (tx.approvalMessageId) {
+      const m = await guild?.channels.cache.get(tx.approvalChannelId)?.messages.fetch(tx.approvalMessageId).catch(() => null);
+      await m?.edit({ content: how === 'expired' ? `⌛ Closed: nobody answered in time. <@${tx.memberId}> got the rewards back.` : `↩️ Cancelled by <@${tx.memberId}>.`, embeds: [], components: [], allowedMentions: { parse: [] } }).catch(() => undefined);
+    }
+    if (how === 'expired') {
+      const item = await this.item(communityId, tx.itemId).catch(() => null);
+      const member: any = guild ? await guild.members.fetch(tx.memberId).catch(() => null) : null;
+      await member?.send({ content: `⌛ Nobody answered your request to use **${-tx.amount}× ${item?.emoji || ''} ${item?.name || 'reward'}** in time, so it was closed and your rewards were released. You can ask again.` }).catch(() => undefined);
+    }
+    return out;
   },
 
-  async channel(communityId: string, item: RewardItem) {
+  /** Every few minutes: remind approvers once, and close requests nobody answered in time. */
+  async sweepPending() {
+    const pending: any[] = await walletTxRepository.list({ where: [{ field: 'kind', operator: '==', value: 'CLAIM' }, { field: 'status', operator: '==', value: 'PENDING' }] }).catch(() => []);
+    const items = new Map<string, RewardItem | null>();
+    for (const tx of pending) {
+      let item = items.get(tx.itemId);
+      if (item === undefined) { item = await rewardItemsRepository.getById(tx.itemId).catch(() => null); items.set(tx.itemId, item); }
+      if (!item) continue;
+      const hours = (Date.now() - Date.parse(tx.createdAt)) / 3_600_000;
+      try {
+        if (item.expireAfterHours && hours >= item.expireAfterHours) { await this.cancel(tx.communityId, tx.id, tx.memberId, 'expired'); continue; }
+        if (item.remindAfterHours && hours >= item.remindAfterHours && !tx.remindedAt) {
+          await walletTxRepository.update(tx.id, { remindedAt: nowIso() } as any); // mark first: never remind twice
+          const guild: any = await guildFor(tx.communityId);
+          const ch: any = tx.approvalChannelId ? guild?.channels.cache.get(tx.approvalChannelId) : null;
+          const { staffRoleIds } = await import('./inviteRewards.service.js');
+          const approvers = (item.approverRoleIds?.length ? item.approverRoleIds : await staffRoleIds(tx.communityId).catch(() => [] as string[])).filter((id) => guild?.roles.cache.has(id));
+          await ch?.send?.({ content: `⏰ ${approvers.map((r) => `<@&${r}>`).join(' ')} still waiting: <@${tx.memberId}> asked to use **${-tx.amount}× ${item.name}** ${Math.floor(hours)}h ago.`.trim(), reply: tx.approvalMessageId ? { messageReference: tx.approvalMessageId, failIfNotExists: false } : undefined, allowedMentions: { roles: approvers, users: [] } }).catch(() => undefined);
+        }
+      } catch { /* try again next pass */ }
+    }
+  },
+
+  async channel(communityId: string, item: RewardItem, forRequest = false) {
     const guild: any = await guildFor(communityId);
-    let chId = item.logChannelId;
+    let chId = (forRequest && item.requestChannelId) || item.logChannelId;
     if (!chId) { const { getToolkit } = await import('../toolkit/toolkitConfig.js'); const t: any = await getToolkit(communityId).catch(() => null); chId = t?.recruitment?.logChannelId; }
     return chId ? guild?.channels.cache.get(chId) : null;
   },
@@ -217,10 +272,10 @@ export const wallet = {
     await ch?.send?.({ content: `${pings.length ? `${pings.map((r) => `<@&${r}>`).join(' ')} ` : ''}${item.emoji} **${item.name}** · ${text}`.slice(0, 1900), allowedMentions: { roles: pings, users: [] } }).catch(() => undefined);
   },
   async postApproval(communityId: string, item: RewardItem, tx: WalletTx, leftAfter: number) {
-    const ch: any = await this.channel(communityId, item);
+    const ch: any = await this.channel(communityId, item, true);
     if (!ch?.send) return;
     const embed = new EmbedBuilder().setColor(0xf59e0b).setTitle(`${item.emoji} Use request: ${-tx.amount}× ${item.name}`)
-      .setDescription(`<@${tx.memberId}> wants to use **${-tx.amount}**${tx.forEvent ? ` for *${tx.forEvent}*` : ''}.\nThey will have **${leftAfter}** left if approved.`);
+      .setDescription(`<@${tx.memberId}> wants to use **${-tx.amount}**${tx.forEvent ? ` for *${tx.forEvent}*` : ''}.\nThey will have **${leftAfter}** left if approved. Nothing is taken until you press Approve; Decline lets you give a reason.${item.expireAfterHours ? `\nCloses by itself after ${item.expireAfterHours}h without an answer.` : ''}`);
     const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
       new ButtonBuilder().setCustomId(`cm:rw:ok:${tx.id}`).setLabel('Approve').setEmoji('✅').setStyle(ButtonStyle.Success),
       new ButtonBuilder().setCustomId(`cm:rw:no:${tx.id}`).setLabel('Decline').setEmoji('✖️').setStyle(ButtonStyle.Danger),
