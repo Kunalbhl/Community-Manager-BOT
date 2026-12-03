@@ -123,6 +123,31 @@ export async function saveToolkitSectionHandler(req: Request, res: Response) {
       }).sort((x: any, y: any) => x.points - y.points);
       if (!reasons.length) throw new Error('Add at least one warning reason.');
       patch = { warnings: { enabled: Boolean(b.enabled), expiryDays: int(b.expiryDays, 1, 365, 30), dmMember: Boolean(b.dmMember), reasons, thresholds } };
+    } else if (section === 'automod') {
+      const filt = (x: any, d: any) => ({ enabled: Boolean(x?.enabled), action: ['DELETE', 'WARN', 'TIMEOUT'].includes(x?.action) ? x.action : d.action, timeoutMinutes: int(x?.timeoutMinutes, 1, 40320, d.timeoutMinutes) });
+      const D = current.automod.filters; const F = b.filters || {};
+      const list = (v: any, n: number) => (Array.isArray(v) ? v : String(v || '').split(/[\n,]/)).map((w: any) => String(w).trim().toLowerCase()).filter(Boolean).slice(0, n);
+      const R = b.raid || {};
+      patch = { automod: {
+        enabled: Boolean(b.enabled),
+        logChannelId: isSnowflake(b.logChannelId) ? b.logChannelId : undefined,
+        ignoreChannelIds: ids(b.ignoreChannelIds), ignoreRoleIds: ids(b.ignoreRoleIds), tellMember: b.tellMember !== false,
+        filters: {
+          invites: filt(F.invites, D.invites),
+          links: { ...filt(F.links, D.links), allowedDomains: list(F.links?.allowedDomains, 50).map((d: string) => d.replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/.*$/, '')) },
+          caps: { ...filt(F.caps, D.caps), minLength: int(F.caps?.minLength, 5, 200, 12), percent: int(F.caps?.percent, 40, 100, 70) },
+          mentions: { ...filt(F.mentions, D.mentions), max: int(F.mentions?.max, 1, 50, 5) },
+          spam: { ...filt(F.spam, D.spam), messages: int(F.spam?.messages, 2, 50, 6), seconds: int(F.spam?.seconds, 2, 120, 8) },
+          duplicates: filt(F.duplicates, D.duplicates),
+          emojis: { ...filt(F.emojis, D.emojis), max: int(F.emojis?.max, 2, 100, 10) },
+          words: { ...filt(F.words, D.words), list: list(F.words?.list, 500) },
+        },
+        raid: {
+          enabled: Boolean(R.enabled), joins: int(R.joins, 3, 100, 8), seconds: int(R.seconds, 3, 300, 10),
+          action: ['ALERT', 'KICK_NEW', 'LOCKDOWN'].includes(R.action) ? R.action : 'ALERT', lockMinutes: int(R.lockMinutes, 1, 1440, 15),
+          minAccountAgeDays: int(R.minAccountAgeDays, 0, 365, 0), youngAction: R.youngAction === 'TIMEOUT' ? 'TIMEOUT' : 'KICK',
+        },
+      } };
     } else if (section === 'roleRules') {
       const types = ['ALWAYS', 'ANSWER_CONTAINS', 'ANSWER_EQUALS', 'RECRUITER_CODE', 'ANY_RECRUITER_CODE', 'CODE_PREFIX', 'SOURCE', 'SCORE_AT_LEAST', 'ACCOUNT_AGE_DAYS', 'HAS_ROLE', 'RULE_MATCHED'];
       const cond = (c: any) => {

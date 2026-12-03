@@ -14,7 +14,7 @@ import {
 /* ------------------------------------------------------------------ */
 export interface Opt { id: string; name: string; color?: string }
 export interface Resources { connected: boolean; hiddenCount?: number; botIsAdmin?: boolean; fullAccessUrl?: string; roles: Opt[]; textChannels: Opt[]; categories: Opt[] }
-export type Tab = 'recruit' | 'tickets' | 'warnings' | 'roles' | 'rooms' | 'bulk';
+export type Tab = 'recruit' | 'tickets' | 'warnings' | 'automod' | 'roles' | 'rooms' | 'bulk';
 
 export function useApi(communityId: string) {
   const base = `/api/v1/communities/${encodeURIComponent(communityId)}/toolkit`;
@@ -31,6 +31,7 @@ const TABS: { id: Tab; label: string; icon: any; hint: string }[] = [
   { id: 'recruit', label: 'Recruitment in Discord', icon: ClipboardList, hint: 'People apply inside Discord; staff review in a channel with Approve / Reject buttons; applicants get your messages.' },
   { id: 'tickets', label: 'Tickets', icon: Ticket, hint: 'Members open private tickets by type; staff claim and close them.' },
   { id: 'warnings', label: 'Warning system', icon: ShieldAlert, hint: 'Each reason gives points. Reaching a points level triggers an action automatically.' },
+  { id: 'automod', label: 'Auto-moderation', icon: ShieldAlert, hint: 'Catches spam, invite links, mass mentions and more by itself, and protects the server from raids.' },
   { id: 'roles', label: 'Role rules', icon: UserCheck, hint: 'Which roles an approved applicant gets, and when.' },
   { id: 'rooms', label: 'Review rooms', icon: Mic, hint: 'A private channel per application, with a temporary voice room and escalation by rank.' },
   { id: 'bulk', label: 'Bulk tools', icon: Layers, hint: 'Do one thing to many members or channels at once.' },
@@ -41,7 +42,7 @@ const TABS: { id: Tab; label: string; icon: any; hint: string }[] = [
 /* ------------------------------------------------------------------ */
 export function ServerToolsView({ communityId, only }: { communityId: string; only?: Tab }) {
   const api = useApi(communityId);
-  const [tab, setTab] = useState<Tab>(() => only || takeOpenTab(['recruit', 'tickets', 'warnings', 'roles', 'rooms', 'bulk'] as const, 'recruit'));
+  const [tab, setTab] = useState<Tab>(() => only || takeOpenTab(['recruit', 'tickets', 'warnings', 'automod', 'roles', 'rooms', 'bulk'] as const, 'recruit'));
   const [config, setConfig] = useState<any>(null);
   const [res, setRes] = useState<Resources | null>(null);
   const [error, setError] = useState('');
@@ -105,6 +106,7 @@ export function ServerToolsView({ communityId, only }: { communityId: string; on
           {tab === 'recruit' && <RecruitTab communityId={communityId} api={api} cfg={config.recruitment} rooms={config.reviewRooms} res={res} onSave={(v) => save('recruitment', v)} onSaveRooms={(v) => save('reviewRooms', v)} goRooms={() => setTab('rooms')} />}
           {tab === 'tickets' && <TicketsTab communityId={communityId} api={api} cfg={config.tickets} res={res} onSave={(v) => save('tickets', v)} />}
           {tab === 'warnings' && <WarningsTab communityId={communityId} api={api} cfg={config.warnings} onSave={(v) => save('warnings', v)} />}
+          {tab === 'automod' && <AutoModTab cfg={config.automod} res={res} onSave={(v) => save('automod', v)} />}
           {tab === 'roles' && <RoleRulesTab api={api} cfg={config.roleRules} res={res} onSave={(v) => save('roleRules', v)} />}
           {tab === 'rooms' && <ReviewRoomsTab communityId={communityId} api={api} cfg={config.reviewRooms} res={res} onSave={(v) => save('reviewRooms', v)} />}
           {tab === 'bulk' && <BulkTab communityId={communityId} api={api} res={res} />}
@@ -1351,5 +1353,87 @@ function AppQuestions({ api }: { api: any }) {
       </div>
       {msg && <p className="mt-3 text-xs text-indigo-700">{msg}</p>}
     </Card>
+  );
+}
+
+
+/* ------------------------------------------------------------------ */
+/* Auto-moderation + raid protection                                   */
+/* ------------------------------------------------------------------ */
+const FILTERS: { key: string; title: string; desc: string }[] = [
+  { key: 'invites', title: 'Discord invite links', desc: 'Stops people advertising other servers.' },
+  { key: 'mentions', title: 'Too many mentions', desc: 'Stops @everyone and mass-ping spam.' },
+  { key: 'spam', title: 'Fast spam', desc: 'Too many messages in a few seconds.' },
+  { key: 'links', title: 'Links', desc: 'Blocks every link except the sites you allow.' },
+  { key: 'caps', title: 'ALL CAPITALS', desc: 'Long messages that are mostly capital letters.' },
+  { key: 'duplicates', title: 'Repeated message', desc: 'The same message sent again within 30 seconds.' },
+  { key: 'emojis', title: 'Emoji spam', desc: 'Too many emoji in one message.' },
+  { key: 'words', title: 'Blocked words', desc: 'Whole words only, so “class” never matches a shorter word.' },
+];
+
+function AutoModTab({ cfg, res, onSave }: { cfg: any; res: Resources; onSave: (v: any) => Promise<void> }) {
+  const [c, setC] = useState<any>(cfg);
+  const setF = (k: string, p: any) => setC({ ...c, filters: { ...c.filters, [k]: { ...c.filters[k], ...p } } });
+  const setRaid = (p: any) => setC({ ...c, raid: { ...c.raid, ...p } });
+  const num = (v: string) => Number(v) || 0;
+  const raid = c.raid;
+  return (
+    <div className="space-y-6">
+      <Card title="Auto-moderation" desc="The bot reads every message. If it breaks one of the rules you switch on below, the message is removed straight away. Staff (Manage Messages) are never touched."
+        right={<Toggle on={c.enabled} onChange={(v) => setC({ ...c, enabled: v })} label={c.enabled ? 'On' : 'Off'} />}>
+        <div className="grid gap-4 md:grid-cols-2">
+          <div className="text-sm font-medium text-slate-700">Report every catch in this channel<div className="mt-1"><select className={input} value={c.logChannelId || ''} onChange={(e) => setC({ ...c, logChannelId: e.target.value })}><option value="">Use the Server logs channel</option>{res.textChannels.map((ch) => <option key={ch.id} value={ch.id}>#{ch.name}</option>)}</select></div></div>
+          <div className="flex items-end"><Toggle on={c.tellMember} onChange={(v) => setC({ ...c, tellMember: v })} label="Tell the member why (a short note that disappears)" /></div>
+          <div className="text-sm font-medium text-slate-700">Never check these channels<div className="mt-1"><MultiPick options={res.textChannels} value={c.ignoreChannelIds} onChange={(v) => setC({ ...c, ignoreChannelIds: v })} placeholder="Add a channel" prefix="#" /></div></div>
+          <div className="text-sm font-medium text-slate-700">Never check people with these roles<div className="mt-1"><MultiPick options={res.roles} value={c.ignoreRoleIds} onChange={(v) => setC({ ...c, ignoreRoleIds: v })} placeholder="Add a role" prefix="@" /></div></div>
+        </div>
+      </Card>
+
+      <Card title="What to catch" desc="Switch on what you need. For each one choose what happens: only remove the message, also give a warning point, or also time the member out.">
+        <div className="space-y-3">
+          {FILTERS.map(({ key, title, desc }) => {
+            const f = c.filters[key];
+            return (
+              <div key={key} className={`rounded-xl border p-4 ${f.enabled ? 'border-indigo-200 bg-indigo-50/40' : 'border-slate-200'}`}>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div><div className="font-semibold text-slate-900">{title}</div><div className="text-xs text-slate-500">{desc}</div></div>
+                  <Toggle on={f.enabled} onChange={(v) => setF(key, { enabled: v })} label={f.enabled ? 'On' : 'Off'} />
+                </div>
+                {f.enabled && <div className="mt-3 grid gap-3 md:grid-cols-3">
+                  <label className="text-sm text-slate-700">Then<select className={`${input} mt-1`} value={f.action} onChange={(e) => setF(key, { action: e.target.value })}><option value="DELETE">Remove the message</option><option value="WARN">Remove + give a warning</option><option value="TIMEOUT">Remove + time out</option></select></label>
+                  {f.action === 'TIMEOUT' && <label className="text-sm text-slate-700">Time out for<select className={`${input} mt-1`} value={f.timeoutMinutes} onChange={(e) => setF(key, { timeoutMinutes: Number(e.target.value) })}>{[[5, '5 minutes'], [10, '10 minutes'], [60, '1 hour'], [360, '6 hours'], [1440, '1 day'], [10080, '1 week']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>}
+                  {key === 'mentions' && <label className="text-sm text-slate-700">More than this many mentions<input type="number" min={1} className={`${input} mt-1`} value={f.max} onChange={(e) => setF(key, { max: num(e.target.value) })} /></label>}
+                  {key === 'emojis' && <label className="text-sm text-slate-700">More than this many emoji<input type="number" min={2} className={`${input} mt-1`} value={f.max} onChange={(e) => setF(key, { max: num(e.target.value) })} /></label>}
+                  {key === 'spam' && <><label className="text-sm text-slate-700">More than this many messages<input type="number" min={2} className={`${input} mt-1`} value={f.messages} onChange={(e) => setF(key, { messages: num(e.target.value) })} /></label><label className="text-sm text-slate-700">within this many seconds<input type="number" min={2} className={`${input} mt-1`} value={f.seconds} onChange={(e) => setF(key, { seconds: num(e.target.value) })} /></label></>}
+                  {key === 'caps' && <><label className="text-sm text-slate-700">Only messages longer than (letters)<input type="number" min={5} className={`${input} mt-1`} value={f.minLength} onChange={(e) => setF(key, { minLength: num(e.target.value) })} /></label><label className="text-sm text-slate-700">and at least this % capitals<input type="number" min={40} max={100} className={`${input} mt-1`} value={f.percent} onChange={(e) => setF(key, { percent: num(e.target.value) })} /></label></>}
+                  {key === 'links' && <label className="text-sm text-slate-700 md:col-span-3">Sites that are allowed (one per line, e.g. youtube.com)<textarea rows={2} className={`${input} mt-1`} value={(f.allowedDomains || []).join('\n')} onChange={(e) => setF(key, { allowedDomains: e.target.value.split('\n') })} /></label>}
+                  {key === 'words' && <label className="text-sm text-slate-700 md:col-span-3">Blocked words (one per line)<textarea rows={3} className={`${input} mt-1`} value={(f.list || []).join('\n')} onChange={(e) => setF(key, { list: e.target.value.split('\n') })} /></label>}
+                </div>}
+              </div>
+            );
+          })}
+        </div>
+      </Card>
+
+      <Card title="Raid protection" desc="A raid is many accounts joining at once to spam or break the server. The bot watches joins and reacts for you."
+        right={<Toggle on={raid.enabled} onChange={(v) => setRaid({ enabled: v })} label={raid.enabled ? 'On' : 'Off'} />}>
+        {raid.enabled && <div className="space-y-4">
+          <div className="flex flex-wrap items-center gap-2 text-sm text-slate-700">If <input type="number" min={3} className={`${input} !w-20`} value={raid.joins} onChange={(e) => setRaid({ joins: num(e.target.value) })} /> people join within <input type="number" min={3} className={`${input} !w-20`} value={raid.seconds} onChange={(e) => setRaid({ seconds: num(e.target.value) })} /> seconds, then
+            <select className={`${input} !w-auto`} value={raid.action} onChange={(e) => setRaid({ action: e.target.value })}><option value="ALERT">only warn the staff (log message)</option><option value="KICK_NEW">remove those new members</option><option value="LOCKDOWN">lock the server so nobody can write</option></select>
+            {raid.action === 'LOCKDOWN' && <>for <input type="number" min={1} className={`${input} !w-20`} value={raid.lockMinutes} onChange={(e) => setRaid({ lockMinutes: num(e.target.value) })} /> minutes</>}
+          </div>
+          <div className="flex flex-wrap items-center gap-2 text-sm text-slate-700">Also, accounts younger than <input type="number" min={0} className={`${input} !w-20`} value={raid.minAccountAgeDays} onChange={(e) => setRaid({ minAccountAgeDays: num(e.target.value) })} /> days (0 = don’t check) get
+            <select className={`${input} !w-auto`} value={raid.youngAction} onChange={(e) => setRaid({ youngAction: e.target.value })}><option value="KICK">removed</option><option value="TIMEOUT">timed out for 1 day</option></select></div>
+          <p className="text-xs text-slate-500">A lock is lifted with <b>/unlock</b> or by itself when the time ends. The bot remembers what each channel allowed before, so nothing is lost.</p>
+        </div>}
+      </Card>
+
+      <Card title="Moderator commands" desc="Always available to staff who have the matching Discord permission. Nothing to set up.">
+        <div className="grid gap-2 text-sm text-slate-700 md:grid-cols-2">
+          {[['/timeout /untimeout', 'Mute a member for minutes or days'], ['/kick', 'Remove a member (they can come back)'], ['/ban · /unban', 'Ban for ever or for N days, unban by ID'], ['/purge', 'Delete the latest messages, or one member’s'], ['/slowmode', 'Limit how often people can post'], ['/lockdown · /unlock', 'Lock this channel or the whole server'], ['/warn · /warnings', 'Warning points with automatic actions']].map(([a, b]) => <div key={a} className="rounded-lg bg-slate-50 px-3 py-2"><code className="font-semibold text-indigo-700">{a}</code> <span className="text-slate-500">· {b}</span></div>)}
+        </div>
+      </Card>
+      <SaveBar onSave={() => onSave(c)} />
+    </div>
   );
 }

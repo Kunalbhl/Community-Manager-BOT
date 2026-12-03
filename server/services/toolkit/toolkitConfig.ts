@@ -69,6 +69,51 @@ export const DEFAULT_TICKET_PANEL: TicketPanel = {
   style: 'DROPDOWN', placeholder: 'Choose what you need help with', content: '', pingStaff: true,
   embed: { title: '🎫 Need help? Open a ticket', description: 'Pick a type below and a private channel opens for you and our staff.', color: '#7c8cff', listTypes: true, timestamp: false },
 };
+export type AutoModAction = 'DELETE' | 'WARN' | 'TIMEOUT';
+export interface AutoModFilter { enabled: boolean; action: AutoModAction; timeoutMinutes: number }
+export interface AutoModConfig {
+  enabled: boolean;
+  /** Where each catch is reported. Empty = the Server logs channel (if on). */
+  logChannelId?: string;
+  ignoreChannelIds: string[];
+  ignoreRoleIds: string[];
+  /** Post a short notice in the channel (disappears after a few seconds) telling the member why. */
+  tellMember: boolean;
+  filters: {
+    invites: AutoModFilter;
+    links: AutoModFilter & { allowedDomains: string[] };
+    caps: AutoModFilter & { minLength: number; percent: number };
+    mentions: AutoModFilter & { max: number };
+    spam: AutoModFilter & { messages: number; seconds: number };
+    duplicates: AutoModFilter;
+    emojis: AutoModFilter & { max: number };
+    words: AutoModFilter & { list: string[] };
+  };
+  raid: {
+    enabled: boolean;
+    /** This many joins within `seconds` counts as a raid. */
+    joins: number; seconds: number;
+    action: 'ALERT' | 'KICK_NEW' | 'LOCKDOWN';
+    lockMinutes: number;
+    /** Accounts younger than this many days get `youngAction` when they join (0 = off). */
+    minAccountAgeDays: number;
+    youngAction: 'KICK' | 'TIMEOUT';
+  };
+}
+export const DEFAULT_AUTOMOD: AutoModConfig = {
+  enabled: false, ignoreChannelIds: [], ignoreRoleIds: [], tellMember: true,
+  filters: {
+    invites: { enabled: true, action: 'DELETE', timeoutMinutes: 10 },
+    links: { enabled: false, action: 'DELETE', timeoutMinutes: 10, allowedDomains: [] },
+    caps: { enabled: false, action: 'DELETE', timeoutMinutes: 10, minLength: 12, percent: 70 },
+    mentions: { enabled: true, action: 'DELETE', timeoutMinutes: 10, max: 5 },
+    spam: { enabled: true, action: 'DELETE', timeoutMinutes: 10, messages: 6, seconds: 8 },
+    duplicates: { enabled: false, action: 'DELETE', timeoutMinutes: 10 },
+    emojis: { enabled: false, action: 'DELETE', timeoutMinutes: 10, max: 10 },
+    words: { enabled: false, action: 'DELETE', timeoutMinutes: 10, list: [] },
+  },
+  raid: { enabled: false, joins: 8, seconds: 10, action: 'ALERT', lockMinutes: 15, minAccountAgeDays: 0, youngAction: 'KICK' },
+};
 export interface ReviewTier { name: string; roleIds: string[] }
 
 export interface ToolkitConfig {
@@ -79,6 +124,7 @@ export interface ToolkitConfig {
   roleRules: { enabled: boolean; rules: RoleRule[] };
   reviewRooms: { enabled: boolean; categoryId?: string; applicantCanSee: boolean; tiers: ReviewTier[]; deleteAfterHours: number; specialMemberIds?: string[] };
   recruitment: RecruitmentDiscordConfig;
+  automod: AutoModConfig;
   /** 2 = features start switched off. Older saved configs (no value) keep the settings they were working with. */
   defaultsVersion?: number;
   updatedAt: string;
@@ -184,6 +230,7 @@ export function defaultToolkit(communityId: string): ToolkitConfig {
       screening: { mode: 'AUTO', onFail: 'GUIDE_AND_CONTINUE', questions: [], consentText: 'Before we continue, please read our rules and guide below carefully. Press **I have read and agree** when you are done.' },
       interview: { mode: 'MANUAL' },
     },
+    automod: JSON.parse(JSON.stringify(DEFAULT_AUTOMOD)),
     defaultsVersion: 2,
     updatedAt: new Date().toISOString(),
   };
@@ -202,6 +249,7 @@ export async function getToolkit(communityId: string): Promise<ToolkitConfig> {
     tickets: { ...d.tickets, ...(saved.tickets || {}) },
     warnings: { ...d.warnings, ...(saved.warnings || {}) },
     roleRules: { ...d.roleRules, ...(saved.roleRules || {}) },
+    automod: (() => { const sv: any = (saved as any).automod || {}; const f: any = {}; for (const k of Object.keys(d.automod.filters)) f[k] = { ...(d.automod.filters as any)[k], ...(sv.filters?.[k] || {}) }; return { ...d.automod, ...sv, filters: f, raid: { ...d.automod.raid, ...(sv.raid || {}) } }; })(),
     reviewRooms: { ...d.reviewRooms, ...(saved.reviewRooms || {}) },
     recruitment: { ...d.recruitment, ...((saved as any).recruitment || {}), messages: (() => { const m = { ...d.recruitment.messages, ...((saved as any).recruitment?.messages || {}) }; if (m.panelText === OLD_PANEL_TEXT) m.panelText = d.recruitment.messages.panelText; return m; })(), screening: { ...d.recruitment.screening, ...((saved as any).recruitment?.screening || {}) }, interview: { ...d.recruitment.interview, ...((saved as any).recruitment?.interview || {}) } },
   };
