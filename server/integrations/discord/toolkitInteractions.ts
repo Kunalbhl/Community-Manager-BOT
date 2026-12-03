@@ -30,6 +30,40 @@ export async function handleToolkitInteraction(interaction: any): Promise<boolea
   if (!id.startsWith('cm:')) return false;
   const [, area, action, arg] = id.split(':');
 
+  // ---------- suggestions and feedback ----------
+  if (area === 'sg') {
+    const { suggestions, suggestionView } = await import('../../services/toolkit/suggestions.service.js');
+    const communityId = await communityForGuild(interaction.guildId);
+    const rest = id.split(':').slice(3).join(':');
+    const [sid, st] = [rest.split('|')[0], rest.split('|')[1]];
+    const cfg = (await getToolkit(communityId)).suggestions;
+    const isStaff = async () => { const { canApprove } = await import('../../services/rewards/inviteRewards.service.js'); return canApprove(communityId, interaction.member, cfg.staffRoleIds); };
+    try {
+      if (action === 'up' || action === 'dn') {
+        const d = await suggestions.vote(communityId, sid, interaction.user.id, action === 'up' ? 1 : -1);
+        await interaction.update(suggestionView(d, cfg.voting));
+      } else if (action === 'st') {
+        if (!(await isStaff())) { await interaction.reply({ content: '⛔ Only staff can change the status.', ephemeral: true }); return true; }
+        const row = (items: [string, string, ButtonStyle][]) => new ActionRowBuilder<ButtonBuilder>().addComponents(items.map(([k, l, style]) => new ButtonBuilder().setCustomId(`cm:sg:ss:${sid}|${k}`.slice(0, 100)).setLabel(l).setStyle(style)));
+        await interaction.reply({ content: 'Change the status. The member gets a DM. Declining asks you for a reason.', ephemeral: true, components: [row([['CONSIDERING', '🤔 Considering', ButtonStyle.Secondary], ['APPROVED', '✅ Approve', ButtonStyle.Success], ['DECLINED', '❌ Decline', ButtonStyle.Danger], ['DONE', '🎉 Done', ButtonStyle.Primary]])] });
+      } else if (action === 'ss') {
+        if (!(await isStaff())) { await interaction.reply({ content: '⛔ Only staff can change the status.', ephemeral: true }); return true; }
+        if (st === 'DECLINED') {
+          await interaction.showModal(new ModalBuilder().setCustomId(`cm:sg:dm:${sid}`.slice(0, 100)).setTitle('Decline: add a reason').addComponents(
+            new ActionRowBuilder<TextInputBuilder>().addComponents(new TextInputBuilder().setCustomId('why').setLabel('Reason (the member and staff will see it)').setStyle(TextInputStyle.Paragraph).setMinLength(3).setMaxLength(300).setRequired(true))));
+        } else {
+          const d = await suggestions.setStatus(communityId, sid, st, interaction.member?.displayName || interaction.user.username, interaction.user.id);
+          await interaction.update({ content: `Status is now **${d.status.toLowerCase()}**.`, components: [] });
+        }
+      } else if (action === 'dm' && interaction.isModalSubmit()) {
+        if (!(await isStaff())) { await interaction.reply({ content: '⛔ Only staff can change the status.', ephemeral: true }); return true; }
+        await suggestions.setStatus(communityId, sid, 'DECLINED', interaction.member?.displayName || interaction.user.username, interaction.user.id, interaction.fields.getTextInputValue('why'));
+        await interaction.reply({ content: 'Declined. The reason is shown on the post and sent to the member.', ephemeral: true });
+      }
+    } catch (e: any) { await (interaction.replied || interaction.deferred ? interaction.followUp : interaction.reply).call(interaction, { content: `⚠️ ${e.message}`, ephemeral: true }).catch(() => undefined); }
+    return true;
+  }
+
   // ---------- /community-manager setup wizard ----------
   if (area === 'su') {
     const { handleSetupWizard } = await import('./setupWizard.js');

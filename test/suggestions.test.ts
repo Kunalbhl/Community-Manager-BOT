@@ -1,0 +1,11 @@
+import assert from 'node:assert';
+import { suggestionView } from '../server/services/toolkit/suggestions.service.js';
+const d: any = { id: 'comm_1_abc', communityId: 'comm_1', number: 7, kind: 'SUGGESTION', authorId: '1', authorName: 'A', anonymous: true, text: 'Add a music channel', status: 'NEW', votes: { a: 1, b: 1, c: -1 }, createdAt: new Date().toISOString(), updatedAt: '' };
+let v: any = suggestionView(d, true);
+assert.equal(v.embeds[0].title, '💡 Suggestion #7');
+assert.equal(v.embeds[0].fields[0].value, 'Anonymous');
+assert.equal(v.components[0].components.length, 3);
+assert.equal(v.components[0].components[0].data.label, '2');
+v = suggestionView({ ...d, kind: 'FEEDBACK' }, true); assert.equal(v.components[0].components.length, 1);
+v = suggestionView({ ...d, status: 'DECLINED', statusReason: 'Out of scope' }, true); assert.equal(v.components[0].components.length, 1); assert.ok(v.embeds[0].fields.some((f: any) => f.name === 'Why it was declined'));
+console.log('suggestions ok');

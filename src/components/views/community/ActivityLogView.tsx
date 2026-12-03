@@ -4,7 +4,7 @@ import { MemberName } from '../../common/DiscordPickers.js';
 import { Card } from './ServerToolsView.js';
 
 const SOURCES = [['', 'Everything'], ['DASHBOARD', 'Dashboard changes'], ['DISCORD', 'Discord commands'], ['BOT', 'Bot actions']];
-const AREAS = ['Settings', 'Moderation', 'Rewards', 'Recruitment', 'Recruiters', 'Blacklist', 'Tickets', 'Giveaways', 'Events', 'Messages', 'Applications', 'Team', 'Integrations', 'Members', 'Roles', 'Dashboard'];
+const AREAS = ['Settings', 'Moderation', 'Rewards', 'Recruitment', 'Recruiters', 'Blacklist', 'Tickets', 'Giveaways', 'Events', 'Messages', 'Applications', 'Team', 'Integrations', 'Members', 'Roles', 'Suggestions', 'Dashboard'];
 const TAG: Record<string, string> = { DASHBOARD: 'bg-indigo-50 text-indigo-700', DISCORD: 'bg-emerald-50 text-emerald-700', BOT: 'bg-amber-50 text-amber-800' };
 const LABEL: Record<string, string> = { DASHBOARD: 'Dashboard', DISCORD: 'Discord', BOT: 'Bot' };
 

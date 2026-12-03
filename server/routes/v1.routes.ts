@@ -417,6 +417,8 @@ router.post(`${ft}/giveaways/:giveawayId/cancel`, ...manage, Features.cancelGive
 const tk = '/communities/:communityId/toolkit';
 router.get(tk, requireTenantAccess(), requirePermission('community.view'), Toolkit.getToolkitHandler);
 // Blacklist
+router.get(`${tk}/suggestions`, requireTenantAccess(), requirePermission('community.manage'), Toolkit.suggestionsListHandler);
+router.post(`${tk}/suggestions/:id/status`, requireTenantAccess(), requirePermission('community.manage'), Toolkit.suggestionsStatusHandler);
 router.get(`${tk}/temp-roles`, requireTenantAccess(), requirePermission('community.manage'), Toolkit.tempRolesListHandler);
 router.post(`${tk}/temp-roles`, requireTenantAccess(), requirePermission('community.manage'), Toolkit.tempRolesGrantHandler);
 router.post(`${tk}/temp-roles/:id/end`, requireTenantAccess(), requirePermission('community.manage'), Toolkit.tempRolesEndHandler);

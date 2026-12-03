@@ -1,10 +1,11 @@
+import { SuggestionsView } from '../views/community/SuggestionsView.js';
 import { TempRolesView } from '../views/community/TempRolesView.js';
 import { ActivityLogView } from '../views/community/ActivityLogView.js';
 import React, { lazy, Suspense, useEffect, useState } from 'react';
 import {
   ClipboardList, Inbox, Mic, MessageSquareText, DoorOpen, Gift, Settings as SettingsIcon, Activity,
   HandHeart, BadgeCheck, MousePointerClick, UserCheck, TrendingUp, Cake, Users,
-  Megaphone, Repeat, Clock, BarChart3, CalendarDays, PartyPopper, TerminalSquare, FileText,
+  Lightbulb, Megaphone, Repeat, Clock, BarChart3, CalendarDays, PartyPopper, TerminalSquare, FileText,
   ShieldAlert, Scale, Ticket, ScrollText, Ban, Layers, Star,
   Server, UserCog, Plug, Bell, CreditCard, Lock,
 } from 'lucide-react';
@@ -94,6 +95,7 @@ export const MODULES: Record<string, ModuleDef> = {
       { id: 'events', label: 'Events', icon: CalendarDays, hint: 'Events members register for with buttons in Discord.', render: (c) => <EventsView communityId={c.communityId} /> },
       { id: 'giveaways', label: 'Giveaways', icon: PartyPopper, hint: 'A button giveaway in Discord, or a web form people fill with Discord or Google sign-in. Winners are picked fairly.', render: (c) => <Switcher id="giveaways" options={[{ id: 'button', label: 'Button giveaway in Discord', icon: PartyPopper, render: () => <CommunityFeaturesView communityId={c.communityId} only="giveaways" /> }, { id: 'form', label: 'Web form giveaway', icon: ClipboardList, render: () => <GiveawayFormsView communityId={c.communityId} /> }]} /> },
       { id: 'commands', label: 'Custom commands', icon: TerminalSquare, hint: 'Your own text commands, like !rules or !socials.', render: (c) => <CommunityFeaturesView communityId={c.communityId} only="custom" /> },
+      { id: 'suggestions', label: 'Suggestions', icon: Lightbulb, hint: 'Members send ideas and feedback with /suggest and /feedback; staff follow them up here.', render: (c) => <SuggestionsView communityId={c.communityId} /> },
       { id: 'starboard', label: 'Starboard', icon: Star, hint: 'Messages with enough star reactions are reposted in a highlight channel.', render: (c) => <CommunityFeaturesView communityId={c.communityId} only="starboard" /> },
       { id: 'templates', label: 'Templates', icon: FileText, hint: 'Saved messages you can reuse from any message box.', render: (c) => <EngagementView communityId={c.communityId} only="templates" /> },
     ],

@@ -19,6 +19,7 @@ import { userStatusCommand } from './userStatus.command.js';
 import { communityManagerPortalCommand } from './portal.command.js';
 import { approveCommand, rejectCommand, escalateCommand } from './reviewDecision.command.js';
 import { ticketCommand, warnCommand, warningsCommand } from './toolkit.command.js';
+import { suggestCommand, feedbackCommand } from './suggest.command.js';
 import { modToolCommands } from './modTools.command.js';
 import { applyCommand } from './apply.command.js';
 import { rankCommand, leaderboardCommand, birthdayCommand, giveawayCommand } from './features.command.js';
@@ -58,6 +59,8 @@ export const discordCommands: SlashCommandDefinition[] = [
   recruiterCodeSearchCommand,   // /recruiter-code-search (staff)
   myRewardsCommand,             // /myrewards
   rewardCommand,                // /reward balance|use|record|add|panel
+  suggestCommand,               // /suggest
+  feedbackCommand,              // /feedback
   ...modToolCommands,           // /timeout /untimeout /kick /ban /unban /purge /slowmode /lockdown /unlock
 ];
 
