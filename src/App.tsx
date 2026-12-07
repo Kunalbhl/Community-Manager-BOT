@@ -800,12 +800,12 @@ export default function App() {
             ) : portalMode === 'RECRUITER_PORTAL' ? (
               <RecruiterPortalView
                 communityId={selectedCommunity}
-                onBackToAdmin={() => setPortalMode('COMMUNITY_DASHBOARD')}
+                onBackToAdmin={() => { setPortalMode('COMMUNITY_DASHBOARD'); setActiveCommunitySection('dashboard' as CommunitySection); }}
               />
             ) : portalMode === 'APPLICANT_PORTAL' ? (
               <ApplicantPortalView
                 communityId={selectedCommunity}
-                onBackToAdmin={() => setPortalMode('COMMUNITY_DASHBOARD')}
+                onBackToAdmin={() => { setPortalMode('COMMUNITY_DASHBOARD'); setActiveCommunitySection('dashboard' as CommunitySection); }}
               />
             ) : portalMode === 'PUBLIC_LANDING' ? (
               <PublicLandingView
