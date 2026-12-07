@@ -133,7 +133,7 @@ function Ledger({ txs, communityId, itemOf, compact }: any) {
             {!compact && <b><MemberName id={t.memberId} communityId={communityId} fallback={t.memberName} /></b>}
             {!compact && <span>{it.emoji} {it.name}</span>}
             <span className="text-slate-600">{t.kind === 'EARN' || t.kind === 'REVERSAL' ? <>{t.recruitId ? <>recruit <MemberName id={t.recruitId} communityId={communityId} fallback={t.recruitName} /></> : t.ruleName}{t.recruiterCode ? ` · code ${t.recruiterCode}` : ''}{t.note ? ` · ${t.note}` : ''}</> : t.kind === 'CLAIM' ? (t.forEvent || 'used') : t.note}</span>
-            <span className="ml-auto text-xs text-slate-400">{t.by !== 'system' ? `${t.by} · ` : ''}{new Date(t.createdAt).toLocaleString()}{t.decidedBy && t.kind === 'CLAIM' && t.decidedBy !== t.by ? ` · ${t.status === 'DENIED' ? 'declined' : t.status === 'CANCELLED' ? 'closed' : 'approved'} by ${t.decidedBy === 'auto' ? 'the bot' : t.decidedBy}` : ''}</span>
+            <span className="ml-auto text-xs text-slate-400">{t.by !== 'system' ? `${t.by} · ` : ''}{new Date(t.createdAt).toLocaleString()}{t.decidedBy && t.kind === 'CLAIM' && t.decidedBy !== t.by ? ` · ${t.status === 'DENIED' ? 'declined' : t.status === 'CANCELLED' ? 'closed' : 'approved'} by ${String(t.decidedBy).startsWith('auto') ? 'the bot' + String(t.decidedBy).slice(4) : t.decidedBy}` : ''}</span>
           </li>
         );
       })}
