@@ -126,8 +126,10 @@ function Ledger({ txs, communityId, itemOf, compact }: any) {
         const k = KIND[t.kind] || { label: t.kind, cls: '' };
         return (
           <li key={t.id} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 py-2">
-            <span className={`w-14 text-right font-black ${t.amount > 0 ? 'text-emerald-700' : 'text-rose-700'}`}>{t.amount > 0 ? '+' : ''}{t.amount}</span>
-            <span className={`text-xs font-bold ${k.cls}`}>{k.label}{t.status !== 'APPROVED' ? ` · ${t.status === 'PENDING' ? 'waiting' : t.status.toLowerCase()}` : ''}</span>
+            {t.kind === 'CLAIM' && (t.status === 'CANCELLED' || t.status === 'DENIED')
+              ? <span className="w-14 text-right font-black text-slate-400" title="Nothing was taken from the balance"><s>{t.amount}</s></span>
+              : <span className={`w-14 text-right font-black ${t.amount > 0 ? 'text-emerald-700' : 'text-rose-700'}`}>{t.amount > 0 ? '+' : ''}{t.amount}</span>}
+            <span className={`text-xs font-bold ${t.status === 'CANCELLED' || t.status === 'DENIED' ? 'text-slate-500' : k.cls}`}>{t.kind === 'CLAIM' && t.status === 'CANCELLED' ? 'Request closed · nothing taken' : t.kind === 'CLAIM' && t.status === 'DENIED' ? 'Declined · nothing taken' : <>{k.label}{t.status !== 'APPROVED' ? ` · ${t.status === 'PENDING' ? 'waiting' : t.status.toLowerCase()}` : ''}</>}</span>
             {!compact && <b><MemberName id={t.memberId} communityId={communityId} fallback={t.memberName} /></b>}
             {!compact && <span>{it.emoji} {it.name}</span>}
             <span className="text-slate-600">{t.kind === 'EARN' || t.kind === 'REVERSAL' ? <>{t.recruitId ? <>recruit <MemberName id={t.recruitId} communityId={communityId} fallback={t.recruitName} /></> : t.ruleName}{t.recruiterCode ? ` · code ${t.recruiterCode}` : ''}{t.note ? ` · ${t.note}` : ''}</> : t.kind === 'CLAIM' ? (t.forEvent || 'used') : t.note}</span>
