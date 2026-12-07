@@ -228,6 +228,32 @@ export class NeedsAttentionService {
     }
 
     // Aggregate counts
+    // 10. Rewards waiting for staff (use requests and invite rewards set to staff approval)
+    try {
+      const { walletTxRepository } = await import('./rewards/wallet.service.js');
+      const { rewardGrantsRepository } = await import('./rewards/inviteRewards.service.js');
+      const [txs, grants] = await Promise.all([
+        walletTxRepository.listForTenant(communityId).catch(() => [] as any[]),
+        rewardGrantsRepository.listForTenant(communityId).catch(() => [] as any[]),
+      ]);
+      const uses = (txs as any[]).filter((t) => t.kind === 'CLAIM' && t.status === 'PENDING').length;
+      const waiting = (grants as any[]).filter((g) => g.status === 'PENDING_APPROVAL' || g.status === 'FAILED').length;
+      if (uses + waiting > 0) {
+        signals.push({
+          id: `sig_rewards_waiting_${Date.now()}`,
+          source: 'Rewards',
+          severity: 'MEDIUM',
+          title: `${uses + waiting} reward${uses + waiting === 1 ? '' : 's'} waiting for staff`,
+          description: 'Members asked to use a reward, or a recruiter reward needs approval or a retry.',
+          evidence: `${uses} use request${uses === 1 ? '' : 's'}, ${waiting} invite reward${waiting === 1 ? '' : 's'}.`,
+          timestamp: nowIso,
+          recommendedNextStep: 'Open Recruitment, Rewards, Needs action and approve or decline them.',
+        });
+      }
+    } catch {
+      // Rewards are optional; never block the report.
+    }
+
     const criticalCount = signals.filter((s) => s.severity === 'CRITICAL').length;
     const highCount = signals.filter((s) => s.severity === 'HIGH').length;
     const mediumCount = signals.filter((s) => s.severity === 'MEDIUM').length;
