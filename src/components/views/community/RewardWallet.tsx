@@ -62,21 +62,7 @@ export function RewardWallet({ communityId, api }: { communityId: string; api: (
         )}
       </Card>
 
-      {w.pending.length > 0 && (
-        <Card title={`Use requests (${w.pending.length})`} desc="Members asked to use rewards. Their balance is held until you decide. You can also approve from the buttons in Discord.">
-          <div className="divide-y divide-slate-100">
-            {w.pending.map((t: any) => (
-              <div key={t.id} className="flex flex-wrap items-center gap-3 py-2 text-sm">
-                <b><MemberName id={t.memberId} communityId={communityId} fallback={t.memberName} /></b><span>wants {-t.amount}× {itemOf(t.itemId).emoji} {itemOf(t.itemId).name}{t.forEvent ? ` for ${t.forEvent}` : ''}</span><span className="text-xs text-slate-400">{new Date(t.createdAt).toLocaleString()}</span>
-                <div className="ml-auto flex gap-1.5">
-                  <button className={`${btn} bg-emerald-600 px-2.5 py-1 text-xs text-white hover:bg-emerald-700`} onClick={async () => { try { await api(`/rewards/wallet/tx/${t.id}/approve`, 'POST'); flash(true, 'Approved.'); load(); } catch (e: any) { flash(false, e.message); } }}>Approve</button>
-                  <button className={`${btn} border border-slate-300 px-2.5 py-1 text-xs`} onClick={async () => { try { const reason = window.prompt('Reason for declining (required, the member and other approvers will see it).'); if (reason === null) return; if (reason.trim().length < 3) { flash(false, 'Add a short reason to decline.'); return; } await api(`/rewards/wallet/tx/${t.id}/deny`, 'POST', { reason }); flash(true, 'Declined. Nothing was taken.'); load(); } catch (e: any) { flash(false, e.message); } }}>Decline</button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </Card>
-      )}
+      <UseRequests communityId={communityId} api={api} pending={w.pending} items={w.items} flash={flash} reload={load} />
 
       {w.items.length > 0 && <div className="grid gap-5 lg:grid-cols-2"><RecordUse communityId={communityId} items={w.items} api={api} done={(t: string, ok = true) => { if (t) flash(ok, t); load(); }} /><Adjust communityId={communityId} items={w.items} api={api} done={(t: string, ok = true) => { if (t) flash(ok, t); load(); }} /></div>}
 
@@ -263,5 +249,27 @@ function RolesBox({ communityId, label, hint, ids, onChange }: any) {
       <div className="mt-1 flex flex-wrap gap-1.5">{ids.map((id: string) => <span key={id} className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700">@{r?.roles?.find((x: any) => x.id === id)?.name || 'role'}<button type="button" onClick={() => onChange(ids.filter((x: string) => x !== id))}>×</button></span>)}</div>
       <div className="mt-1"><RoleSelect communityId={communityId} value="" exclude={ids} onChange={(id: string) => id && onChange([...ids, id])} placeholder="Add a role" /></div>
     </div>
+  );
+}
+
+
+/** Members' requests to use a reward, waiting for staff. Shown in the Wallet tab and in "Needs action". */
+export function UseRequests({ communityId, api, pending, items, flash, reload }: { communityId: string; api: (p: string, m?: string, b?: unknown) => Promise<any>; pending: any[]; items: any[]; flash: (ok: boolean, text: string) => void; reload: () => void }) {
+  if (!pending.length) return null;
+  const itemOf = (id: string) => items.find((i: any) => i.id === id) || { name: 'Deleted item', emoji: '❔' };
+  return (
+    <Card title={`Use requests (${pending.length})`} desc="Members asked to use rewards. Their balance is held until you decide. You can also approve from the buttons in Discord.">
+      <div className="divide-y divide-slate-100">
+        {pending.map((t: any) => (
+          <div key={t.id} className="flex flex-wrap items-center gap-3 py-2 text-sm">
+            <b><MemberName id={t.memberId} communityId={communityId} fallback={t.memberName} /></b><span>wants {-t.amount}× {itemOf(t.itemId).emoji} {itemOf(t.itemId).name}{t.forEvent ? ` for ${t.forEvent}` : ''}</span><span className="text-xs text-slate-400">{new Date(t.createdAt).toLocaleString()}</span>
+            <div className="ml-auto flex gap-1.5">
+              <button className={`${btn} bg-emerald-600 px-2.5 py-1 text-xs text-white hover:bg-emerald-700`} onClick={async () => { try { await api(`/rewards/wallet/tx/${t.id}/approve`, 'POST'); flash(true, 'Approved.'); reload(); } catch (e: any) { flash(false, e.message); } }}>Approve</button>
+              <button className={`${btn} border border-slate-300 px-2.5 py-1 text-xs`} onClick={async () => { try { const reason = window.prompt('Reason for declining (required, the member and other approvers will see it).'); if (reason === null) return; if (reason.trim().length < 3) { flash(false, 'Add a short reason to decline.'); return; } await api(`/rewards/wallet/tx/${t.id}/deny`, 'POST', { reason }); flash(true, 'Declined. Nothing was taken.'); reload(); } catch (e: any) { flash(false, e.message); } }}>Decline</button>
+            </div>
+          </div>
+        ))}
+      </div>
+    </Card>
   );
 }

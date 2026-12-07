@@ -4,7 +4,7 @@ import { Award, Wallet, CheckCircle2, Clock, Gift, Pencil, Plus, RefreshCw, Tras
 import { ChannelSelect, MemberName, MemberSelect, RoleSelect, useDiscordResources } from '../../common/DiscordPickers.js';
 import { TemplateField, TemplateVar } from '../../common/TemplateField.js';
 import { Card, useApi } from './ServerToolsView.js';
-import { RewardWallet } from './RewardWallet.js';
+import { RewardWallet, UseRequests } from './RewardWallet.js';
 
 /** Variables reward messages understand. */
 const REWARD_VARS: TemplateVar[] = [
@@ -72,7 +72,9 @@ export function RewardsView({ communityId }: { communityId: string }) {
   const [editing, setEditing] = useState<any>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const flash = (ok: boolean, text: string) => { setMsg({ ok, text }); setTimeout(() => setMsg(null), 5000); };
-  const load = useCallback(() => api('/rewards').then(setData).catch((e) => { setData({ rules: [], grants: [], leaderboard: [], credits: [] }); flash(false, e.message); }), [api]);
+  const [wal, setWal] = useState<{ pending: any[]; items: any[] }>({ pending: [], items: [] });
+  const loadWallet = useCallback(() => api('/rewards/wallet').then((w: any) => setWal({ pending: w?.pending || [], items: w?.items || [] })).catch(() => undefined), [api]);
+  const load = useCallback(() => { loadWallet(); return api('/rewards').then(setData).catch((e) => { setData({ rules: [], grants: [], leaderboard: [], credits: [] }); flash(false, e.message); }); }, [api, loadWallet]);
   useEffect(() => { load(); }, [load]);
 
   const waiting = useMemo(() => (data?.grants || []).filter((g: any) => g.status === 'PENDING_APPROVAL' || g.status === 'FAILED'), [data]);
@@ -88,7 +90,7 @@ export function RewardsView({ communityId }: { communityId: string }) {
   const tabs: { id: Sub; label: string; icon: any; n?: number }[] = [
     { id: 'rules', label: 'Rewards', icon: Gift, n: data.rules.length },
     { id: 'wallet', label: 'Wallet & balances', icon: Wallet },
-    { id: 'queue', label: 'Needs action', icon: Clock, n: waiting.length },
+    { id: 'queue', label: 'Needs action', icon: Clock, n: waiting.length + wal.pending.length },
     { id: 'board', label: 'Leaderboard', icon: Trophy },
     { id: 'history', label: 'History', icon: Award },
   ];
@@ -148,9 +150,12 @@ export function RewardsView({ communityId }: { communityId: string }) {
       )}
 
       {sub === 'queue' && (
-        <Card title="Needs action" desc="Rewards set to staff approval, and rewards the bot could not give (for example its role is below the reward role, or the recruiter's DMs are closed). The recruiter is told only when it is given.">
-          {!waiting.length ? <p className="text-sm text-slate-500">Nothing waiting. 🎉</p> : <GrantTable grants={waiting} communityId={communityId} act={act} />}
-        </Card>
+        <div className="space-y-5">
+          <UseRequests communityId={communityId} api={api} pending={wal.pending} items={wal.items} flash={flash} reload={load} />
+          <Card title="Rewards to approve" desc="Rewards set to staff approval, and rewards the bot could not give (for example its role is below the reward role, or the recruiter's DMs are closed). The recruiter is told only when it is given.">
+            {!waiting.length ? <p className="text-sm text-slate-500">{wal.pending.length ? 'No invite rewards waiting.' : 'Nothing waiting. 🎉'}</p> : <GrantTable grants={waiting} communityId={communityId} act={act} />}
+          </Card>
+        </div>
       )}
 
       {sub === 'board' && <Leaderboard data={data} communityId={communityId} api={api} reload={load} flash={flash} />}
