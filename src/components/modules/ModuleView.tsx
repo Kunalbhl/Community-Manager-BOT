@@ -134,7 +134,7 @@ const LEGACY: Record<string, [string, string?, string?]> = {
   'settings:recruitment': ['recruitment', 'settings'], 'applications': ['recruitment', 'applications'], 'interviews': ['recruitment', 'interviews'], 'onboarding-interview': ['recruitment', 'interviews'],
   'recruitment-settings': ['recruitment', 'settings'], 'recruiters': ['recruitment', 'recruiters'], 'recruiter-codes': ['recruitment', 'recruiters'], 'rewards': ['recruitment', 'rewards'],
   'recruitment-command-center': ['recruitment', 'overview'], 'candidates': ['recruitment', 'applications'],
-  'community': ['members', 'welcome'], 'community-config': ['members', 'welcome'], 'welcome-onboarding': ['members', 'welcome'], 'members': ['members', 'directory'],
+  'community': ['members', 'welcome'], 'community-config': ['members', 'welcome'], 'welcome-onboarding': ['members', 'welcome'],
   'announcements': ['engagement', 'messages', 'once'], 'campaigns': ['engagement', 'messages', 'repeat'], 'reminders': ['engagement', 'messages', 'remind'], 'polls': ['engagement', 'polls'], 'templates': ['engagement', 'templates'],
   'events': ['engagement', 'events'], 'events-automation': ['engagement', 'events'],
   'engagement:announcements': ['engagement', 'messages', 'once'], 'engagement:campaigns': ['engagement', 'messages', 'repeat'], 'engagement:reminders': ['engagement', 'messages', 'remind'],
