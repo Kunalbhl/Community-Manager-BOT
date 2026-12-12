@@ -28,6 +28,15 @@ export async function onFeatureMessage(message: any) {
 }
 
 export function attachFeatureHandlers(client: Client) {
+  const nuke = (kind: 'channels' | 'roles' | 'bans' | 'kicks', guildOf: (x: any) => any, idOf: (x: any) => string) => (x: any) => safe(`anti-nuke ${kind}`, async () => {
+    const guild = guildOf(x); if (!guild) return;
+    const { antiNuke } = await import('../../services/toolkit/antiNuke.service.js');
+    await antiNuke.onEvent(await communityOf(guild.id), guild, kind, idOf(x));
+  });
+  client.on(Events.ChannelDelete, nuke('channels', (c: any) => c.guild, (c: any) => c.id));
+  client.on(Events.GuildRoleDelete, nuke('roles', (r: any) => r.guild, (r: any) => r.id));
+  client.on(Events.GuildBanAdd, nuke('bans', (b: any) => b.guild, (b: any) => b.user.id));
+  client.on(Events.GuildMemberRemove, nuke('kicks', (m: any) => m.guild, (m: any) => m.id));
   client.on(Events.GuildMemberAdd, (member: any) => safe('growth join', async () => {
     const { growthReports } = await import('../../services/features/growthReports.service.js');
     await growthReports.track(member.guild.id, member.id, 'JOIN', !!member.user?.bot);

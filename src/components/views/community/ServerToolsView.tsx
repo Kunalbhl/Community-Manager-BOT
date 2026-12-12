@@ -1415,6 +1415,18 @@ function AutoModTab({ cfg, res, onSave }: { cfg: any; res: Resources; onSave: (v
         </div>
       </Card>
 
+      <Card title="Anti-nuke (rogue admin protection)" desc="Stops a hacked or untrustworthy admin from wrecking the server. If one person deletes or bans too much too fast, the bot takes away their powerful roles and tells the staff. The owner is never touched."
+        right={<Toggle on={Boolean(c.antiNuke?.enabled)} onChange={(v) => setC({ ...c, antiNuke: { ...c.antiNuke, enabled: v } })} label={c.antiNuke?.enabled ? 'On' : 'Off'} />}>
+        {c.antiNuke?.enabled && <div className="space-y-3 text-sm text-slate-700">
+          <div className="flex flex-wrap gap-4">
+            {([['channels', 'Deleting channels'], ['roles', 'Deleting roles'], ['bans', 'Banning members'], ['kicks', 'Kicking members']] as const).map(([k, l]) => <label key={k} className="flex items-center gap-2"><input type="checkbox" checked={c.antiNuke[k] !== false} onChange={(e) => setC({ ...c, antiNuke: { ...c.antiNuke, [k]: e.target.checked } })} />{l}</label>)}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">If one person does <input type="number" min={2} className={`${input} !w-20`} value={c.antiNuke.limit} onChange={(e) => setC({ ...c, antiNuke: { ...c.antiNuke, limit: num(e.target.value) } })} /> of the same thing within <input type="number" min={5} className={`${input} !w-20`} value={c.antiNuke.seconds} onChange={(e) => setC({ ...c, antiNuke: { ...c.antiNuke, seconds: num(e.target.value) } })} /> seconds, then
+            <select className={`${input} !w-auto`} value={c.antiNuke.action} onChange={(e) => setC({ ...c, antiNuke: { ...c.antiNuke, action: e.target.value } })}><option value="ALERT">only warn the staff (log message)</option><option value="STRIP">take away their powerful roles</option><option value="BAN">ban them</option></select></div>
+          <label className="block">Trusted people (Discord user IDs, comma separated). They are never stopped.<input className={`${input} mt-1`} value={(c.antiNuke.trustedUserIds || []).join(', ')} onChange={(e) => setC({ ...c, antiNuke: { ...c.antiNuke, trustedUserIds: e.target.value.split(/[\s,]+/).filter(Boolean) } })} placeholder="e.g. 123456789012345678" /></label>
+          <p className="text-xs text-slate-500">The bot needs “View Audit Log” and its role must be above theirs. Cleaning up many channels yourself? Switch this off for a moment.</p>
+        </div>}
+      </Card>
       <Card title="Alt and fake-account guard" desc="Checks every new member for signs of a throwaway or fake account and reacts for you. It only looks at the account itself, never at messages."
         right={<Toggle on={Boolean(c.alts?.enabled)} onChange={(v) => setC({ ...c, alts: { ...c.alts, enabled: v } })} label={c.alts?.enabled ? 'On' : 'Off'} />}>
         {c.alts?.enabled && <div className="space-y-3 text-sm text-slate-700">
