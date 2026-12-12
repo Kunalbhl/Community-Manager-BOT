@@ -124,6 +124,8 @@ export async function setupGuideHandler(req: Request, res: Response) {
           { label: 'Birthdays', done: f.birthdays.enabled, section: 'community-features', tab: 'birthdays', find: 'Birthdays', feature: 'birthdays' },
           { label: 'Starboard', done: f.starboard.enabled, section: 'community-features', tab: 'starboard', find: 'Starboard', feature: 'starboard' },
           { label: 'Voice time and voice XP', done: Boolean(f.levels.voiceTrack || f.levels.voiceXpPerMinute), section: 'members', tab: 'levels', find: 'voice', feature: 'levels', hint: 'Count time in voice channels and show a voice leaderboard.' },
+          { label: 'Reputation score: weights and roles unlocked at a score', done: Boolean((t as any).reputation?.enabled), section: 'members', tab: 'reputation', feature: 'reputation', hint: 'Choose what counts and which role unlocks at which score (for example Trusted at 70).' },
+          { label: 'Staff activity report: see who reviewed, warned and helped', done: false, check: true, section: 'moderation', tab: 'staff-report' },
           { label: 'Suggestions channel and staff roles', done: Boolean(sg.enabled && sg.channelId), section: 'engagement', tab: 'suggestions', find: 'Suggestions', feature: 'suggestions', hint: 'Members use /suggest and /feedback.' },
           { label: 'Custom commands', done: f.customCommands.enabled, section: 'community-features', tab: 'custom', find: 'Custom commands', feature: 'customCommands' },
         ],

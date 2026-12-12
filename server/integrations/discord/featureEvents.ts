@@ -28,7 +28,7 @@ export async function onFeatureMessage(message: any) {
 }
 
 export function attachFeatureHandlers(client: Client) {
-  const nuke = (kind: 'channels' | 'roles' | 'bans' | 'kicks', guildOf: (x: any) => any, idOf: (x: any) => string) => (x: any) => safe(`anti-nuke ${kind}`, async () => {
+  const nuke = (kind: 'channels' | 'roles' | 'bans' | 'kicks' | 'webhooks' | 'escalations', guildOf: (x: any) => any, idOf: (x: any) => string) => (x: any) => safe(`anti-nuke ${kind}`, async () => {
     const guild = guildOf(x); if (!guild) return;
     const { antiNuke } = await import('../../services/toolkit/antiNuke.service.js');
     await antiNuke.onEvent(await communityOf(guild.id), guild, kind, idOf(x));
@@ -38,6 +38,12 @@ export function attachFeatureHandlers(client: Client) {
     const { onMessage } = await import('../../services/toolkit/embedKit.service.js');
     await onMessage(await communityOf(m.guild.id), m, client.user?.id);
   }));
+  client.on(Events.WebhooksUpdate, nuke('webhooks', (c: any) => c.guild, (c: any) => c.id));
+  client.on(Events.GuildRoleUpdate, (o: any, n: any) => {
+    const DANGER = ['Administrator', 'ManageGuild', 'ManageRoles', 'ManageChannels', 'BanMembers', 'KickMembers', 'ManageWebhooks'];
+    if (DANGER.some((p) => n.permissions.has(p) && !o.permissions.has(p))) nuke('escalations', (r: any) => r.guild, (r: any) => r.id)(n);
+  });
+  client.on(Events.GuildMemberAdd, (m: any) => { if (m.user?.bot) nuke('escalations', (x: any) => x.guild, (x: any) => x.id)(m); });
   client.on(Events.ChannelDelete, nuke('channels', (c: any) => c.guild, (c: any) => c.id));
   client.on(Events.GuildRoleDelete, nuke('roles', (r: any) => r.guild, (r: any) => r.id));
   client.on(Events.GuildBanAdd, nuke('bans', (b: any) => b.guild, (b: any) => b.user.id));

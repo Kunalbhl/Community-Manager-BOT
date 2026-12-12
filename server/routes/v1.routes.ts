@@ -721,6 +721,9 @@ router.delete(`${tk}/embeds/posts/:postId`, requireTenantAccess(), requirePermis
 router.post(`${tk}/embeds/sticky`, requireTenantAccess(), requirePermission('community.manage'), Toolkit.stickySetHandler);
 router.delete(`${tk}/embeds/sticky/:stickyId`, requireTenantAccess(), requirePermission('community.manage'), Toolkit.stickyRemoveHandler);
 router.put(`${tk}/embeds/auto-publish`, requireTenantAccess(), requirePermission('community.manage'), Toolkit.autoPublishHandler);
+router.get(`${tk}/reputation`, ...view, Toolkit.reputationGetHandler);
+router.put(`${tk}/reputation`, requireTenantAccess(), requirePermission('community.manage'), Toolkit.reputationSaveHandler);
+router.get(`${tk}/staff-report`, ...view, Toolkit.staffReportHandler);
 router.get(`${tk}/kit/templates`, ...view, Toolkit.kitTemplatesHandler);
 router.post(`${tk}/kit/plan`, requireTenantAccess(), requirePermission('community.manage'), Toolkit.kitPlanHandler);
 router.post(`${tk}/kit/apply`, requireTenantAccess(), requirePermission('community.manage'), Toolkit.kitApplyHandler);

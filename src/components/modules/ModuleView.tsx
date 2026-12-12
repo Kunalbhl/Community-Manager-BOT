@@ -1,5 +1,7 @@
 import { SuggestionsView } from '../views/community/SuggestionsView.js';
 import { EmbedKitView } from '../views/community/EmbedKitView.js';
+import { ReputationView } from '../views/community/ReputationView.js';
+import { StaffReportView } from '../views/community/StaffReportView.js';
 import { ServerKitView } from '../views/community/ServerKitView.js';
 import { TempRolesView } from '../views/community/TempRolesView.js';
 import { ActivityLogView } from '../views/community/ActivityLogView.js';
@@ -86,6 +88,7 @@ export const MODULES: Record<string, ModuleDef> = {
       { id: 'levels', label: 'Levels & XP', icon: TrendingUp, hint: 'Members earn XP by chatting and unlock reward roles.', render: (c) => <CommunityFeaturesView communityId={c.communityId} only="levels" /> },
       { id: 'birthdays', label: 'Birthdays', icon: Cake, hint: 'Members save their birthday with /birthday; the bot celebrates on the day.', render: (c) => <CommunityFeaturesView communityId={c.communityId} only="birthdays" /> },
       { id: 'server-stats', label: 'Server stats', icon: BarChart3, hint: 'Channels whose names show live numbers: members, a role’s members, online, boosts and more.', render: (c) => <CommunityFeaturesView communityId={c.communityId} only="stats" /> },
+      { id: 'reputation', label: 'Reputation', icon: Star, hint: 'A transparent trust score for every member, and roles that unlock at a score.', render: (c) => <ReputationView communityId={c.communityId} /> },
       { id: 'directory', label: 'Member list', icon: Users, hint: 'Everyone in the server, live from Discord, with their name in this server and their roles.', render: (c) => <MemberListView communityId={c.communityId} /> },
     ],
   },
@@ -111,6 +114,7 @@ export const MODULES: Record<string, ModuleDef> = {
       { id: 'tickets', label: 'Tickets', icon: Ticket, hint: 'Members open private tickets by type; staff claim and close them.', render: (c) => <ServerToolsView communityId={c.communityId} only="tickets" /> },
       { id: 'logs', label: 'Server logs', icon: ScrollText, hint: 'Joins, leaves, deleted and edited messages, role changes and warnings in one channel.', render: (c) => <CommunityFeaturesView communityId={c.communityId} only="logs" /> },
       { id: 'blacklist', label: 'Blacklist', icon: Ban, hint: 'People kept out of the server, known by Discord ID, Discord name or only their game name. Search, filters, alerts and /blacklist-check.', render: (c) => <BlacklistView communityId={c.communityId} /> },
+      { id: 'staff-report', label: 'Staff report', icon: Activity, hint: 'What each reviewer, recruiter and moderator did: applications reviewed, how fast, warnings given, tickets claimed.', render: (c) => <StaffReportView communityId={c.communityId} /> },
       { id: 'bulk', label: 'Bulk tools', icon: Layers, hint: 'Do one thing to many members or channels at once.', render: (c) => <ServerToolsView communityId={c.communityId} only="bulk" /> },
     ],
   },

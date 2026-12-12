@@ -23,6 +23,7 @@ const DEFS: { key: string; label: string; description: string; group: ModuleInfo
   { key: 'altGuard', label: 'Alt & fake-account guard', description: 'Checks every new member for signs of a throwaway account: very new, no picture, random name.', group: 'Moderation' },
   { key: 'antiNuke', label: 'Anti-nuke (rogue admin protection)', description: 'Stops a hacked or rogue admin who deletes many channels or roles, or bans many people, in seconds.', group: 'Moderation' },
   { key: 'modmail', label: 'Modmail', description: 'Members send the bot a private message; staff answer from a private ticket channel.', group: 'Moderation' },
+  { key: 'reputation', label: 'Reputation score', description: 'A clear trust score for every member from time in server, level, voice, referrals and warnings. Roles can unlock at a score.', group: 'Community' },
   { key: 'embedKit', label: 'Designed posts, sticky messages & auto-publish', description: 'Build good-looking announcements with a preview, schedule them, pin a message to the bottom of a channel and publish announcements automatically.', group: 'Community' },
   { key: 'serverKit', label: 'Server templates, AI builder & backups', description: 'Build a whole server from a template or one sentence, and keep daily backups you can restore with one click.', group: 'Core' },
   { key: 'verification', label: 'Verification', description: 'Members press a button or solve a question to unlock the server.', group: 'Moderation' },
@@ -38,7 +39,7 @@ export async function listModules(communityId: string): Promise<ModuleInfo[]> {
   const [t, f, w] = await Promise.all([getToolkit(communityId), getFeatures(communityId, true), welcomeOnboardingService.getWelcomeConfig(communityId)]);
   const state: Record<string, boolean> = {
     recruitment: Boolean(t.recruitment.applyEnabled), welcome: Boolean(w.enableServerWelcome), logs: Boolean(f.logs.enabled),
-    roleRules: Boolean(t.roleRules.enabled), reviewRooms: Boolean(t.reviewRooms.enabled), tickets: Boolean(t.tickets.enabled), automod: Boolean((t as any).automod?.enabled), scamShield: Boolean((t as any).automod?.scam?.enabled), altGuard: Boolean((t as any).automod?.alts?.enabled), antiNuke: Boolean((t as any).automod?.antiNuke?.enabled), modmail: Boolean(t.tickets.enabled && (t.tickets as any).modmail), serverKit: Boolean((t as any).serverKit?.enabled), embedKit: Boolean((t as any).embedKit?.enabled), suggestions: Boolean((t as any).suggestions?.enabled), warnings: Boolean(t.warnings.enabled),
+    roleRules: Boolean(t.roleRules.enabled), reviewRooms: Boolean(t.reviewRooms.enabled), tickets: Boolean(t.tickets.enabled), automod: Boolean((t as any).automod?.enabled), scamShield: Boolean((t as any).automod?.scam?.enabled), altGuard: Boolean((t as any).automod?.alts?.enabled), antiNuke: Boolean((t as any).automod?.antiNuke?.enabled), modmail: Boolean(t.tickets.enabled && (t.tickets as any).modmail), serverKit: Boolean((t as any).serverKit?.enabled), embedKit: Boolean((t as any).embedKit?.enabled), reputation: Boolean((t as any).reputation?.enabled), suggestions: Boolean((t as any).suggestions?.enabled), warnings: Boolean(t.warnings.enabled),
     verification: Boolean(f.verification.enabled), levels: Boolean(f.levels.enabled), starboard: Boolean(f.starboard.enabled),
     birthdays: Boolean(f.birthdays.enabled), customCommands: Boolean(f.customCommands.enabled),
   };
@@ -66,6 +67,7 @@ export async function setModule(communityId: string, key: string, enabled: boole
   else if (key === 'welcome') await welcomeOnboardingService.updateWelcomeConfig(communityId, { enableServerWelcome: enabled } as any);
   else if (key === 'logs') await saveFeatures(communityId, { logs: { ...f.logs, enabled } });
   else if (key === 'scamShield') await saveToolkit(communityId, { automod: { ...t.automod, scam: { ...t.automod.scam, enabled } } } as any);
+  else if (key === 'reputation') await saveToolkit(communityId, { reputation: { ...(t.reputation || {}), enabled } } as any);
   else if (key === 'embedKit') await saveToolkit(communityId, { embedKit: { stickies: [], autoPublish: { enabled: false, channelIds: [] }, ...(t.embedKit || {}), enabled } } as any);
   else if (key === 'serverKit') await saveToolkit(communityId, { serverKit: { ...(t.serverKit || {}), enabled, autoBackup: enabled ? (t.serverKit?.autoBackup ?? true) : false } } as any);
   else if (key === 'altGuard') await saveToolkit(communityId, { automod: { ...t.automod, alts: { ...t.automod.alts, enabled } } } as any);

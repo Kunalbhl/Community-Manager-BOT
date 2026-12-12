@@ -156,7 +156,7 @@ export async function saveToolkitSectionHandler(req: Request, res: Response) {
         },
         scam: { enabled: Boolean(Z.enabled), action: ['DELETE', 'TIMEOUT', 'KICK'].includes(Z.action) ? Z.action : 'TIMEOUT', timeoutMinutes: int(Z.timeoutMinutes, 1, 40320, 60), allowedDomains: list(Z.allowedDomains, 50).map((d: string) => d.replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/.*$/, '')) },
         antiNuke: {
-          enabled: Boolean(N.enabled), channels: N.channels !== false, roles: N.roles !== false, bans: N.bans !== false, kicks: N.kicks !== false,
+          enabled: Boolean(N.enabled), channels: N.channels !== false, roles: N.roles !== false, bans: N.bans !== false, kicks: N.kicks !== false, webhooks: N.webhooks !== false, escalations: N.escalations !== false,
           limit: int(N.limit, 2, 50, 3), seconds: int(N.seconds, 5, 600, 20), action: ['ALERT', 'STRIP', 'BAN'].includes(N.action) ? N.action : 'STRIP', trustedUserIds: ids(N.trustedUserIds, 20),
         },
         alts: {
@@ -1070,6 +1070,7 @@ export async function membersListHandler(req: Request, res: Response) {
         return out;
       })(),
     ]);
+    const repAll: Record<string, { score: number }> | null = await import('../services/toolkit/reputation.service.js').then(async (r) => ((await r.getRep(communityId)).enabled ? r.forMembers(communityId, pageList) : null)).catch(() => null);
     const me = guild.members.me;
     const myTop = me?.roles?.highest?.position ?? 0;
     const canManage = Boolean(me?.permissions?.has?.('ManageRoles'));
@@ -1082,7 +1083,7 @@ export async function membersListHandler(req: Request, res: Response) {
         id: m.id, name: m.displayName, username: m.user.username, avatar: m.user.displayAvatarURL({ size: 64 }), bot: m.user.bot,
         joinedAt: m.joinedAt?.toISOString(), createdAt: m.user.createdAt?.toISOString(), timedOut: !!m.communicationDisabledUntilTimestamp && m.communicationDisabledUntilTimestamp > Date.now(),
         boosting: !!m.premiumSinceTimestamp, level: lv ? lv.level || 0 : null, messages: lv?.messages || 0, voiceHours: lv?.voiceMinutes ? Math.round((lv.voiceMinutes / 60) * 10) / 10 : 0,
-        warnPoints: strikes[i] || 0, application: app ? { status: app.status, code: app.recruiterCodeUsed || '' } : null,
+        reputation: repAll?.[m.id]?.score ?? null, warnPoints: strikes[i] || 0, application: app ? { status: app.status, code: app.recruiterCodeUsed || '' } : null,
         roles: m.roles.cache.filter((r: any) => r.id !== guild.id).sort((a: any, b: any) => b.position - a.position).map((r: any) => ({ id: r.id, name: r.name, color: r.hexColor, removable: ok_.has(r.id) })),
       };
     });
@@ -1364,4 +1365,25 @@ export async function autoPublishHandler(req: Request, res: Response) {
     if (kit.autoPublish.enabled) kit.enabled = true;
     await k.saveKit(cid, kit); ok(res, kit);
   } catch (err) { fail(res, err); }
+}
+
+// ---------------------------------------------------------------- reputation + staff report
+export async function reputationGetHandler(req: Request, res: Response) {
+  try {
+    const r = await import('../services/toolkit/reputation.service.js'); const cid = String(req.params.communityId);
+    ok(res, { config: await r.getRep(cid), board: await r.leaderboard(cid, 50).catch(() => null) });
+  } catch (err) { fail(res, err); }
+}
+export async function reputationSaveHandler(req: Request, res: Response) {
+  try {
+    const r = await import('../services/toolkit/reputation.service.js'); const cid = String(req.params.communityId); const b: any = req.body || {};
+    const cur = await r.getRep(cid); const w: any = b.weights || {};
+    const next = { ...cur, enabled: Boolean(b.enabled), takeBack: Boolean(b.takeBack), promoteHint: int(b.promoteHint, 50, 100, 85),
+      weights: { tenure: int(w.tenure, 0, 50, cur.weights.tenure), level: int(w.level, 0, 50, cur.weights.level), voice: int(w.voice, 0, 50, cur.weights.voice), referrals: int(w.referrals, 0, 50, cur.weights.referrals), warnings: int(w.warnings, 0, 80, cur.weights.warnings) },
+      unlocks: (Array.isArray(b.unlocks) ? b.unlocks : []).filter((u: any) => isSnowflake(u?.roleId)).slice(0, 10).map((u: any) => ({ score: int(u.score, 1, 100, 70), roleId: String(u.roleId) })) };
+    await r.saveRep(cid, next); ok(res, next);
+  } catch (err) { fail(res, err); }
+}
+export async function staffReportHandler(req: Request, res: Response) {
+  try { const r = await import('../services/toolkit/staffReport.service.js'); ok(res, await r.staffReport(String(req.params.communityId), int(req.query.days, 1, 365, 30))); } catch (err) { fail(res, err); }
 }
