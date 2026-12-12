@@ -234,10 +234,33 @@ export async function provisionFeatureHandler(req: Request, res: Response) {
 export async function listModulesHandler(req: Request, res: Response) {
   try { const { listModules } = await import('../services/modules.service.js'); ok(res, await listModules(req.params.communityId)); } catch (err) { fail(res, err); }
 }
+/** Answers from the channel question: { needId: { mode: 'use', channelId } | { mode: 'create' } | { mode: 'skip' } }. */
+function sanitizeChoices(raw: any): Record<string, any> | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const out: Record<string, any> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, any>).slice(0, 10)) {
+    if (v?.mode === 'use' && isSnowflake(v.channelId)) out[k] = { mode: 'use', channelId: v.channelId };
+    else if (v?.mode === 'create' || v?.mode === 'skip') out[k] = { mode: v.mode };
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+export async function channelPlanHandler(req: Request, res: Response) {
+  try { const { planFeature } = await import('../integrations/discord/channelPlan.js'); ok(res, await planFeature(req.params.communityId, req.params.key)); } catch (err) { fail(res, err); }
+}
+export async function setupPrefsHandler(req: Request, res: Response) {
+  try {
+    const { wantsChannelQuestion, setChannelQuestion } = await import('../integrations/discord/channelPlan.js');
+    if (req.method === 'PUT') {
+      await setChannelQuestion(req.params.communityId, Boolean(req.body?.askChannels));
+      await auditService.log({ communityId: req.params.communityId, actorUserId: actor(req), actorRole: 'CONTROLLER', action: 'TOOLKIT_SETTINGS_UPDATED' as any, targetType: 'setting', targetId: `askChannels:${req.body?.askChannels ? 'on' : 'off'}` }).catch(() => undefined);
+    }
+    ok(res, { askChannels: await wantsChannelQuestion(req.params.communityId) });
+  } catch (err) { fail(res, err); }
+}
 export async function setModuleHandler(req: Request, res: Response) {
   try {
     const { listModules, setModule } = await import('../services/modules.service.js');
-    const r = await setModule(req.params.communityId, req.params.key, Boolean(req.body?.enabled));
+    const r = await setModule(req.params.communityId, req.params.key, Boolean(req.body?.enabled), sanitizeChoices(req.body?.channels));
     await auditService.log({ communityId: req.params.communityId, actorUserId: actor(req), actorRole: 'CONTROLLER', action: 'TOOLKIT_SETTINGS_UPDATED' as any, targetType: 'feature', targetId: `${req.params.key}:${req.body?.enabled ? 'on' : 'off'}` }).catch(() => undefined);
     ok(res, { ...r, modules: await listModules(req.params.communityId) });
   } catch (err) { fail(res, err); }

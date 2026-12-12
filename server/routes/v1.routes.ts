@@ -505,6 +505,9 @@ router.get(`${tk}/review-rooms`, requireTenantAccess(), requirePermission('appli
 router.post('/communities/:communityId/cleanup-channels', requireTenantAccess(), requirePermission('community.manage'), Toolkit.cleanupChannelsHandler);
 router.get('/communities/:communityId/modules', requireTenantAccess(), requirePermission('community.view'), Toolkit.listModulesHandler);
 router.put('/communities/:communityId/modules/:key', requireTenantAccess(), requirePermission('community.manage'), Toolkit.setModuleHandler);
+router.get('/communities/:communityId/modules/:key/channel-plan', requireTenantAccess(), requirePermission('community.view'), Toolkit.channelPlanHandler);
+router.get('/communities/:communityId/setup-prefs', requireTenantAccess(), requirePermission('community.view'), Toolkit.setupPrefsHandler);
+router.put('/communities/:communityId/setup-prefs', requireTenantAccess(), requirePermission('settings.manage'), Toolkit.setupPrefsHandler);
 router.post(`${tk}/provision`, requireTenantAccess(), requirePermission('community.manage'), Toolkit.provisionFeatureHandler);
 router.post(`${tk}/bulk/preview`, requireTenantAccess(), requirePermission('community.manage'), Toolkit.bulkPreviewHandler);
 router.post(`${tk}/bulk`, requireTenantAccess(), requirePermission('community.manage'), Toolkit.bulkStartHandler);
