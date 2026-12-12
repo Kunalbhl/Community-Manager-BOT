@@ -142,6 +142,7 @@ export function startReminderScheduler() {
       await import('./toolkit/automod.service.js').then(({ automod }) => automod.sweep()).catch(() => undefined); // end timed lockdowns and timed bans
       if (ticks % 5 === 3) await import('./rewards/wallet.service.js').then(({ wallet }) => wallet.sweepPending()).catch(() => undefined); // remind / close unanswered reward-use requests
       if (ticks % 180 === 11) await import('./toolkit/reputation.service.js').then(({ sweep }) => sweep()).catch(() => undefined); // give roles unlocked by reputation
+      if (ticks % 60 === 20) await import('./toolkit/journey.service.js').then(({ sweep }) => sweep()).catch(() => undefined); // member journey nudges
       if (ticks % 30 === 1) await reviewReminders.sendWaitingDigests(); // every ~30 min check, sends at most once a day
       if (ticks % 60 === 7) await import('./activityLog.service.js').then(({ activity }) => activity.prune()).catch(() => undefined); // keep the activity log small
       if (ticks % 10 === 1) await moderationSchedulerService.processScheduledPass(); // expire warnings, blacklists, restrictions

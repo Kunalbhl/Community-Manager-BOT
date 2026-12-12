@@ -1387,3 +1387,18 @@ export async function reputationSaveHandler(req: Request, res: Response) {
 export async function staffReportHandler(req: Request, res: Response) {
   try { const r = await import('../services/toolkit/staffReport.service.js'); ok(res, await r.staffReport(String(req.params.communityId), int(req.query.days, 1, 365, 30))); } catch (err) { fail(res, err); }
 }
+
+// ---------------------------------------------------------------- journey autopilot
+export async function journeyGetHandler(req: Request, res: Response) {
+  try { const j = await import('../services/toolkit/journey.service.js'); ok(res, await j.overview(String(req.params.communityId))); } catch (err) { fail(res, err); }
+}
+export async function journeySaveHandler(req: Request, res: Response) {
+  try {
+    const j = await import('../services/toolkit/journey.service.js'); const cid = String(req.params.communityId); const b: any = req.body || {};
+    const cur = await j.getJourney(cid);
+    const nz = (x: any, d: any) => ({ on: x?.on !== false, text: str(x?.text, 1500) || d.text });
+    const next = { enabled: Boolean(b.enabled), quietDays: int(b.quietDays, 3, 90, cur.quietDays), welcome: nz(b.welcome, cur.welcome), firstEvent: nz(b.firstEvent, cur.firstEvent), checkIn: nz(b.checkIn, cur.checkIn),
+      buddy: { ...nz(b.buddy, cur.buddy), roleId: isSnowflake(b.buddy?.roleId) ? b.buddy.roleId : undefined } };
+    await j.saveJourney(cid, next as any); ok(res, next);
+  } catch (err) { fail(res, err); }
+}
