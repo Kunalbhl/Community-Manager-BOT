@@ -158,7 +158,7 @@ export interface ReviewTier { name: string; roleIds: string[] }
 export interface ToolkitConfig {
   id: string;
   communityId: string;
-  tickets: { enabled: boolean; categoryId?: string; logChannelId?: string; staffRoleIds: string[]; types: TicketType[]; counter: number; panelPostedAt?: string; panel?: TicketPanel };
+  tickets: { enabled: boolean; /** Members can write to the bot in a DM and staff answer from a ticket channel. */ modmail?: boolean; categoryId?: string; logChannelId?: string; staffRoleIds: string[]; types: TicketType[]; counter: number; panelPostedAt?: string; panel?: TicketPanel };
   warnings: { enabled: boolean; expiryDays: number; dmMember: boolean; reasons: WarningReason[]; thresholds: WarningThreshold[] };
   roleRules: { enabled: boolean; rules: RoleRule[] };
   reviewRooms: { enabled: boolean; categoryId?: string; applicantCanSee: boolean; tiers: ReviewTier[]; deleteAfterHours: number; specialMemberIds?: string[] };

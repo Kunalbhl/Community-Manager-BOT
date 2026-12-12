@@ -168,7 +168,7 @@ export const ticketService = {
     const { communityId, guild, member, typeKey } = params;
     const cfg = await getToolkit(communityId);
     if (!cfg.tickets.enabled) throw new Error('Tickets are turned off on this server.');
-    const type = cfg.tickets.types.find((t) => t.key === typeKey);
+    const type = typeKey === 'modmail' && (cfg.tickets as any).modmail ? ({ key: 'modmail', label: 'Modmail', emoji: '📬', description: '', staffRoleIds: [] } as TicketType) : cfg.tickets.types.find((t) => t.key === typeKey);
     if (!type) throw new Error('That ticket type no longer exists.');
 
     const open = (await ticketsRepository.list({ where: [{ field: 'communityId', operator: '==', value: communityId }, { field: 'openerId', operator: '==', value: member.id }] }))
