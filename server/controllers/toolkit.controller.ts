@@ -1402,3 +1402,38 @@ export async function journeySaveHandler(req: Request, res: Response) {
     await j.saveJourney(cid, next as any); ok(res, next);
   } catch (err) { fail(res, err); }
 }
+
+// ---------------------------------------------------------------- roster + languages
+export async function rosterGetHandler(req: Request, res: Response) {
+  try { const r = await import('../services/toolkit/roster.service.js'); ok(res, await r.overview(String(req.params.communityId))); } catch (err) { fail(res, err); }
+}
+export async function rosterConfigHandler(req: Request, res: Response) {
+  try {
+    const r = await import('../services/toolkit/roster.service.js'); const cid = String(req.params.communityId); const b: any = req.body || {};
+    const slots = (Array.isArray(b.slots) ? b.slots : []).slice(0, 30).map((x: any) => ({ role: str(x?.role, 40), target: int(x?.target, 0, 99, 1) })).filter((x: any) => x.role);
+    const ranks = (Array.isArray(b.ranks) ? b.ranks : String(b.ranks || '').split(',')).map((x: any) => str(x, 40)).filter(Boolean).slice(0, 30);
+    await r.saveRoster(cid, { enabled: Boolean(b.enabled), slots, ranks }); ok(res, { saved: true });
+  } catch (err) { fail(res, err); }
+}
+export async function rosterEntryHandler(req: Request, res: Response) {
+  try { const r = await import('../services/toolkit/roster.service.js'); await r.setEntry(String(req.params.communityId), req.body || {}); ok(res, { saved: true }); } catch (err) { fail(res, err); }
+}
+export async function rosterRemoveHandler(req: Request, res: Response) {
+  try { const r = await import('../services/toolkit/roster.service.js'); await r.removeEntry(String(req.params.communityId), String(req.params.userId)); ok(res, { removed: true }); } catch (err) { fail(res, err); }
+}
+export async function rosterSuggestHandler(req: Request, res: Response) {
+  try { const r = await import('../services/toolkit/roster.service.js'); ok(res, await r.suggestFromApplications(String(req.params.communityId))); } catch (err) { fail(res, err); }
+}
+export async function languagesGetHandler(req: Request, res: Response) {
+  try { const k = await import('../services/toolkit/languageKit.service.js'); const cid = String(req.params.communityId); ok(res, { config: await k.getLang(cid), all: k.LANGS, stats: await k.stats(cid) }); } catch (err) { fail(res, err); }
+}
+export async function languagesSaveHandler(req: Request, res: Response) {
+  try {
+    const k = await import('../services/toolkit/languageKit.service.js'); const b: any = req.body || {};
+    const offered = (Array.isArray(b.offered) ? b.offered : []).filter((x: any) => k.LANGS[String(x)]).map(String);
+    await k.saveLang(String(req.params.communityId), { enabled: Boolean(b.enabled), defaultLang: k.LANGS[String(b.defaultLang)] ? String(b.defaultLang) : 'en', offered: offered.length ? offered : ['en'] }); ok(res, { saved: true });
+  } catch (err) { fail(res, err); }
+}
+export async function languagesTestHandler(req: Request, res: Response) {
+  try { const k = await import('../services/toolkit/languageKit.service.js'); const b: any = req.body || {}; if (!k.LANGS[String(b.lang)]) throw new Error('Pick a language.'); ok(res, { text: await k.translate(str(b.text, 800), String(b.lang)) }); } catch (err) { fail(res, err); }
+}

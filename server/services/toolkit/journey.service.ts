@@ -96,7 +96,8 @@ export async function overview(communityId: string) {
   };
 }
 
-async function dm(member: any, text: string) { await member.send({ content: text.slice(0, 1900), allowedMentions: { parse: [] } }); }
+async function communityIdOf(guildId: string) { const { communitiesRepository } = await import('../../repositories/index.js'); return (await communitiesRepository.list({ where: [{ field: 'guildId', operator: '==', value: guildId }], limit: 1 } as any))[0]?.id || ''; }
+async function dm(member: any, text: string) { const { localize } = await import('./languageKit.service.js'); text = await localize(member.guild.id ? await communityIdOf(member.guild.id) : '', member.id, text); await member.send({ content: text.slice(0, 1900), allowedMentions: { parse: [] } }); }
 const done = async (communityId: string, userId: string, kind: string, buddyId?: string) => { await nudgesRepository.upsert({ id: `${communityId}_${userId}_${kind}`, communityId, userId, kind, sentAt: new Date().toISOString(), ...(buddyId ? { buddyId } : {}) }); };
 
 /** Hourly: sends the nudge each member is due. Each nudge is sent once per member (the check-in once per 30 days). */
