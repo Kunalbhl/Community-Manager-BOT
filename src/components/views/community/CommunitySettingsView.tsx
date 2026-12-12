@@ -1,3 +1,4 @@
+import { PhoneAlerts } from './PhoneAlerts.js';
 import React, { useState, useEffect } from 'react';
 import { ChannelSelect, RoleSelect } from '../../common/DiscordPickers.js';
 import { TeamAccessView } from './TeamAccessView.js';
@@ -1030,6 +1031,7 @@ export const CommunitySettingsView: React.FC<CommunitySettingsViewProps> = ({ co
       {/* ========================================================================= */}
       {activeTab === 'notifications' && (
         <div id="settings-section-notifications" className="space-y-6">
+          <PhoneAlerts />
           <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm space-y-6">
             <div>
               <h2 className="text-base font-semibold text-slate-900">Notification Routing & Destination Preferences</h2>

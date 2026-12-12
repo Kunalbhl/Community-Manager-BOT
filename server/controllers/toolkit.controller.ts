@@ -1203,3 +1203,30 @@ export async function suggestionsStatusHandler(req: Request, res: Response) {
     ok(res, await (await import('../services/toolkit/suggestions.service.js')).suggestions.setStatus(req.params.communityId, req.params.id, String(b.status), actor(req), actor(req), str(b.reason, 300)));
   } catch (err) { fail(res, err); }
 }
+
+
+/** Phone push: each signed-in person manages their own devices. */
+export async function pushKeyHandler(_req: Request, res: Response) {
+  try { const { pushService } = await import('../services/push.service.js'); ok(res, { publicKey: await pushService.publicKey() }); } catch (err) { fail(res, err); }
+}
+export async function pushMineHandler(req: Request, res: Response) {
+  try { const { pushService } = await import('../services/push.service.js'); ok(res, { devices: await pushService.mine(String((req as any).user?.discordUserId || (req as any).user?.userId)) }); } catch (err) { fail(res, err); }
+}
+export async function pushSubscribeHandler(req: Request, res: Response) {
+  try {
+    const { pushService } = await import('../services/push.service.js');
+    const me = String((req as any).user?.discordUserId || (req as any).user?.userId);
+    ok(res, await pushService.subscribe(me, req.body?.subscription, String(req.body?.device || ''), Array.isArray(req.body?.kinds) ? req.body.kinds : undefined));
+  } catch (err) { fail(res, err); }
+}
+export async function pushUpdateHandler(req: Request, res: Response) {
+  try {
+    const { pushService } = await import('../services/push.service.js');
+    const me = String((req as any).user?.discordUserId || (req as any).user?.userId);
+    if (req.method === 'DELETE') await pushService.remove(me, req.params.id); else await pushService.setKinds(me, req.params.id, Array.isArray(req.body?.kinds) ? req.body.kinds : []);
+    ok(res, { done: true });
+  } catch (err) { fail(res, err); }
+}
+export async function pushTestHandler(req: Request, res: Response) {
+  try { const { pushService } = await import('../services/push.service.js'); ok(res, { sent: await pushService.testMe(String((req as any).user?.discordUserId || (req as any).user?.userId)) }); } catch (err) { fail(res, err); }
+}

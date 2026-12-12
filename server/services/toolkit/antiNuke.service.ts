@@ -48,6 +48,7 @@ export const antiNuke = {
         : 'Has no removable powerful role (their power may come from a bot or an integration role)';
     }
     activity.record({ communityId, source: 'BOT', actorId: 'ANTINUKE', area: 'Moderation', summary: `Anti-nuke: ${who} ${LABEL[kind]} ×${list.length}. ${did}`.slice(0, 280) });
+    import('../push.service.js').then((m) => m.pushService.toStaff(communityId, 'alert', 'Anti-nuke triggered', `${LABEL[kind]} ×${list.length} by one person. ${did}`)).catch(() => undefined);
     await serverLogs.send(communityId, guild, 'moderation', '🚨 Anti-nuke triggered', `<@${who}> ${LABEL[kind]} **${list.length}** in ${cfg.seconds} seconds.\n**${did}**`, [{ name: 'What to do', value: 'Check the server’s audit log. If this was a mistake, add them to the trusted people in Moderation → Auto-moderation.' }]).catch((e: any) => logger.warn(`[AntiNuke] log: ${e?.message}`));
   },
 };

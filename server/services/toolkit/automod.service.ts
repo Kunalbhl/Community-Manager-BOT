@@ -61,6 +61,7 @@ const LABEL: Record<string, string> = { invites: 'Invite link', links: 'Link', c
 
 async function report(communityId: string, guild: any, cfg: any, title: string, text: string, fields: { name: string; value: string; inline?: boolean }[]) {
   activity.record({ communityId, source: 'BOT', actorId: 'AUTOMOD', area: 'Moderation', summary: `${title.replace(/^\S+\s/, '')}: ${text.replace(/<[@#]&?(\d+)>/g, '$1').replace(/\*\*/g, '').replace(/\n/g, ' · ')}`.slice(0, 280) });
+  import('../push.service.js').then((m) => m.pushService.toStaff(communityId, 'alert', title.replace(/^\S+\s/, ''), text)).catch(() => undefined);
   const ch: any = cfg.logChannelId ? guild.channels.cache.get(cfg.logChannelId) : null;
   if (ch) await ch.send({ allowedMentions: { parse: [] }, embeds: [{ title, description: text, color: 0xff5c8a, fields, timestamp: new Date().toISOString() }] }).catch(() => undefined);
   else await serverLogs.send(communityId, guild, 'moderation', title, text, fields).catch(() => undefined);

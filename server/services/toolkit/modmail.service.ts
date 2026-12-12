@@ -36,6 +36,7 @@ async function relay(client: any, ticket: any, message: any) {
   if (!ch) return;
   await ch.send({ embeds: [{ author: { name: message.author.username, icon_url: message.author.displayAvatarURL?.() }, description: text(message) || '(no text)', color: 0x5b8def, timestamp: new Date().toISOString() }], allowedMentions: { parse: [] } });
   await message.react?.('📨').catch(() => undefined);
+  import('../push.service.js').then((m) => m.pushService.toStaff(ticket.communityId, 'ticket', 'Modmail reply', `${message.author.username}: ${text(message)}`, '/dashboard?s=server-tools&t=tickets')).catch(() => undefined);
 }
 
 async function start(client: any, message: any, target: { communityId: string; guildId: string; name: string }, first: string) {

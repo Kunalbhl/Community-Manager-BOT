@@ -709,6 +709,12 @@ router.get('/community/:id/discord-channels', requirePermission('community.manag
 router.post('/community/:id/discord-role-mappings', requirePermission('community.manage'), updateCommunityRoleMappings);
 
 // 8. Notifications routes (Task 91 Unified Alerts & Notification Engine)
+router.get('/push/key', Toolkit.pushKeyHandler);
+router.get('/push/devices', Toolkit.pushMineHandler);
+router.post('/push/subscribe', Toolkit.pushSubscribeHandler);
+router.post('/push/test', Toolkit.pushTestHandler);
+router.put('/push/devices/:id', Toolkit.pushUpdateHandler);
+router.delete('/push/devices/:id', Toolkit.pushUpdateHandler);
 router.get('/notifications', requirePermission('notifications.view'), listNotifications);
 router.get('/notifications/stats', requirePermission('notifications.view'), getNotificationStats);
 router.get('/notifications/unread-count', getUnreadNotificationCount);
