@@ -104,7 +104,7 @@ export interface AutoModConfig {
   /** Protects against a compromised or rogue admin. */
   antiNuke: {
     enabled: boolean;
-    channels: boolean; roles: boolean; bans: boolean; kicks: boolean;
+    channels: boolean; roles: boolean; bans: boolean; kicks: boolean; webhooks: boolean; escalations: boolean;
     /** This many of the same kind by one person within `seconds` counts as an attack. */
     limit: number; seconds: number;
     action: 'ALERT' | 'STRIP' | 'BAN';
@@ -138,7 +138,7 @@ export const DEFAULT_AUTOMOD: AutoModConfig = {
   },
   raid: { enabled: false, joins: 8, seconds: 10, action: 'ALERT', lockMinutes: 15, minAccountAgeDays: 0, youngAction: 'KICK' },
   scam: { enabled: false, action: 'TIMEOUT', timeoutMinutes: 60, allowedDomains: [] },
-  antiNuke: { enabled: false, channels: true, roles: true, bans: true, kicks: true, limit: 3, seconds: 20, action: 'STRIP', trustedUserIds: [] },
+  antiNuke: { enabled: false, channels: true, roles: true, bans: true, kicks: true, webhooks: true, escalations: true, limit: 3, seconds: 20, action: 'STRIP', trustedUserIds: [] },
   alts: { enabled: false, youngDays: 7, checkAvatar: true, checkName: true, minSigns: 2, action: 'ALERT', timeoutHours: 24 },
 };
 export interface SuggestionsConfig {

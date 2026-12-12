@@ -10,14 +10,28 @@ import { activity } from '../activityLog.service.js';
 import { serverLogs } from '../features/community.service.js';
 import { logger } from '../../logging/logger.js';
 
-type Kind = 'channels' | 'roles' | 'bans' | 'kicks';
-const LABEL: Record<Kind, string> = { channels: 'deleted channels', roles: 'deleted roles', bans: 'banned members', kicks: 'kicked members' };
-const AUDIT: Record<Kind, AuditLogEvent> = { channels: AuditLogEvent.ChannelDelete, roles: AuditLogEvent.RoleDelete, bans: AuditLogEvent.MemberBanAdd, kicks: AuditLogEvent.MemberKick };
+type Kind = 'channels' | 'roles' | 'bans' | 'kicks' | 'webhooks' | 'escalations';
+const LABEL: Record<Kind, string> = { channels: 'deleted channels', roles: 'deleted roles', bans: 'banned members', kicks: 'kicked members', webhooks: 'created or deleted webhooks', escalations: 'tried to hand out powerful permissions or add bots' };
+const AUDIT: Record<Kind, AuditLogEvent> = { channels: AuditLogEvent.ChannelDelete, roles: AuditLogEvent.RoleDelete, bans: AuditLogEvent.MemberBanAdd, kicks: AuditLogEvent.MemberKick, webhooks: AuditLogEvent.WebhookCreate, escalations: AuditLogEvent.RoleUpdate };
 const hits = new Map<string, number[]>();
 const handled = new Map<string, number>();
 const DANGEROUS = ['Administrator', 'ManageGuild', 'ManageRoles', 'ManageChannels', 'BanMembers', 'KickMembers', 'ManageWebhooks'] as const;
 
 async function executorOf(guild: any, kind: Kind, targetId: string): Promise<string | null> {
+  if (kind === 'webhooks') {
+    for (const type of [AuditLogEvent.WebhookCreate, AuditLogEvent.WebhookDelete]) {
+      const l = await guild.fetchAuditLogs({ type, limit: 3 }).catch(() => null);
+      const e = l?.entries?.find((x: any) => Date.now() - x.createdTimestamp < 15_000); if (e?.executorId) return e.executorId;
+    }
+    return null;
+  }
+  if (kind === 'escalations') {
+    for (const type of [AuditLogEvent.RoleUpdate, AuditLogEvent.BotAdd]) {
+      const l = await guild.fetchAuditLogs({ type, limit: 5 }).catch(() => null);
+      const e = l?.entries?.find((x: any) => x.targetId === targetId && Date.now() - x.createdTimestamp < 15_000); if (e?.executorId) return e.executorId;
+    }
+    return null;
+  }
   const logs = await guild.fetchAuditLogs({ type: AUDIT[kind], limit: 5 }).catch(() => null);
   const entry = logs?.entries?.find((e: any) => (kind === 'channels' || kind === 'roles' ? e.targetId === targetId : e.targetId === targetId) && Date.now() - e.createdTimestamp < 15_000);
   return entry?.executorId || null;
@@ -27,14 +41,14 @@ export const antiNuke = {
   /** Called by the gateway handlers when something is deleted, banned or kicked. */
   async onEvent(communityId: string, guild: any, kind: Kind, targetId: string) {
     const cfg: any = (await getToolkit(communityId)).automod.antiNuke;
-    if (!cfg?.enabled || !cfg[kind]) return;
+    if (!cfg?.enabled || cfg[kind] === false) return;
     const who = await executorOf(guild, kind, targetId);
     if (!who || who === guild.ownerId || who === guild.client.user.id || (cfg.trustedUserIds || []).includes(who)) return;
     const key = `${communityId}_${who}_${kind}`;
     const now = Date.now();
     const list = (hits.get(key) || []).filter((t) => now - t < cfg.seconds * 1000);
     list.push(now); hits.set(key, list);
-    if (list.length < cfg.limit || now - (handled.get(`${communityId}_${who}`) || 0) < 60_000) return;
+    if (list.length < (kind === 'escalations' ? Math.min(2, cfg.limit) : cfg.limit) || now - (handled.get(`${communityId}_${who}`) || 0) < 60_000) return;
     handled.set(`${communityId}_${who}`, now);
 
     const member = await guild.members.fetch(who).catch(() => null);

@@ -84,7 +84,7 @@ export function MemberListView({ communityId }: { communityId: string }) {
                     </div>}
                   </div></td>
                   <td className="px-4 py-3 text-xs text-slate-600"><div className="space-y-0.5">
-                    <div className="font-semibold text-slate-800">{m.level == null ? 'No XP yet' : `Level ${m.level}`}</div>
+                    <div className="font-semibold text-slate-800">{m.level == null ? 'No XP yet' : `Level ${m.level}`}{m.reputation != null && <span className="ml-2 rounded bg-indigo-50 px-1.5 py-0.5 text-xs font-semibold text-indigo-700" title="Reputation score">Trust {m.reputation}</span>}</div>
                     <div className="flex items-center gap-1"><MessageSquare className="h-3 w-3" />{(m.messages || 0).toLocaleString()} messages</div>
                     <div className="flex items-center gap-1"><Mic className="h-3 w-3" />{m.voiceHours || 0} h in voice</div>
                   </div></td>
