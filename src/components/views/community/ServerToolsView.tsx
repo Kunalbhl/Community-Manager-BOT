@@ -1415,6 +1415,20 @@ function AutoModTab({ cfg, res, onSave }: { cfg: any; res: Resources; onSave: (v
         </div>
       </Card>
 
+      <Card title="Alt and fake-account guard" desc="Checks every new member for signs of a throwaway or fake account and reacts for you. It only looks at the account itself, never at messages."
+        right={<Toggle on={Boolean(c.alts?.enabled)} onChange={(v) => setC({ ...c, alts: { ...c.alts, enabled: v } })} label={c.alts?.enabled ? 'On' : 'Off'} />}>
+        {c.alts?.enabled && <div className="space-y-3 text-sm text-slate-700">
+          <div className="flex flex-wrap items-center gap-2">Account younger than <input type="number" min={1} className={`${input} !w-20`} value={c.alts.youngDays} onChange={(e) => setC({ ...c, alts: { ...c.alts, youngDays: num(e.target.value) } })} /> days is one warning sign.</div>
+          <label className="flex items-center gap-2"><input type="checkbox" checked={c.alts.checkAvatar} onChange={(e) => setC({ ...c, alts: { ...c.alts, checkAvatar: e.target.checked } })} />No profile picture is a warning sign</label>
+          <label className="flex items-center gap-2"><input type="checkbox" checked={c.alts.checkName} onChange={(e) => setC({ ...c, alts: { ...c.alts, checkName: e.target.checked } })} />A random-looking name (like user48213) is a warning sign</label>
+          <div className="flex flex-wrap items-center gap-2">When a member has at least
+            <select className={`${input} !w-auto`} value={c.alts.minSigns} onChange={(e) => setC({ ...c, alts: { ...c.alts, minSigns: num(e.target.value) } })}><option value={1}>1 sign (strict)</option><option value={2}>2 signs (recommended)</option><option value={3}>3 signs (only obvious ones)</option></select>
+            then
+            <select className={`${input} !w-auto`} value={c.alts.action} onChange={(e) => setC({ ...c, alts: { ...c.alts, action: e.target.value } })}><option value="ALERT">only warn the staff (log message)</option><option value="TIMEOUT">time them out</option><option value="KICK">remove them</option></select>
+            {c.alts.action === 'TIMEOUT' && <>for <input type="number" min={1} className={`${input} !w-20`} value={c.alts.timeoutHours} onChange={(e) => setC({ ...c, alts: { ...c.alts, timeoutHours: num(e.target.value) } })} /> hours</>}
+          </div>
+        </div>}
+      </Card>
       <Card title="Raid protection" desc="A raid is many accounts joining at once to spam or break the server. The bot watches joins and reacts for you."
         right={<Toggle on={raid.enabled} onChange={(v) => setRaid({ enabled: v })} label={raid.enabled ? 'On' : 'Off'} />}>
         {raid.enabled && <div className="space-y-4">

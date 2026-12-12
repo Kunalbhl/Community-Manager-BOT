@@ -99,6 +99,19 @@ export interface AutoModConfig {
     minAccountAgeDays: number;
     youngAction: 'KICK' | 'TIMEOUT';
   };
+  /** Alt and fake-account guard: scores every new member and acts on the suspicious ones. */
+  alts: {
+    enabled: boolean;
+    /** Accounts younger than this count as a warning sign. */
+    youngDays: number;
+    /** Members with no profile picture, or a random-looking name, count as warning signs too. */
+    checkAvatar: boolean;
+    checkName: boolean;
+    /** Act when this many warning signs are found (1 = very strict, 3 = only the most obvious). */
+    minSigns: number;
+    action: 'ALERT' | 'TIMEOUT' | 'KICK';
+    timeoutHours: number;
+  };
 }
 export const DEFAULT_AUTOMOD: AutoModConfig = {
   enabled: false, ignoreChannelIds: [], ignoreRoleIds: [], tellMember: true,
@@ -113,6 +126,7 @@ export const DEFAULT_AUTOMOD: AutoModConfig = {
     words: { enabled: false, action: 'DELETE', timeoutMinutes: 10, list: [] },
   },
   raid: { enabled: false, joins: 8, seconds: 10, action: 'ALERT', lockMinutes: 15, minAccountAgeDays: 0, youngAction: 'KICK' },
+  alts: { enabled: false, youngDays: 7, checkAvatar: true, checkName: true, minSigns: 2, action: 'ALERT', timeoutHours: 24 },
 };
 export interface SuggestionsConfig {
   enabled: boolean;
@@ -267,7 +281,7 @@ export async function getToolkit(communityId: string): Promise<ToolkitConfig> {
     warnings: { ...d.warnings, ...(saved.warnings || {}) },
     roleRules: { ...d.roleRules, ...(saved.roleRules || {}) },
     suggestions: { ...d.suggestions, ...((saved as any).suggestions || {}) },
-    automod: (() => { const sv: any = (saved as any).automod || {}; const f: any = {}; for (const k of Object.keys(d.automod.filters)) f[k] = { ...(d.automod.filters as any)[k], ...(sv.filters?.[k] || {}) }; return { ...d.automod, ...sv, filters: f, raid: { ...d.automod.raid, ...(sv.raid || {}) } }; })(),
+    automod: (() => { const sv: any = (saved as any).automod || {}; const f: any = {}; for (const k of Object.keys(d.automod.filters)) f[k] = { ...(d.automod.filters as any)[k], ...(sv.filters?.[k] || {}) }; return { ...d.automod, ...sv, filters: f, raid: { ...d.automod.raid, ...(sv.raid || {}) }, alts: { ...d.automod.alts, ...(sv.alts || {}) } }; })(),
     reviewRooms: { ...d.reviewRooms, ...(saved.reviewRooms || {}) },
     recruitment: { ...d.recruitment, ...((saved as any).recruitment || {}), messages: (() => { const m = { ...d.recruitment.messages, ...((saved as any).recruitment?.messages || {}) }; if (m.panelText === OLD_PANEL_TEXT) m.panelText = d.recruitment.messages.panelText; return m; })(), screening: { ...d.recruitment.screening, ...((saved as any).recruitment?.screening || {}) }, interview: { ...d.recruitment.interview, ...((saved as any).recruitment?.interview || {}) } },
   };
