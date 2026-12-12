@@ -468,6 +468,7 @@ router.put(`${tk}/recruitment/questions/:questionId`, requireTenantAccess(), req
 router.delete(`${tk}/recruitment/questions/:questionId`, requireTenantAccess(), requirePermission('settings.manage'), Toolkit.appQuestionsHandler);
 router.put(`${tk}/recruitment/sources`, requireTenantAccess(), requirePermission('settings.manage'), Toolkit.sourcesHandler);
 router.get(`${tk}/members`, requireTenantAccess(), requirePermission('community.view'), Toolkit.membersListHandler);
+router.put(`${tk}/members/:userId/roles`, requireTenantAccess(), requirePermission('community.manage'), Toolkit.memberRoleHandler);
 router.post(`${tk}/role-rules/sync`, requireTenantAccess(), requirePermission('settings.manage'), Toolkit.roleRulesSyncHandler);
 router.put(`${tk}/bot-role`, requireTenantAccess(), requirePermission('settings.manage'), Toolkit.botRoleHandler);
 router.delete(`${tk}/rooms/:roomId/access/:userId`, requireTenantAccess(), requirePermission('settings.manage'), Toolkit.roomUninviteHandler);

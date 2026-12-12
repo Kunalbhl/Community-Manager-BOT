@@ -1054,12 +1054,63 @@ export async function membersListHandler(req: Request, res: Response) {
     if (q) list = list.filter((m) => m.displayName.toLowerCase().includes(q) || m.user.username.toLowerCase().includes(q) || m.id === q);
     list.sort((a, b) => (sort === 'name' ? a.displayName.localeCompare(b.displayName) : (b.joinedTimestamp || 0) - (a.joinedTimestamp || 0)));
     const total = list.length;
-    const rows = list.slice((page - 1) * 50, page * 50).map((m) => ({
-      id: m.id, name: m.displayName, username: m.user.username, avatar: m.user.displayAvatarURL({ size: 64 }), bot: m.user.bot,
-      joinedAt: m.joinedAt?.toISOString(), createdAt: m.user.createdAt?.toISOString(), timedOut: !!m.communicationDisabledUntilTimestamp && m.communicationDisabledUntilTimestamp > Date.now(),
-      roles: m.roles.cache.filter((r: any) => r.id !== guild.id).sort((a: any, b: any) => b.position - a.position).map((r: any) => ({ id: r.id, name: r.name, color: r.hexColor })),
-    }));
-    ok(res, { total, page, pages: Math.max(1, Math.ceil(total / 50)), rows });
+    const pageList = list.slice((page - 1) * 50, page * 50);
+    const communityId = req.params.communityId;
+    // Extra details for the 50 people on this page: level, voice time, warnings, application.
+    const [levels, strikes, apps] = await Promise.all([
+      Promise.all(pageList.map((m) => import('../services/features/levels.service.js').then(({ memberLevelsRepository }) => memberLevelsRepository.getById(`${communityId}_${m.id}`).catch(() => null)))),
+      Promise.all(pageList.map((m) => warningPolicy.activePoints(communityId, m.id).then((r) => r.points).catch(() => 0))),
+      (async () => {
+        const out = new Map<string, any>();
+        const { applicationsRepository } = await import('../repositories/index.js');
+        for (let i = 0; i < pageList.length; i += 10) {
+          const found: any[] = await applicationsRepository.list({ where: [{ field: 'applicantDiscordUserId', operator: 'in', value: pageList.slice(i, i + 10).map((m) => m.id) }] } as any).catch(() => []);
+          for (const a of found) if (a.communityId === communityId && (!out.get(a.applicantDiscordUserId) || String(a.createdAt) > String(out.get(a.applicantDiscordUserId).createdAt))) out.set(a.applicantDiscordUserId, a);
+        }
+        return out;
+      })(),
+    ]);
+    const me = guild.members.me;
+    const myTop = me?.roles?.highest?.position ?? 0;
+    const canManage = Boolean(me?.permissions?.has?.('ManageRoles'));
+    const assignable = canManage ? Array.from(guild.roles.cache.values()).filter((r: any) => r.id !== guild.id && !r.managed && r.position < myTop && !r.permissions.has('Administrator')).sort((a: any, b: any) => b.position - a.position).map((r: any) => ({ id: r.id, name: r.name, color: r.hexColor })) : [];
+    const ok_ = new Set(assignable.map((r: any) => r.id));
+    const rows = pageList.map((m, i) => {
+      const lv: any = levels[i];
+      const app: any = apps.get(m.id);
+      return {
+        id: m.id, name: m.displayName, username: m.user.username, avatar: m.user.displayAvatarURL({ size: 64 }), bot: m.user.bot,
+        joinedAt: m.joinedAt?.toISOString(), createdAt: m.user.createdAt?.toISOString(), timedOut: !!m.communicationDisabledUntilTimestamp && m.communicationDisabledUntilTimestamp > Date.now(),
+        boosting: !!m.premiumSinceTimestamp, level: lv ? lv.level || 0 : null, messages: lv?.messages || 0, voiceHours: lv?.voiceMinutes ? Math.round((lv.voiceMinutes / 60) * 10) / 10 : 0,
+        warnPoints: strikes[i] || 0, application: app ? { status: app.status, code: app.recruiterCodeUsed || '' } : null,
+        roles: m.roles.cache.filter((r: any) => r.id !== guild.id).sort((a: any, b: any) => b.position - a.position).map((r: any) => ({ id: r.id, name: r.name, color: r.hexColor, removable: ok_.has(r.id) })),
+      };
+    });
+    ok(res, { total, page, pages: Math.max(1, Math.ceil(total / 50)), rows, assignableRoles: assignable, canManageRoles: canManage });
+  } catch (err) { fail(res, err); }
+}
+
+/** Add or remove one role on one member from the dashboard (the small + and x on the Member list). */
+export async function memberRoleHandler(req: Request, res: Response) {
+  try {
+    const guild: any = await guildFor(req.params.communityId);
+    if (!guild) throw new Error('The bot is not connected to this server.');
+    const roleId = String(req.body?.roleId || '');
+    const add = req.body?.action !== 'remove';
+    if (!isSnowflake(roleId) || !isSnowflake(req.params.userId)) throw new Error('Pick a member and a role.');
+    const me = guild.members.me;
+    if (!me?.permissions?.has?.('ManageRoles')) throw new Error('The bot needs the “Manage Roles” permission to change roles.');
+    const role = guild.roles.cache.get(roleId);
+    if (!role || role.id === guild.id) throw new Error('That role does not exist.');
+    if (role.managed) throw new Error('That role belongs to a bot or integration and cannot be changed by hand.');
+    if (role.position >= me.roles.highest.position) throw new Error(`The bot’s role must be above “${role.name}”. Move the bot’s role higher in Server Settings → Roles.`);
+    if (role.permissions.has('Administrator')) throw new Error('Roles with Administrator can only be changed in Discord itself.');
+    const member = await guild.members.fetch(req.params.userId).catch(() => null);
+    if (!member) throw new Error('That member is no longer in the server.');
+    if (member.id !== guild.ownerId && member.roles.highest.position >= me.roles.highest.position && !member.roles.cache.has(roleId)) throw new Error('The bot cannot change roles of someone ranked above it.');
+    const by = (req as any).user?.username || (req as any).user?.userId || 'dashboard';
+    if (add) await member.roles.add(roleId, `Dashboard: added by ${by}`); else await member.roles.remove(roleId, `Dashboard: removed by ${by}`);
+    ok(res, { roles: member.roles.cache.filter((r: any) => r.id !== guild.id).sort((a: any, b: any) => b.position - a.position).map((r: any) => ({ id: r.id, name: r.name, color: r.hexColor, removable: !r.managed && r.position < me.roles.highest.position && !r.permissions.has('Administrator') })) });
   } catch (err) { fail(res, err); }
 }
 
