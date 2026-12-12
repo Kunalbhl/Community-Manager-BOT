@@ -31,6 +31,8 @@ interface Need {
   intro?: string;
   /** Not needed for the feature to work: the question offers "leave it as it is". */
   optional?: boolean;
+  /** Optional and left alone unless the user asks for it (the feature works fine without it). */
+  lazy?: boolean;
   get: (c: { t: any; f: any; w: any }) => string | undefined;
   set: (communityId: string, id: string, name: string) => Promise<void>;
 }
@@ -54,7 +56,7 @@ const NEEDS: Record<string, Need[]> = {
     { id: 'suggestions', label: 'Suggestions channel', why: 'Members’ ideas from /suggest and /feedback are posted here for voting.', preset: 'public-read', pattern: 'suggestions', name: '💡・suggestions', topic: 'Ideas and feedback from members. Use /suggest or /feedback.', get: ({ t }) => t.suggestions?.channelId, set: (c, id) => tk(c, 'suggestions', { channelId: id }) },
   ],
   tickets: [
-    { id: 'category', label: 'Tickets category', why: 'Each new ticket opens as a private channel inside this category.', preset: 'category', pattern: 'ticketCategory', name: '🎫 TICKETS', optional: true, get: ({ t }) => t.tickets.categoryId, set: (c, id) => tk(c, 'tickets', { categoryId: id }) },
+    { id: 'category', label: 'Tickets category', why: 'Each new ticket opens as a private channel inside this category.', preset: 'category', pattern: 'ticketCategory', name: '🎫 TICKETS', optional: true, lazy: true, get: ({ t }) => t.tickets.categoryId, set: (c, id) => tk(c, 'tickets', { categoryId: id }) },
     { id: 'log', label: 'Ticket log', why: 'Closed tickets and transcripts are saved here for staff.', preset: 'staff', pattern: 'ticketLog', name: '🧾・ticket-log', topic: 'Closed tickets and transcripts. Staff only.', optional: true, get: ({ t }) => t.tickets.logChannelId, set: (c, id) => tk(c, 'tickets', { logChannelId: id }) },
   ],
   reviewRooms: [
@@ -64,7 +66,7 @@ const NEEDS: Record<string, Need[]> = {
     { id: 'alerts', label: 'Auto-moderation alerts', why: 'Every message the bot catches is reported here. Left empty, alerts go to the server log.', preset: 'staff', pattern: 'modAlert', name: '🛡️・automod-alerts', topic: 'Messages caught by auto-moderation. Staff only.', optional: true, get: ({ t }) => t.automod?.logChannelId, set: (c, id) => tk(c, 'automod', { logChannelId: id }) },
   ],
   levels: [
-    { id: 'levelUp', label: 'Level-up announcements', why: 'Level-ups can be announced in their own channel. Left as it is, they appear in the channel where the member chatted.', preset: 'public-read', pattern: 'levelUp', name: '🆙・level-ups', topic: 'Level-up announcements.', optional: true, get: ({ f }) => (f.levels.announce === 'CHANNEL' ? f.levels.channelId : undefined), set: (c, id) => ft(c, 'levels', { announce: 'CHANNEL', channelId: id }) },
+    { id: 'levelUp', label: 'Level-up announcements', why: 'Level-ups can be announced in their own channel. Left as it is, they appear in the channel where the member chatted.', preset: 'public-read', pattern: 'levelUp', name: '🆙・level-ups', topic: 'Level-up announcements.', optional: true, lazy: true, get: ({ f }) => (f.levels.announce === 'CHANNEL' ? f.levels.channelId : undefined), set: (c, id) => ft(c, 'levels', { announce: 'CHANNEL', channelId: id }) },
   ],
   starboard: [
     { id: 'starboard', label: 'Starboard channel', why: 'Popular messages are shown here.', preset: 'public-read', pattern: 'starboard', name: '⭐・starboard', topic: 'The best messages in the server.', get: ({ f }) => f.starboard.channelId, set: (c, id) => ft(c, 'starboard', { channelId: id }) },
@@ -109,7 +111,7 @@ export async function setChannelQuestion(communityId: string, ask: boolean) {
 }
 
 export interface PlanNeed {
-  id: string; label: string; why: string; preset: Preset; optional: boolean; kind: 'text' | 'category';
+  id: string; label: string; why: string; preset: Preset; optional: boolean; lazy: boolean; kind: 'text' | 'category';
   current: { id: string; name: string } | null;
   candidates: Candidate[];
   suggestion: { name: string; permissions: string[] };
@@ -131,13 +133,13 @@ export async function planFeature(communityId: string, key: string): Promise<Pla
     const curId = d.get({ t, f, w });
     const cur = curId && live(guild, curId) ? guild.channels.cache.get(curId) : null;
     return {
-      id: d.id, label: d.label, why: d.why, preset: d.preset, optional: Boolean(d.optional), kind: kindOf(d),
+      id: d.id, label: d.label, why: d.why, preset: d.preset, optional: Boolean(d.optional), lazy: Boolean(d.lazy), kind: kindOf(d),
       current: cur ? { id: cur.id, name: cur.name } : null,
       candidates: cur ? [] : candidates(guild, d, used),
       suggestion: { name: d.name, permissions: PERMISSION_NOTES[d.preset] },
     };
   });
-  return { feature: key, ask, connected: true, canCreate: missing.length === 0, missing, needs, allReady: needs.every((n) => n.current || n.optional) };
+  return { feature: key, ask, connected: true, canCreate: missing.length === 0, missing, needs, allReady: needs.every((n) => n.current || n.lazy) };
 }
 
 async function createFor(guild: any, communityId: string, n: Need, made: Created): Promise<any> {
@@ -193,7 +195,7 @@ export async function applyFeature(communityId: string, key: string, choices?: R
     try {
       if (!choice) {
         const best = candidates(guild, d, taken).find((c) => !(d.preset !== 'public-read' && c.isPublic));
-        choice = best ? { mode: 'use', channelId: best.id } : d.optional ? { mode: 'skip' } : { mode: 'create' };
+        choice = best ? { mode: 'use', channelId: best.id } : d.lazy ? { mode: 'skip' } : { mode: 'create' };
       }
       if (choice.mode === 'skip') continue;
       if (choice.mode === 'use') {

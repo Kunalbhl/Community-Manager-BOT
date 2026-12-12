@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ChannelSelect } from '../../common/DiscordPickers.js';
 
-interface PlanNeed { id: string; label: string; why: string; optional: boolean; kind: 'text' | 'category'; current: { id: string; name: string } | null; candidates: { id: string; name: string; isPublic: boolean; best: boolean }[]; suggestion: { name: string; permissions: string[] } }
+interface PlanNeed { id: string; label: string; why: string; optional: boolean; lazy: boolean; kind: 'text' | 'category'; current: { id: string; name: string } | null; candidates: { id: string; name: string; isPublic: boolean; best: boolean }[]; suggestion: { name: string; permissions: string[] } }
 interface Plan { ask: boolean; connected: boolean; canCreate: boolean; missing: string[]; needs: PlanNeed[]; allReady: boolean }
 type Pick = { mode: 'use' | 'create' | 'skip' | 'other'; channelId?: string };
 
@@ -48,7 +48,7 @@ export function FeatureSwitches({ communityId }: { communityId: string }) {
       for (const n of plan.needs) {
         if (n.current) picks[n.id] = { mode: 'use', channelId: n.current.id };
         else if (n.candidates[0] && n.candidates[0].best) picks[n.id] = { mode: 'use', channelId: n.candidates[0].id };
-        else picks[n.id] = { mode: n.optional ? 'skip' : 'create' };
+        else picks[n.id] = { mode: n.lazy || !plan.canCreate ? 'skip' : 'create' };
       }
       setAsk({ mod: m, plan, picks });
     } catch { return send(m); }
