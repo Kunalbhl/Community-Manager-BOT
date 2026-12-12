@@ -1,4 +1,5 @@
 import { SuggestionsView } from '../views/community/SuggestionsView.js';
+import { ServerKitView } from '../views/community/ServerKitView.js';
 import { TempRolesView } from '../views/community/TempRolesView.js';
 import { ActivityLogView } from '../views/community/ActivityLogView.js';
 import React, { lazy, Suspense, useEffect, useState } from 'react';
@@ -7,7 +8,7 @@ import {
   HandHeart, BadgeCheck, MousePointerClick, UserCheck, TrendingUp, Cake, Users,
   Lightbulb, Megaphone, Repeat, Clock, BarChart3, CalendarDays, PartyPopper, TerminalSquare, FileText,
   ShieldAlert, Scale, Ticket, ScrollText, Ban, Layers, Star,
-  Server, UserCog, Plug, Bell, CreditCard,
+  Server, UserCog, Plug, Bell, CreditCard, Archive,
 } from 'lucide-react';
 
 export interface ModuleCtx { communityId: string; currentRole: any; canEdit: boolean }
@@ -116,6 +117,7 @@ export const MODULES: Record<string, ModuleDef> = {
     tabs: [
       { id: 'server', label: 'Server', icon: Server, hint: 'The bot’s name in this server and the server time zone.', render: (c) => <ServerSettingsView communityId={c.communityId} /> },
       { id: 'team', label: 'Team & access', icon: UserCog, hint: 'Which Discord roles can open the dashboard and what they can do.', render: (c) => <TeamAccessView communityId={c.communityId} canEdit={c.canEdit} /> },
+      { id: 'serverkit', label: 'Templates & backup', icon: Archive, hint: 'Build a whole server from a template or one sentence, and keep backups you can restore.', render: (c) => <ServerKitView communityId={c.communityId} /> },
       { id: 'integrations', label: 'Integrations', icon: Plug, hint: 'Services connected to the bot.', render: (c) => <ConnectionCenterView communityId={c.communityId} /> },
       { id: 'notifications', label: 'Notifications', icon: Bell, hint: 'Where staff alerts are sent.', render: (c) => <CommunitySettingsView communityId={c.communityId} currentRole={c.currentRole} only="notifications" /> },
       { id: 'activity', label: 'Activity log', icon: ScrollText, hint: 'Who changed what on this server, and what the bot did. Kept 30 days.', render: (c) => <ActivityLogView communityId={c.communityId} /> },

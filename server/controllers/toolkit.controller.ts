@@ -1281,3 +1281,59 @@ export async function pushUpdateHandler(req: Request, res: Response) {
 export async function pushTestHandler(req: Request, res: Response) {
   try { const { pushService } = await import('../services/push.service.js'); ok(res, { sent: await pushService.testMe(String((req as any).user?.discordUserId || (req as any).user?.userId)) }); } catch (err) { fail(res, err); }
 }
+
+// ---------------------------------------------------------------- server kit (templates, AI builder, backups)
+export async function kitTemplatesHandler(req: Request, res: Response) {
+  try {
+    const { TEMPLATES } = await import('../services/serverKit.service.js');
+    const t: any = await getToolkit(String(req.params.communityId));
+    ok(res, { templates: TEMPLATES.map((x) => ({ id: x.id, name: x.name, description: x.description, roles: x.plan.roles.length, channels: x.plan.categories.reduce((n, c) => n + c.channels.length, 0) })), autoBackup: Boolean(t.serverKit?.autoBackup), enabled: Boolean(t.serverKit?.enabled) });
+  } catch (err) { fail(res, err); }
+}
+async function planFrom(req: Request) {
+  const k = await import('../services/serverKit.service.js');
+  const b: any = req.body || {};
+  if (b.templateId) { const tpl = k.TEMPLATES.find((x) => x.id === String(b.templateId)); if (!tpl) throw new Error('Unknown template.'); return { k, plan: tpl.plan }; }
+  if (b.plan) return { k, plan: k.cleanPlan(b.plan) };
+  const prompt = str(b.prompt, 400); if (prompt.length < 5) throw new Error('Describe the server in a few words, for example “a Valorant clan with scrims and a staff area”.');
+  return { k, plan: await k.aiPlan(prompt) };
+}
+export async function kitPlanHandler(req: Request, res: Response) {
+  try {
+    const { k, plan } = await planFrom(req);
+    const guild: any = await guildFor(String(req.params.communityId));
+    ok(res, { plan, preview: guild ? k.previewPlan(guild, plan) : null });
+  } catch (err) { fail(res, err); }
+}
+export async function kitApplyHandler(req: Request, res: Response) {
+  try {
+    const cid = String(req.params.communityId);
+    const { k, plan } = await planFrom(req);
+    const r = await k.applyPlan(cid, plan);
+    await k.snapshot(cid, 'Before “' + plan.title + '”', true).catch(() => undefined);
+    ok(res, r);
+  } catch (err) { fail(res, err); }
+}
+export async function kitBackupsHandler(req: Request, res: Response) {
+  try { const k = await import('../services/serverKit.service.js'); ok(res, await k.listBackups(String(req.params.communityId))); } catch (err) { fail(res, err); }
+}
+export async function kitBackupCreateHandler(req: Request, res: Response) {
+  try { const k = await import('../services/serverKit.service.js'); ok(res, await k.snapshot(String(req.params.communityId), str((req.body || {}).label, 60), false)); } catch (err) { fail(res, err); }
+}
+export async function kitRestoreHandler(req: Request, res: Response) {
+  try { const k = await import('../services/serverKit.service.js'); ok(res, await k.restore(String(req.params.communityId), String(req.params.backupId), Boolean((req.body || {}).withSettings))); } catch (err) { fail(res, err); }
+}
+export async function kitBackupDeleteHandler(req: Request, res: Response) {
+  try {
+    const k = await import('../services/serverKit.service.js');
+    const b = await k.backupsRepository.getById(String(req.params.backupId)).catch(() => null);
+    if (!b || b.communityId !== String(req.params.communityId)) throw new Error('Backup not found.');
+    await k.backupsRepository.delete(b.id); ok(res, { deleted: true });
+  } catch (err) { fail(res, err); }
+}
+export async function kitSettingsHandler(req: Request, res: Response) {
+  try {
+    const cid = String(req.params.communityId); const t: any = await getToolkit(cid);
+    await saveToolkit(cid, { serverKit: { ...(t.serverKit || {}), autoBackup: Boolean((req.body || {}).autoBackup) } } as any); ok(res, { saved: true });
+  } catch (err) { fail(res, err); }
+}
