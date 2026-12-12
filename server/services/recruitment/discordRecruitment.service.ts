@@ -366,6 +366,7 @@ export const discordRecruitment = {
       }
     }
 
+    import('../push.service.js').then((m) => m.pushService.toStaff(app.communityId, 'application', 'New application', `${app.applicantDisplayNameSnapshot || app.applicantUsername || 'Someone'} applied to join`, '/dashboard?s=recruitment')).catch(() => undefined);
     const { recruitmentLog } = await import('./recruitmentLog.service.js');
     const { sheetsSync } = await import('./sheetsSync.service.js');
     await recruitmentLog.post(app.communityId, `📥 New application from **${app.applicantDisplayNameSnapshot || app.applicantUsername}**${isSnowflake(applicantId) ? ` (<@${applicantId}>)` : ''}${app.recruiterCodeUsed ? ` · recruiter code **${app.recruiterCodeUsed}**${app.recruiterDiscordUserId ? ` (<@${String(app.recruiterDiscordUserId).replace(/^usr_/, '')}>)` : ''}` : ''}.`);

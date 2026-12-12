@@ -103,6 +103,7 @@ export async function setupGuideHandler(req: Request, res: Response) {
           { label: 'Anti-nuke: limits and trusted people', done: Boolean(am.antiNuke?.enabled), section: 'moderation', tab: 'automod', find: 'Anti-nuke', feature: 'antiNuke', hint: 'Give the bot View Audit Log and keep its role high. Add people you fully trust.' },
           { label: 'Blacklist: people kept out of the server' + used(nBlacklist, 'entries'), done: false, check: true, section: 'moderation', tab: 'blacklist' },
           { label: 'Bulk tools: do one thing to many members or channels', done: false, check: true, section: 'moderation', tab: 'bulk' },
+          { label: 'Phone alerts for you (install the app, allow notifications)', done: false, check: true, section: 'settings', tab: 'notifications', hint: 'Each staff member turns this on for their own phone in Settings → Notifications.' },
           { label: 'Server logs channel', done: Boolean(f.logs.enabled && f.logs.channelId), section: 'community-features', tab: 'logs', find: 'Server logs' , feature: 'logs' },
         ],
       },

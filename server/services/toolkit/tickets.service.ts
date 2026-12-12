@@ -251,6 +251,7 @@ export const ticketService = {
       }],
       components: [buttons],
     });
+    import('../push.service.js').then((m) => m.pushService.toStaff(communityId, 'ticket', type.key === 'modmail' ? 'New modmail' : 'New ticket', `${member.user?.username || 'A member'}: ${params.subject}`, '/dashboard?s=server-tools&t=tickets')).catch(() => undefined);
     await this.log(communityId, guild, `🎫 Ticket #${number} opened by <@${member.id}> · ${type.label} · <#${channel.id}>`);
     return ticket;
   },

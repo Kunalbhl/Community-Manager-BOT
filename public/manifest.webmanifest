@@ -1,0 +1,11 @@
+{
+  "name": "Community Manager",
+  "short_name": "CM Staff",
+  "description": "Applications, tickets and alerts for your Discord community team.",
+  "start_url": "/dashboard",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0b0d17",
+  "theme_color": "#0b0d17",
+  "icons": [{ "src": "/logo-1024.png", "sizes": "1024x1024", "type": "image/png", "purpose": "any" }]
+}
