@@ -265,6 +265,11 @@ function TicketsTab({ communityId, api, cfg, res, onSave }: { communityId: strin
           </div>
         </Card>
 
+        <Card title="Modmail (talk to staff by direct message)" desc="Members send the bot a private message and staff answer from a private ticket channel. No panel needed."
+          right={<Toggle on={Boolean(c.modmail)} onChange={(v) => setC({ ...c, modmail: v })} label={c.modmail ? 'On' : 'Off'} />}>
+          <p className="text-sm text-slate-600">Staff reply by writing in the ticket channel, and the member gets it in their DMs. Start a message with <b>//</b> to leave a note only staff see. Closing the ticket ends the chat. Needs the Tickets switch above to be on, and the bot must be allowed to DM the member.</p>
+        </Card>
+
         <Card title="Ticket types" desc="Members pick one of these. Each type can add its own team on top of the staff roles."
           right={<button className={ghost} onClick={() => setC({ ...c, types: [...c.types, { key: '', label: 'New type', emoji: '🎫', description: '', staffRoleIds: [] }] })}><Plus className="h-4 w-4" /> Add type</button>}>
           <div className="space-y-3">

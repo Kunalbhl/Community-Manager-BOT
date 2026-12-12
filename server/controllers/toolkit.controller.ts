@@ -102,6 +102,7 @@ export async function saveToolkitSectionHandler(req: Request, res: Response) {
       patch = { tickets: {
         ...current.tickets,
         enabled: Boolean(b.enabled),
+        modmail: Boolean(b.modmail),
         categoryId: isSnowflake(b.categoryId) ? b.categoryId : undefined,
         logChannelId: isSnowflake(b.logChannelId) ? b.logChannelId : undefined,
         staffRoleIds: ids(b.staffRoleIds),

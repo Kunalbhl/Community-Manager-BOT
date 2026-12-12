@@ -308,7 +308,8 @@ export function attachGatewayEventHandlers(client: Client): void {
   // 7. MESSAGE_CREATE Event (Channel message processing with allowlist)
   client.on(Events.MessageCreate, async (message: Message) => {
     // Ignore bot messages
-    if (message.author.bot || !message.guild) return;
+    if (message.author.bot) return;
+    if (!message.guild) { const { modmail } = await import('../../../services/toolkit/modmail.service.js'); await modmail.onDM(client, message).catch((e: any) => logger.warn(`[Modmail] ${e?.message}`)); return; }
 
     const guildId = message.guild.id;
     const communities = await communitiesRepository.list({
@@ -318,6 +319,8 @@ export function attachGatewayEventHandlers(client: Client): void {
 
     if (communities.length === 0) return;
     const communityId = communities[0].id;
+
+    import('../../../services/toolkit/modmail.service.js').then((m) => m.modmail.onStaffMessage(client, message)).catch(() => undefined);
 
     // Auto-moderation: every channel, staff with Manage Messages are exempt.
     try {
