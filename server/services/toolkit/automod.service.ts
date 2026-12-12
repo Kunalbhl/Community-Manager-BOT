@@ -70,6 +70,7 @@ export const automod = {
   /** Returns true when the message was removed. */
   async onMessage(communityId: string, message: any): Promise<boolean> {
     const cfg = (await getToolkit(communityId)).automod;
+    if (cfg.scam?.enabled && message.guild && !message.author?.bot && message.member && await this.onScam(communityId, message, cfg)) return true;
     if (!cfg.enabled || !message.guild || message.author?.bot || !message.member) return false;
     const perms = message.member.permissions;
     if (perms?.has?.('Administrator') || perms?.has?.('ManageMessages')) return false;
@@ -121,6 +122,25 @@ export const automod = {
         : 'Alert only';
     await report(communityId, guild, cfg, '🕵️ Suspicious new account', `<@${member.id}> · ${signs.length} warning sign(s)\n**${did}**`, [{ name: 'Signs', value: signs.map((x) => `• ${x}`).join('\n') }]);
     return a.action === 'KICK' && did.startsWith('Removed');
+  },
+
+  /** Scam and phishing links. Applies to everyone, because hijacked accounts of staff post scams too. */
+  async onScam(communityId: string, message: any, cfg: any): Promise<boolean> {
+    const { scamShield } = await import('./scamShield.service.js');
+    const hit = await scamShield.inspect(message.content || '', cfg.scam.allowedDomains || []).catch(() => null);
+    if (!hit) return false;
+    await message.delete().catch(() => undefined);
+    const staff = message.member.permissions?.has?.('Administrator') || message.member.permissions?.has?.('ManageMessages');
+    let did = 'Message deleted';
+    if (!staff && cfg.scam.action === 'TIMEOUT') did += await message.member.timeout(cfg.scam.timeoutMinutes * 60_000, 'Scam link').then(() => ` · timed out for ${cfg.scam.timeoutMinutes} min`).catch(() => ' · could not time out (check the bot’s role is above theirs)');
+    else if (!staff && cfg.scam.action === 'KICK') did += await message.member.kick('Scam link').then(() => ' · removed from the server').catch(() => ' · could not remove');
+    if (staff) did += ' · this is a staff account: it may be hijacked, please check with them';
+    if (cfg.tellMember && message.channel?.send) {
+      const m = await message.channel.send({ content: `<@${message.author.id}> that link was removed: it ${hit.why}. Never log in or scan a QR code from a link like that.`, allowedMentions: { users: [message.author.id] } }).catch(() => null);
+      if (m) setTimeout(() => m.delete().catch(() => undefined), 10_000);
+    }
+    await report(communityId, message.guild, cfg, '🎣 Scam link removed', `<@${message.author.id}> in <#${message.channel.id}>\n**${did}**`, [{ name: 'Link', value: `\`${hit.host.replace(/\./g, '[.]')}\` ${hit.why}` }]);
+    return true;
   },
 
   async onJoin(communityId: string, member: any) {

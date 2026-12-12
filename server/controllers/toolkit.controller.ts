@@ -134,6 +134,7 @@ export async function saveToolkitSectionHandler(req: Request, res: Response) {
       const R = b.raid || {};
       const A = b.alts || {};
       const N = b.antiNuke || {};
+      const Z = b.scam || {};
       patch = { automod: {
         enabled: Boolean(b.enabled),
         logChannelId: isSnowflake(b.logChannelId) ? b.logChannelId : undefined,
@@ -153,6 +154,7 @@ export async function saveToolkitSectionHandler(req: Request, res: Response) {
           action: ['ALERT', 'KICK_NEW', 'LOCKDOWN'].includes(R.action) ? R.action : 'ALERT', lockMinutes: int(R.lockMinutes, 1, 1440, 15),
           minAccountAgeDays: int(R.minAccountAgeDays, 0, 365, 0), youngAction: R.youngAction === 'TIMEOUT' ? 'TIMEOUT' : 'KICK',
         },
+        scam: { enabled: Boolean(Z.enabled), action: ['DELETE', 'TIMEOUT', 'KICK'].includes(Z.action) ? Z.action : 'TIMEOUT', timeoutMinutes: int(Z.timeoutMinutes, 1, 40320, 60), allowedDomains: list(Z.allowedDomains, 50).map((d: string) => d.replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/.*$/, '')) },
         antiNuke: {
           enabled: Boolean(N.enabled), channels: N.channels !== false, roles: N.roles !== false, bans: N.bans !== false, kicks: N.kicks !== false,
           limit: int(N.limit, 2, 50, 3), seconds: int(N.seconds, 5, 600, 20), action: ['ALERT', 'STRIP', 'BAN'].includes(N.action) ? N.action : 'STRIP', trustedUserIds: ids(N.trustedUserIds, 20),

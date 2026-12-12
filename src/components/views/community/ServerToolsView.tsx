@@ -1420,6 +1420,17 @@ function AutoModTab({ cfg, res, onSave }: { cfg: any; res: Resources; onSave: (v
         </div>
       </Card>
 
+      <Card title="Scam and phishing shield" desc="Removes links to known scam sites, fake Nitro and gift pages, and look-alikes of Discord and Steam. The list of scam sites updates every day. Hijacked staff accounts are caught too."
+        right={<Toggle on={Boolean(c.scam?.enabled)} onChange={(v) => setC({ ...c, scam: { ...c.scam, enabled: v } })} label={c.scam?.enabled ? 'On' : 'Off'} />}>
+        {c.scam?.enabled && <div className="space-y-3 text-sm text-slate-700">
+          <div className="flex flex-wrap items-center gap-2">After removing the message,
+            <select className={`${input} !w-auto`} value={c.scam.action} onChange={(e) => setC({ ...c, scam: { ...c.scam, action: e.target.value } })}><option value="DELETE">do nothing more (staff still get an alert)</option><option value="TIMEOUT">time the member out</option><option value="KICK">remove the member</option></select>
+            {c.scam.action === 'TIMEOUT' && <>for <input type="number" min={1} className={`${input} !w-24`} value={c.scam.timeoutMinutes} onChange={(e) => setC({ ...c, scam: { ...c.scam, timeoutMinutes: num(e.target.value) } })} /> minutes</>}
+          </div>
+          <label className="block">Websites you trust, never removed (one per line)<textarea className={`${input} mt-1 min-h-16`} value={(c.scam.allowedDomains || []).join('\n')} onChange={(e) => setC({ ...c, scam: { ...c.scam, allowedDomains: e.target.value.split(/[\n,]/).map((x: string) => x.trim()).filter(Boolean) } })} placeholder="mygame.top" /></label>
+          <p className="text-xs text-slate-500">A time-out or removal works for members only. For staff the message is removed and the staff get an alert.</p>
+        </div>}
+      </Card>
       <Card title="Anti-nuke (rogue admin protection)" desc="Stops a hacked or untrustworthy admin from wrecking the server. If one person deletes or bans too much too fast, the bot takes away their powerful roles and tells the staff. The owner is never touched."
         right={<Toggle on={Boolean(c.antiNuke?.enabled)} onChange={(v) => setC({ ...c, antiNuke: { ...c.antiNuke, enabled: v } })} label={c.antiNuke?.enabled ? 'On' : 'Off'} />}>
         {c.antiNuke?.enabled && <div className="space-y-3 text-sm text-slate-700">
