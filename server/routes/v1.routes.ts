@@ -726,6 +726,14 @@ router.put(`${tk}/reputation`, requireTenantAccess(), requirePermission('communi
 router.get(`${tk}/staff-report`, ...view, Toolkit.staffReportHandler);
 router.get(`${tk}/journey`, ...view, Toolkit.journeyGetHandler);
 router.put(`${tk}/journey`, requireTenantAccess(), requirePermission('community.manage'), Toolkit.journeySaveHandler);
+router.get(`${tk}/roster`, ...view, Toolkit.rosterGetHandler);
+router.put(`${tk}/roster/config`, requireTenantAccess(), requirePermission('community.manage'), Toolkit.rosterConfigHandler);
+router.put(`${tk}/roster/entry`, requireTenantAccess(), requirePermission('community.manage'), Toolkit.rosterEntryHandler);
+router.delete(`${tk}/roster/entry/:userId`, requireTenantAccess(), requirePermission('community.manage'), Toolkit.rosterRemoveHandler);
+router.get(`${tk}/roster/suggest`, ...view, Toolkit.rosterSuggestHandler);
+router.get(`${tk}/languages`, ...view, Toolkit.languagesGetHandler);
+router.put(`${tk}/languages`, requireTenantAccess(), requirePermission('community.manage'), Toolkit.languagesSaveHandler);
+router.post(`${tk}/languages/test`, requireTenantAccess(), requirePermission('community.manage'), Toolkit.languagesTestHandler);
 router.get(`${tk}/kit/templates`, ...view, Toolkit.kitTemplatesHandler);
 router.post(`${tk}/kit/plan`, requireTenantAccess(), requirePermission('community.manage'), Toolkit.kitPlanHandler);
 router.post(`${tk}/kit/apply`, requireTenantAccess(), requirePermission('community.manage'), Toolkit.kitApplyHandler);

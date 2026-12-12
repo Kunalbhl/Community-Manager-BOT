@@ -23,6 +23,8 @@ const DEFS: { key: string; label: string; description: string; group: ModuleInfo
   { key: 'altGuard', label: 'Alt & fake-account guard', description: 'Checks every new member for signs of a throwaway account: very new, no picture, random name.', group: 'Moderation' },
   { key: 'antiNuke', label: 'Anti-nuke (rogue admin protection)', description: 'Stops a hacked or rogue admin who deletes many channels or roles, or bans many people, in seconds.', group: 'Moderation' },
   { key: 'modmail', label: 'Modmail', description: 'Members send the bot a private message; staff answer from a private ticket channel.', group: 'Moderation' },
+  { key: 'roster', label: 'Roster & skill matcher', description: 'Members have a role, rank and availability; the roster shows who covers what and flags the gaps.', group: 'Community' },
+  { key: 'languages', label: 'Multi-language', description: 'Members pick a language with /language; the bot’s private messages to them are translated. /translate for any text.', group: 'Community' },
   { key: 'journey', label: 'Journey Autopilot', description: 'Follows each member from application to regular, sends welcome, buddy, first-event and check-in messages, and shows what keeps people.', group: 'Community' },
   { key: 'reputation', label: 'Reputation score', description: 'A clear trust score for every member from time in server, level, voice, referrals and warnings. Roles can unlock at a score.', group: 'Community' },
   { key: 'embedKit', label: 'Designed posts, sticky messages & auto-publish', description: 'Build good-looking announcements with a preview, schedule them, pin a message to the bottom of a channel and publish announcements automatically.', group: 'Community' },
@@ -40,7 +42,7 @@ export async function listModules(communityId: string): Promise<ModuleInfo[]> {
   const [t, f, w] = await Promise.all([getToolkit(communityId), getFeatures(communityId, true), welcomeOnboardingService.getWelcomeConfig(communityId)]);
   const state: Record<string, boolean> = {
     recruitment: Boolean(t.recruitment.applyEnabled), welcome: Boolean(w.enableServerWelcome), logs: Boolean(f.logs.enabled),
-    roleRules: Boolean(t.roleRules.enabled), reviewRooms: Boolean(t.reviewRooms.enabled), tickets: Boolean(t.tickets.enabled), automod: Boolean((t as any).automod?.enabled), scamShield: Boolean((t as any).automod?.scam?.enabled), altGuard: Boolean((t as any).automod?.alts?.enabled), antiNuke: Boolean((t as any).automod?.antiNuke?.enabled), modmail: Boolean(t.tickets.enabled && (t.tickets as any).modmail), serverKit: Boolean((t as any).serverKit?.enabled), embedKit: Boolean((t as any).embedKit?.enabled), reputation: Boolean((t as any).reputation?.enabled), journey: Boolean((t as any).journey?.enabled), suggestions: Boolean((t as any).suggestions?.enabled), warnings: Boolean(t.warnings.enabled),
+    roleRules: Boolean(t.roleRules.enabled), reviewRooms: Boolean(t.reviewRooms.enabled), tickets: Boolean(t.tickets.enabled), automod: Boolean((t as any).automod?.enabled), scamShield: Boolean((t as any).automod?.scam?.enabled), altGuard: Boolean((t as any).automod?.alts?.enabled), antiNuke: Boolean((t as any).automod?.antiNuke?.enabled), modmail: Boolean(t.tickets.enabled && (t.tickets as any).modmail), serverKit: Boolean((t as any).serverKit?.enabled), embedKit: Boolean((t as any).embedKit?.enabled), reputation: Boolean((t as any).reputation?.enabled), journey: Boolean((t as any).journey?.enabled), roster: Boolean((t as any).roster?.enabled), languages: Boolean((t as any).languages?.enabled), suggestions: Boolean((t as any).suggestions?.enabled), warnings: Boolean(t.warnings.enabled),
     verification: Boolean(f.verification.enabled), levels: Boolean(f.levels.enabled), starboard: Boolean(f.starboard.enabled),
     birthdays: Boolean(f.birthdays.enabled), customCommands: Boolean(f.customCommands.enabled),
   };
@@ -68,6 +70,8 @@ export async function setModule(communityId: string, key: string, enabled: boole
   else if (key === 'welcome') await welcomeOnboardingService.updateWelcomeConfig(communityId, { enableServerWelcome: enabled } as any);
   else if (key === 'logs') await saveFeatures(communityId, { logs: { ...f.logs, enabled } });
   else if (key === 'scamShield') await saveToolkit(communityId, { automod: { ...t.automod, scam: { ...t.automod.scam, enabled } } } as any);
+  else if (key === 'roster') await saveToolkit(communityId, { roster: { slots: [], ranks: [], ...(t.roster || {}), enabled } } as any);
+  else if (key === 'languages') await saveToolkit(communityId, { languages: { ...(t.languages || {}), enabled } } as any);
   else if (key === 'journey') await saveToolkit(communityId, { journey: { ...(t.journey || {}), enabled } } as any);
   else if (key === 'reputation') await saveToolkit(communityId, { reputation: { ...(t.reputation || {}), enabled } } as any);
   else if (key === 'embedKit') await saveToolkit(communityId, { embedKit: { stickies: [], autoPublish: { enabled: false, channelIds: [] }, ...(t.embedKit || {}), enabled } } as any);

@@ -1,5 +1,7 @@
 import { SuggestionsView } from '../views/community/SuggestionsView.js';
 import { EmbedKitView } from '../views/community/EmbedKitView.js';
+import { RosterView } from '../views/community/RosterView.js';
+import { LanguagesView } from '../views/community/LanguagesView.js';
 import { JourneyView } from '../views/community/JourneyView.js';
 import { ReputationView } from '../views/community/ReputationView.js';
 import { StaffReportView } from '../views/community/StaffReportView.js';
@@ -89,6 +91,8 @@ export const MODULES: Record<string, ModuleDef> = {
       { id: 'levels', label: 'Levels & XP', icon: TrendingUp, hint: 'Members earn XP by chatting and unlock reward roles.', render: (c) => <CommunityFeaturesView communityId={c.communityId} only="levels" /> },
       { id: 'birthdays', label: 'Birthdays', icon: Cake, hint: 'Members save their birthday with /birthday; the bot celebrates on the day.', render: (c) => <CommunityFeaturesView communityId={c.communityId} only="birthdays" /> },
       { id: 'server-stats', label: 'Server stats', icon: BarChart3, hint: 'Channels whose names show live numbers: members, a role’s members, online, boosts and more.', render: (c) => <CommunityFeaturesView communityId={c.communityId} only="stats" /> },
+      { id: 'roster', label: 'Roster', icon: Users, hint: 'Who plays which role, their rank and availability, and which spots still need filling.', render: (c) => <RosterView communityId={c.communityId} /> },
+      { id: 'languages', label: 'Languages', icon: Mic, hint: 'Let members choose a language for the bot’s private messages, and translate text with /translate.', render: (c) => <LanguagesView communityId={c.communityId} /> },
       { id: 'journey', label: 'Journey', icon: TrendingUp, hint: 'Follows each member from application to regular, nudges them at the right time, matches a buddy, and shows which recruiter and buddy keep people.', render: (c) => <JourneyView communityId={c.communityId} /> },
       { id: 'reputation', label: 'Reputation', icon: Star, hint: 'A transparent trust score for every member, and roles that unlock at a score.', render: (c) => <ReputationView communityId={c.communityId} /> },
       { id: 'directory', label: 'Member list', icon: Users, hint: 'Everyone in the server, live from Discord, with their name in this server and their roles.', render: (c) => <MemberListView communityId={c.communityId} /> },

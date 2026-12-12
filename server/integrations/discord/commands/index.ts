@@ -21,6 +21,7 @@ import { approveCommand, rejectCommand, escalateCommand } from './reviewDecision
 import { ticketCommand, warnCommand, warningsCommand } from './toolkit.command.js';
 import { suggestCommand, feedbackCommand } from './suggest.command.js';
 import { modToolCommands } from './modTools.command.js';
+import { languageCommand, translateCommand } from './language.command.js';
 import { applyCommand } from './apply.command.js';
 import { rankCommand, leaderboardCommand, birthdayCommand, giveawayCommand } from './features.command.js';
 import { communitiesRepository } from '../../../repositories/index.js';
@@ -32,6 +33,8 @@ export * from './types.js';
 
 export const discordCommands: SlashCommandDefinition[] = [
   communityManagerPortalCommand, // /community-manager
+  languageCommand,              // /language
+  translateCommand,             // /translate
   userStatusCommand,            // /user-status
   applicationsCommand,          // /applications
   interviewCommand,             // /interview
