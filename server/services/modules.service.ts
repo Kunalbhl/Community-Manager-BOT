@@ -23,6 +23,7 @@ const DEFS: { key: string; label: string; description: string; group: ModuleInfo
   { key: 'altGuard', label: 'Alt & fake-account guard', description: 'Checks every new member for signs of a throwaway account: very new, no picture, random name.', group: 'Moderation' },
   { key: 'antiNuke', label: 'Anti-nuke (rogue admin protection)', description: 'Stops a hacked or rogue admin who deletes many channels or roles, or bans many people, in seconds.', group: 'Moderation' },
   { key: 'modmail', label: 'Modmail', description: 'Members send the bot a private message; staff answer from a private ticket channel.', group: 'Moderation' },
+  { key: 'serverKit', label: 'Server templates, AI builder & backups', description: 'Build a whole server from a template or one sentence, and keep daily backups you can restore with one click.', group: 'Core' },
   { key: 'verification', label: 'Verification', description: 'Members press a button or solve a question to unlock the server.', group: 'Moderation' },
   { key: 'levels', label: 'Levels & XP', description: 'XP for chatting, level roles and a leaderboard.', group: 'Community' },
   { key: 'suggestions', label: 'Suggestions & feedback', description: 'Members send ideas with /suggest and /feedback; staff approve or decline them.', group: 'Community' },
@@ -36,7 +37,7 @@ export async function listModules(communityId: string): Promise<ModuleInfo[]> {
   const [t, f, w] = await Promise.all([getToolkit(communityId), getFeatures(communityId, true), welcomeOnboardingService.getWelcomeConfig(communityId)]);
   const state: Record<string, boolean> = {
     recruitment: Boolean(t.recruitment.applyEnabled), welcome: Boolean(w.enableServerWelcome), logs: Boolean(f.logs.enabled),
-    roleRules: Boolean(t.roleRules.enabled), reviewRooms: Boolean(t.reviewRooms.enabled), tickets: Boolean(t.tickets.enabled), automod: Boolean((t as any).automod?.enabled), scamShield: Boolean((t as any).automod?.scam?.enabled), altGuard: Boolean((t as any).automod?.alts?.enabled), antiNuke: Boolean((t as any).automod?.antiNuke?.enabled), modmail: Boolean(t.tickets.enabled && (t.tickets as any).modmail), suggestions: Boolean((t as any).suggestions?.enabled), warnings: Boolean(t.warnings.enabled),
+    roleRules: Boolean(t.roleRules.enabled), reviewRooms: Boolean(t.reviewRooms.enabled), tickets: Boolean(t.tickets.enabled), automod: Boolean((t as any).automod?.enabled), scamShield: Boolean((t as any).automod?.scam?.enabled), altGuard: Boolean((t as any).automod?.alts?.enabled), antiNuke: Boolean((t as any).automod?.antiNuke?.enabled), modmail: Boolean(t.tickets.enabled && (t.tickets as any).modmail), serverKit: Boolean((t as any).serverKit?.enabled), suggestions: Boolean((t as any).suggestions?.enabled), warnings: Boolean(t.warnings.enabled),
     verification: Boolean(f.verification.enabled), levels: Boolean(f.levels.enabled), starboard: Boolean(f.starboard.enabled),
     birthdays: Boolean(f.birthdays.enabled), customCommands: Boolean(f.customCommands.enabled),
   };
@@ -64,6 +65,7 @@ export async function setModule(communityId: string, key: string, enabled: boole
   else if (key === 'welcome') await welcomeOnboardingService.updateWelcomeConfig(communityId, { enableServerWelcome: enabled } as any);
   else if (key === 'logs') await saveFeatures(communityId, { logs: { ...f.logs, enabled } });
   else if (key === 'scamShield') await saveToolkit(communityId, { automod: { ...t.automod, scam: { ...t.automod.scam, enabled } } } as any);
+  else if (key === 'serverKit') await saveToolkit(communityId, { serverKit: { ...(t.serverKit || {}), enabled, autoBackup: enabled ? (t.serverKit?.autoBackup ?? true) : false } } as any);
   else if (key === 'altGuard') await saveToolkit(communityId, { automod: { ...t.automod, alts: { ...t.automod.alts, enabled } } } as any);
   else if (key === 'antiNuke') await saveToolkit(communityId, { automod: { ...t.automod, antiNuke: { ...t.automod.antiNuke, enabled } } } as any);
   else if (key === 'modmail') await saveToolkit(communityId, { tickets: { ...t.tickets, ...(enabled ? { enabled: true } : {}), modmail: enabled } } as any);
