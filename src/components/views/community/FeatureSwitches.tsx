@@ -43,7 +43,7 @@ export function FeatureSwitches({ communityId }: { communityId: string }) {
       const r = await fetch(`${url}/${m.key}/channel-plan`, { credentials: 'include', headers: h });
       const j = await r.json();
       const plan: Plan | undefined = j?.data;
-      if (!plan || !plan.ask || !plan.connected || !plan.needs.length || plan.allReady) { setBusy(''); return send(m); }
+      if (!plan || !plan.ask || !plan.connected || !plan.needs.length) { setBusy(''); return send(m); }
       const picks: Record<string, Pick> = {};
       for (const n of plan.needs) {
         if (n.current) picks[n.id] = { mode: 'use', channelId: n.current.id };
@@ -102,23 +102,20 @@ export function FeatureSwitches({ communityId }: { communityId: string }) {
                   <fieldset key={n.id} className="rounded-xl border border-slate-200 p-3">
                     <legend className="px-1 text-sm font-bold text-slate-900">{n.label}{n.optional ? ' (optional)' : ''}</legend>
                     <p className="text-xs text-slate-500">{n.why}</p>
-                    {n.current ? (
-                      <p className="mt-2 text-sm text-emerald-700">Already set: #{n.current.name}</p>
-                    ) : (
-                      <div className="mt-2 space-y-1.5 text-sm text-slate-700">
-                        {n.candidates.map((c) => (
-                          <label key={c.id} className="flex items-start gap-2"><input type="radio" name={n.id} checked={p?.mode === 'use' && p.channelId === c.id} onChange={() => setPick(n.id, { mode: 'use', channelId: c.id })} className="mt-1" />
-                            <span>Use existing <b>#{c.name}</b>{c.isPublic && n.suggestion.permissions[0]?.startsWith('Hidden') ? <span className="text-amber-700"> (everyone can see it, not recommended)</span> : null}</span></label>
-                        ))}
-                        {ask.plan.canCreate && <label className="flex items-start gap-2"><input type="radio" name={n.id} checked={p?.mode === 'create'} onChange={() => setPick(n.id, { mode: 'create' })} className="mt-1" />
-                          <span>Create new <b>{n.kind === 'category' ? '' : '#'}{n.suggestion.name}</b>
-                            <ul className="mt-0.5 list-disc pl-4 text-xs text-slate-500">{n.suggestion.permissions.map((x) => <li key={x}>{x}</li>)}</ul></span></label>}
-                        <label className="flex items-start gap-2"><input type="radio" name={n.id} checked={p?.mode === 'other'} onChange={() => setPick(n.id, { mode: 'other' })} className="mt-1" />
-                          <span className="flex-1">Choose a different {n.kind === 'category' ? 'category' : 'channel'}
-                            {p?.mode === 'other' && <span className="mt-1 block"><ChannelSelect communityId={communityId} kind={n.kind} value={p.channelId || ''} onChange={(v: string) => setPick(n.id, { mode: 'other', channelId: v })} /></span>}</span></label>
-                        {n.optional && <label className="flex items-start gap-2"><input type="radio" name={n.id} checked={p?.mode === 'skip'} onChange={() => setPick(n.id, { mode: 'skip' })} className="mt-1" /><span>Leave it as it is</span></label>}
-                      </div>
-                    )}
+                    <div className="mt-2 space-y-1.5 text-sm text-slate-700">
+                      {n.current && <label className="flex items-start gap-2"><input type="radio" name={n.id} checked={p?.mode === 'use' && p.channelId === n.current.id} onChange={() => setPick(n.id, { mode: 'use', channelId: n.current!.id })} className="mt-1" /><span>Keep <b>#{n.current.name}</b> <span className="text-emerald-700">(already set)</span></span></label>}
+                      {n.candidates.map((c) => (
+                        <label key={c.id} className="flex items-start gap-2"><input type="radio" name={n.id} checked={p?.mode === 'use' && p.channelId === c.id} onChange={() => setPick(n.id, { mode: 'use', channelId: c.id })} className="mt-1" />
+                          <span>Use existing <b>#{c.name}</b>{c.isPublic && n.suggestion.permissions[0]?.startsWith('Hidden') ? <span className="text-amber-700"> (everyone can see it, not recommended)</span> : null}</span></label>
+                      ))}
+                      {ask.plan.canCreate && <label className="flex items-start gap-2"><input type="radio" name={n.id} checked={p?.mode === 'create'} onChange={() => setPick(n.id, { mode: 'create' })} className="mt-1" />
+                        <span>Create new <b>{n.kind === 'category' ? '' : '#'}{n.suggestion.name}</b>
+                          <ul className="mt-0.5 list-disc pl-4 text-xs text-slate-500">{n.suggestion.permissions.map((x) => <li key={x}>{x}</li>)}</ul></span></label>}
+                      <label className="flex items-start gap-2"><input type="radio" name={n.id} checked={p?.mode === 'other'} onChange={() => setPick(n.id, { mode: 'other' })} className="mt-1" />
+                        <span className="flex-1">Choose a different {n.kind === 'category' ? 'category' : 'channel'}
+                          {p?.mode === 'other' && <span className="mt-1 block"><ChannelSelect communityId={communityId} kind={n.kind} value={p.channelId || ''} onChange={(v: string) => setPick(n.id, { mode: 'other', channelId: v })} /></span>}</span></label>
+                      {n.optional && <label className="flex items-start gap-2"><input type="radio" name={n.id} checked={p?.mode === 'skip'} onChange={() => setPick(n.id, { mode: 'skip' })} className="mt-1" /><span>Leave it as it is</span></label>}
+                    </div>
                   </fieldset>
                 );
               })}
