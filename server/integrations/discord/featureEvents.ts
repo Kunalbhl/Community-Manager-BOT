@@ -33,6 +33,11 @@ export function attachFeatureHandlers(client: Client) {
     const { antiNuke } = await import('../../services/toolkit/antiNuke.service.js');
     await antiNuke.onEvent(await communityOf(guild.id), guild, kind, idOf(x));
   });
+  client.on(Events.MessageCreate, (m: any) => safe('embed kit', async () => {
+    if (!m.guild) return;
+    const { onMessage } = await import('../../services/toolkit/embedKit.service.js');
+    await onMessage(await communityOf(m.guild.id), m, client.user?.id);
+  }));
   client.on(Events.ChannelDelete, nuke('channels', (c: any) => c.guild, (c: any) => c.id));
   client.on(Events.GuildRoleDelete, nuke('roles', (r: any) => r.guild, (r: any) => r.id));
   client.on(Events.GuildBanAdd, nuke('bans', (b: any) => b.guild, (b: any) => b.user.id));
