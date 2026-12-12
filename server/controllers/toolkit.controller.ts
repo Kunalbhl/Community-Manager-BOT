@@ -1337,3 +1337,31 @@ export async function kitSettingsHandler(req: Request, res: Response) {
     await saveToolkit(cid, { serverKit: { ...(t.serverKit || {}), autoBackup: Boolean((req.body || {}).autoBackup) } } as any); ok(res, { saved: true });
   } catch (err) { fail(res, err); }
 }
+
+// ---------------------------------------------------------------- embed & sticky kit
+export async function embedsHandler(req: Request, res: Response) {
+  try { const k = await import('../services/toolkit/embedKit.service.js'); const cid = String(req.params.communityId); ok(res, { kit: await k.getKit(cid), posts: await k.listPosts(cid) }); } catch (err) { fail(res, err); }
+}
+export async function embedSendHandler(req: Request, res: Response) {
+  try { const k = await import('../services/toolkit/embedKit.service.js'); const b: any = req.body || {}; ok(res, await k.sendNow(String(req.params.communityId), String(b.channelId), k.cleanDesign(b.design), Boolean(b.publish))); } catch (err) { fail(res, err); }
+}
+export async function embedScheduleHandler(req: Request, res: Response) {
+  try { const k = await import('../services/toolkit/embedKit.service.js'); const b: any = req.body || {}; ok(res, await k.schedule(String(req.params.communityId), actor(req), String(b.channelId), k.cleanDesign(b.design), String(b.at), Boolean(b.publish))); } catch (err) { fail(res, err); }
+}
+export async function embedCancelHandler(req: Request, res: Response) {
+  try { const k = await import('../services/toolkit/embedKit.service.js'); await k.cancelPost(String(req.params.communityId), String(req.params.postId)); ok(res, { cancelled: true }); } catch (err) { fail(res, err); }
+}
+export async function stickySetHandler(req: Request, res: Response) {
+  try { const k = await import('../services/toolkit/embedKit.service.js'); const b: any = req.body || {}; ok(res, await k.setSticky(String(req.params.communityId), { id: b.id ? String(b.id) : undefined, channelId: String(b.channelId), design: k.cleanDesign(b.design) })); } catch (err) { fail(res, err); }
+}
+export async function stickyRemoveHandler(req: Request, res: Response) {
+  try { const k = await import('../services/toolkit/embedKit.service.js'); await k.removeSticky(String(req.params.communityId), String(req.params.stickyId)); ok(res, { removed: true }); } catch (err) { fail(res, err); }
+}
+export async function autoPublishHandler(req: Request, res: Response) {
+  try {
+    const k = await import('../services/toolkit/embedKit.service.js'); const cid = String(req.params.communityId); const b: any = req.body || {};
+    const kit = await k.getKit(cid); kit.autoPublish = { enabled: Boolean(b.enabled), channelIds: ids(b.channelIds, 25) };
+    if (kit.autoPublish.enabled) kit.enabled = true;
+    await k.saveKit(cid, kit); ok(res, kit);
+  } catch (err) { fail(res, err); }
+}

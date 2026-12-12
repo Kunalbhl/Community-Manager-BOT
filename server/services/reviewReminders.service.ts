@@ -137,6 +137,7 @@ export function startReminderScheduler() {
     try {
       await reviewReminders.sendInterviewReminders();
       await import('./toolkit/tempRoles.service.js').then(({ tempRoles }) => tempRoles.sweep()).catch(() => undefined); // take back temporary roles that ran out
+      await import('./toolkit/embedKit.service.js').then(({ sweep }) => sweep()).catch(() => undefined); // send scheduled embed posts
       await import('./serverKit.service.js').then(({ autoBackupSweep }) => autoBackupSweep()).catch(() => undefined); // daily server backup
       await import('./toolkit/automod.service.js').then(({ automod }) => automod.sweep()).catch(() => undefined); // end timed lockdowns and timed bans
       if (ticks % 5 === 3) await import('./rewards/wallet.service.js').then(({ wallet }) => wallet.sweepPending()).catch(() => undefined); // remind / close unanswered reward-use requests

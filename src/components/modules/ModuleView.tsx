@@ -1,4 +1,5 @@
 import { SuggestionsView } from '../views/community/SuggestionsView.js';
+import { EmbedKitView } from '../views/community/EmbedKitView.js';
 import { ServerKitView } from '../views/community/ServerKitView.js';
 import { TempRolesView } from '../views/community/TempRolesView.js';
 import { ActivityLogView } from '../views/community/ActivityLogView.js';
@@ -98,6 +99,7 @@ export const MODULES: Record<string, ModuleDef> = {
       { id: 'commands', label: 'Custom commands', icon: TerminalSquare, hint: 'Your own text commands, like !rules or !socials.', render: (c) => <CommunityFeaturesView communityId={c.communityId} only="custom" /> },
       { id: 'suggestions', label: 'Suggestions', icon: Lightbulb, hint: 'Members send ideas and feedback with /suggest and /feedback; staff follow them up here.', render: (c) => <SuggestionsView communityId={c.communityId} /> },
       { id: 'starboard', label: 'Starboard', icon: Star, hint: 'Messages with enough star reactions are reposted in a highlight channel.', render: (c) => <CommunityFeaturesView communityId={c.communityId} only="starboard" /> },
+      { id: 'embeds', label: 'Designed posts', icon: Megaphone, hint: 'Build announcements with a live preview, schedule them, keep a message stuck to the bottom of a channel and auto-publish announcements.', render: (c) => <EmbedKitView communityId={c.communityId} /> },
       { id: 'templates', label: 'Templates', icon: FileText, hint: 'Saved messages you can reuse from any message box.', render: (c) => <EngagementView communityId={c.communityId} only="templates" /> },
     ],
   },

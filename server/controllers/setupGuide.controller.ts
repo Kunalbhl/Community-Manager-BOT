@@ -132,6 +132,7 @@ export async function setupGuideHandler(req: Request, res: Response) {
         key: 'engagement', title: 'Engagement tools', description: 'Always available. Use them when you need them; nothing is switched on or off here.',
         steps: [
           { label: 'Messages: send now, later, repeat or remind', done: nMessages > 0, check: true, section: 'engagement', tab: 'messages' },
+          { label: 'Designed posts, sticky messages and auto-publish', done: Boolean((t as any).embedKit?.enabled), section: 'engagement', tab: 'embeds', feature: 'embedKit', hint: 'Design an announcement with a preview, keep a rules message at the bottom of a channel, publish announcements automatically.' },
           { label: 'Polls' + used(nPolls, 'created'), done: nPolls > 0, check: true, section: 'engagement', tab: 'polls' },
           { label: 'Events with sign-up buttons' + used(nEvents, 'created'), done: nEvents > 0, check: true, section: 'engagement', tab: 'events' },
           { label: 'Giveaways: button in Discord or a web form' + used(nGiveaways + nForms, 'created'), done: nGiveaways + nForms > 0, check: true, section: 'engagement', tab: 'giveaways' },
