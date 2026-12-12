@@ -724,6 +724,8 @@ router.put(`${tk}/embeds/auto-publish`, requireTenantAccess(), requirePermission
 router.get(`${tk}/reputation`, ...view, Toolkit.reputationGetHandler);
 router.put(`${tk}/reputation`, requireTenantAccess(), requirePermission('community.manage'), Toolkit.reputationSaveHandler);
 router.get(`${tk}/staff-report`, ...view, Toolkit.staffReportHandler);
+router.get(`${tk}/journey`, ...view, Toolkit.journeyGetHandler);
+router.put(`${tk}/journey`, requireTenantAccess(), requirePermission('community.manage'), Toolkit.journeySaveHandler);
 router.get(`${tk}/kit/templates`, ...view, Toolkit.kitTemplatesHandler);
 router.post(`${tk}/kit/plan`, requireTenantAccess(), requirePermission('community.manage'), Toolkit.kitPlanHandler);
 router.post(`${tk}/kit/apply`, requireTenantAccess(), requirePermission('community.manage'), Toolkit.kitApplyHandler);
