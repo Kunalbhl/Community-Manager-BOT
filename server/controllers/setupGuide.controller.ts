@@ -98,6 +98,9 @@ export async function setupGuideHandler(req: Request, res: Response) {
           { label: 'Warning system on', done: t.warnings.enabled, section: 'server-tools', tab: 'warnings', find: 'How warnings work' , feature: 'warnings' },
           { label: 'Auto-moderation filters (spam, invites, mentions, links, words)', done: Boolean(am.enabled && anyFilter), section: 'moderation', tab: 'automod', find: 'Auto-moderation', feature: 'automod', hint: 'Pick what to catch and what happens to the message.' },
           { label: 'Raid protection', done: Boolean(am.raid?.enabled), section: 'moderation', tab: 'automod', find: 'Raid', feature: 'automod', hint: 'Alert, kick or lock the server when many people join at once.' },
+          { label: 'Scam and phishing shield: what happens after a scam link', done: Boolean(am.scam?.enabled), section: 'moderation', tab: 'automod', find: 'Scam and phishing', feature: 'scamShield', hint: 'Choose time-out or removal, and add websites you trust.' },
+          { label: 'Alt and fake-account guard: how strict', done: Boolean(am.alts?.enabled), section: 'moderation', tab: 'automod', find: 'Alt and fake', feature: 'altGuard', hint: 'Pick the warning signs and what happens.' },
+          { label: 'Anti-nuke: limits and trusted people', done: Boolean(am.antiNuke?.enabled), section: 'moderation', tab: 'automod', find: 'Anti-nuke', feature: 'antiNuke', hint: 'Give the bot View Audit Log and keep its role high. Add people you fully trust.' },
           { label: 'Blacklist: people kept out of the server' + used(nBlacklist, 'entries'), done: false, check: true, section: 'moderation', tab: 'blacklist' },
           { label: 'Bulk tools: do one thing to many members or channels', done: false, check: true, section: 'moderation', tab: 'bulk' },
           { label: 'Server logs channel', done: Boolean(f.logs.enabled && f.logs.channelId), section: 'community-features', tab: 'logs', find: 'Server logs' , feature: 'logs' },
@@ -107,6 +110,7 @@ export async function setupGuideHandler(req: Request, res: Response) {
         key: 'tickets', title: 'Tickets', description: 'Members open private tickets by type; staff claim and close them.',
         steps: [
           { label: 'Ticket types and staff roles', done: t.tickets.enabled && t.tickets.staffRoleIds.length > 0, section: 'server-tools', tab: 'tickets', find: 'Ticket settings' , feature: 'tickets' },
+          { label: 'Modmail: members can DM the bot', done: Boolean((t.tickets as any).modmail), section: 'server-tools', tab: 'tickets', find: 'Modmail', feature: 'modmail', hint: 'Staff answer by writing in the ticket channel. Start with // for a private note.' },
           { label: 'Ticket panel posted', done: Boolean((t.tickets as any).panelPostedAt), section: 'server-tools', tab: 'tickets', find: 'Ticket panel' , feature: 'tickets' },
         ],
       },
