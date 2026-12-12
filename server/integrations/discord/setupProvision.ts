@@ -47,9 +47,9 @@ export async function renameApplyChannels(guild: any, communityId: string) {
   }
 }
 
-const BOT_PERMS = [P.ViewChannel, P.SendMessages, P.EmbedLinks, P.ReadMessageHistory, P.ManageChannels, P.ManageThreads, P.CreatePrivateThreads, P.SendMessagesInThreads, P.AttachFiles];
-const live = (guild: any, id?: string) => Boolean(id && guild.channels.cache.has(id));
-const liveRole = (guild: any, id?: string) => Boolean(id && guild.roles.cache.has(id));
+export const BOT_PERMS = [P.ViewChannel, P.SendMessages, P.EmbedLinks, P.ReadMessageHistory, P.ManageChannels, P.ManageThreads, P.CreatePrivateThreads, P.SendMessagesInThreads, P.AttachFiles];
+export const live = (guild: any, id?: string) => Boolean(id && guild.channels.cache.has(id));
+export const liveRole = (guild: any, id?: string) => Boolean(id && guild.roles.cache.has(id));
 
 export type Created = string[];
 
@@ -73,6 +73,21 @@ export const PATTERNS = {
   // Standard: the newcomer role is always exactly "Applicant" (never a look-alike such as Guest or Pending).
   applicantRole: [/^applicant$/],
   suggestions: [/^suggestions?$/, /^(suggestion|idea|feedback)s?( box| channel)?$/, /\bsuggestions?\b/],
+  // Channels for the other features (used when a feature is switched on, to offer a channel that already exists).
+  ticketCategory: [/^ticket$/, /^(support|help) ticket$/, /^ticket (channel|room)$/, /\bticket\b/, /^support$/],
+  ticketLog: [/^ticket (log|transcript)$/, /\bticket (log|transcript)\b/, /^transcript$/],
+  reviewCategory: [/^application (room|review|chat)$/, /^review room$/, /\b(application|review) (room|chat)\b/, /^application$/],
+  levelUp: [/^level( up)?$/, /^(level|rank) (up|log|announcement|chat)$/, /\blevel\b/, /^rank$/],
+  starboard: [/^starboard$/, /^(star|best of|highlight|hall of fame|top post)$/, /\bstarboard\b/, /\b(hall of fame|highlight)\b/],
+  birthday: [/^birthday$/, /^(celebration|happy birthday)$/, /\bbirthday\b/],
+  modAlert: [/^(automod|auto mod|mod alert|mod alerts|mod log|moderation log)$/, /\b(automod|auto mod|mod alert)\b/, /^(mod|moderation)$/, /^(mod|audit|bot) log$/, /^log$/],
+  verify: [/^verif(y|ication)$/, /^get verified$/, /\bverif/],
+  giveaways: [/^giveaway$/, /^(prize|raffle|contest)$/, /\bgiveaway\b/],
+  polls: [/^poll$/, /^(vote|voting|survey)$/, /\bpoll\b/],
+  events: [/^event$/, /^(schedule|calendar|upcoming)$/, /\bevent\b/],
+  rolePanels: [/^(get )?role$/, /^(self|pick|choose|reaction) role$/, /^(pick|choose) your role$/, /\b(self|reaction|get) role\b/, /^role$/],
+  announcements: [/^announcement$/, /^(news|update|announce)$/, /\bannouncement\b/, /\bnews\b/],
+  ticketPanel: [/^(open|create|new) (a )?ticket$/, /^(ticket|support|help desk|helpdesk)$/, /\bopen (a )?ticket\b/],
   memberRole: [/^member$/, /^(verified|approved|verified member|community member)$/, /^member\b/],
 };
 
@@ -81,7 +96,7 @@ function best<T extends { name: string }>(items: T[], pats: RegExp[], not?: RegE
   return undefined;
 }
 
-const isPrivate = (guild: any, c: any) => !c.permissionsFor(guild.roles.everyone)?.has(P.ViewChannel);
+export const isPrivate = (guild: any, c: any) => !c.permissionsFor(guild.roles.everyone)?.has(P.ViewChannel);
 
 /** Existing text channel for a purpose. Staff channels must already be private (never reuse a public one for logs). */
 export function findChannel(guild: any, key: keyof typeof PATTERNS, opts: { private?: boolean; exclude?: string[] } = {}) {
@@ -98,7 +113,7 @@ export function findRole(guild: any, key: keyof typeof PATTERNS, exclude: string
   return best(ok, PATTERNS[key]);
 }
 
-async function category(guild: any, communityId: string, made: Created) {
+export async function category(guild: any, communityId: string, made: Created) {
   const found = guild.channels.cache.find(isCmCategory);
   if (found) return found;
   const reviewers = (await getToolkit(communityId)).recruitment.reviewerRoleIds.filter((r) => liveRole(guild, r));
@@ -146,8 +161,8 @@ async function publicChannel(guild: any, name: string, topic: string, made: Crea
  * The joining channel: visible to the Applicant role only (nobody else, not even @everyone or Members).
  * It is the one channel we create outside the Community Manager category, because its audience is different.
  */
-async function applyChannel(guild: any, applicantRoleId: string | undefined, memberRoleId: string | undefined, made: Created) {
-  const existing = findChannel(guild, 'apply') || guild.channels.cache.find((c: any) => c.type === ChannelType.GuildText && c.name.includes(APPLY_CHANNEL));
+export async function applyChannel(guild: any, applicantRoleId: string | undefined, memberRoleId: string | undefined, made: Created, forceNew = false) {
+  const existing = forceNew ? undefined : findChannel(guild, 'apply') || guild.channels.cache.find((c: any) => c.type === ChannelType.GuildText && c.name.includes(APPLY_CHANNEL));
   if (existing) return existing;
   const overwrites: any[] = [
     { id: guild.roles.everyone.id, deny: [P.ViewChannel] },

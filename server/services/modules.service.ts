@@ -6,6 +6,7 @@
 import { getToolkit, saveToolkit } from './toolkit/toolkitConfig.js';
 import { getFeatures, saveFeatures } from './features/featuresConfig.js';
 import { welcomeOnboardingService } from './welcomeOnboarding.service.js';
+import { applyFeature, PLAN_FEATURES, type Choice } from '../integrations/discord/channelPlan.js';
 
 export interface ModuleInfo { key: string; label: string; description: string; enabled: boolean; group: 'Core' | 'Community' | 'Moderation' }
 
@@ -38,13 +39,23 @@ export async function listModules(communityId: string): Promise<ModuleInfo[]> {
   return DEFS.map((d) => ({ ...d, enabled: state[d.key] }));
 }
 
-/** Switches one module on or off. Returns the channels it created and anything it could not do. */
-export async function setModule(communityId: string, key: string, enabled: boolean): Promise<{ made: string[]; errors: string[] }> {
+/**
+ * Switches one module on or off. Switching on first settles the channels the feature needs: the ones chosen in the
+ * question (`choices`), or, with no answers, a similar channel that already exists, and only then a new one.
+ * Returns the channels it created and anything it could not do.
+ */
+export async function setModule(communityId: string, key: string, enabled: boolean, choices?: Record<string, Choice>): Promise<{ made: string[]; errors: string[]; used: string[] }> {
   if (!MODULE_KEYS.includes(key)) throw new Error('Unknown feature.');
-  const out = { made: [] as string[], errors: [] as string[] };
+  const out = { made: [] as string[], errors: [] as string[], used: [] as string[] };
+
+  // Channels first, so a feature never switches on pointing at nothing (and the welcome switch cannot create its own).
+  if (enabled && PLAN_FEATURES.includes(key)) {
+    const r = await applyFeature(communityId, key, choices).catch((e: any) => ({ made: [] as string[], errors: [String(e?.message || e)], used: [] as string[] }));
+    out.made = r.made; out.errors = r.errors; out.used = r.used;
+  }
+
   const t: any = await getToolkit(communityId);
   const f: any = await getFeatures(communityId, true);
-
   if (key === 'recruitment') await saveToolkit(communityId, { recruitment: { ...t.recruitment, applyEnabled: enabled } });
   else if (key === 'welcome') await welcomeOnboardingService.updateWelcomeConfig(communityId, { enableServerWelcome: enabled } as any);
   else if (key === 'logs') await saveFeatures(communityId, { logs: { ...f.logs, enabled } });
@@ -52,14 +63,5 @@ export async function setModule(communityId: string, key: string, enabled: boole
   else if (key === 'suggestions') await saveToolkit(communityId, { suggestions: { ...t.suggestions, enabled } } as any);
   else if (['roleRules', 'reviewRooms', 'tickets', 'warnings'].includes(key)) await saveToolkit(communityId, { [key]: { ...t[key], enabled } } as any);
   else await saveFeatures(communityId, { [key]: { ...f[key], enabled } } as any);
-
-  // Channels are created only when a feature is switched ON, and only the ones it needs.
-  // (The welcome channel is created by updateWelcomeConfig itself when it is switched on.)
-  if (enabled && ['recruitment', 'logs', 'suggestions'].includes(key)) {
-    const { provisionForFeature } = await import('../integrations/discord/setupProvision.js');
-    const r = await provisionForFeature(communityId, key as 'recruitment' | 'logs' | 'suggestions').catch((e: any) => ({ made: [] as string[], errors: [String(e?.message || e)] }));
-    out.made = r.made as string[];
-    out.errors = r.errors;
-  }
   return out;
 }
