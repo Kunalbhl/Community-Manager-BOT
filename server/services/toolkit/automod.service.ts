@@ -96,9 +96,37 @@ export const automod = {
     return true;
   },
 
+  /** Signs that a joining account may be an alt or a fake. Never looks at message content. */
+  altSigns(member: any, a: any): string[] {
+    const signs: string[] = [];
+    const ageDays = (Date.now() - (member.user?.createdTimestamp || 0)) / 86_400_000;
+    if (ageDays < a.youngDays) signs.push(`Account is only ${ageDays < 1 ? 'a few hours' : `${Math.floor(ageDays)} day(s)`} old`);
+    if (a.checkAvatar && !member.user?.avatar) signs.push('No profile picture');
+    const name = String(member.user?.username || '');
+    if (a.checkName && (/\d{4,}$/.test(name) || /^[a-z]{1,3}\d{3,}/i.test(name) || (name.length >= 8 && !/[aeiou]/i.test(name)))) signs.push('Name looks randomly generated');
+    return signs;
+  },
+
+  async onAltGuard(communityId: string, member: any): Promise<boolean> {
+    const cfg = (await getToolkit(communityId)).automod;
+    const a = cfg.alts;
+    if (!a?.enabled || member.user?.bot) return false;
+    const signs = this.altSigns(member, a);
+    if (signs.length < a.minSigns) return false;
+    const guild = member.guild;
+    const did = a.action === 'KICK'
+      ? await member.kick(`Alt/fake-account guard: ${signs.join(', ')}`).then(() => 'Removed from the server').catch(() => 'Could not remove (check the bot’s role is above theirs)')
+      : a.action === 'TIMEOUT'
+        ? await member.timeout(a.timeoutHours * 3600_000, 'Alt/fake-account guard').then(() => `Timed out for ${a.timeoutHours} hour(s)`).catch(() => 'Could not time out')
+        : 'Alert only';
+    await report(communityId, guild, cfg, '🕵️ Suspicious new account', `<@${member.id}> · ${signs.length} warning sign(s)\n**${did}**`, [{ name: 'Signs', value: signs.map((x) => `• ${x}`).join('\n') }]);
+    return a.action === 'KICK' && did.startsWith('Removed');
+  },
+
   async onJoin(communityId: string, member: any) {
     const cfg = (await getToolkit(communityId)).automod;
     const raid = cfg.raid;
+    if (await this.onAltGuard(communityId, member).catch(() => false)) return;
     if (!raid.enabled || member.user?.bot) return;
     const guild = member.guild;
     // Brand-new accounts
