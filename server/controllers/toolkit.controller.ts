@@ -132,6 +132,7 @@ export async function saveToolkitSectionHandler(req: Request, res: Response) {
       const list = (v: any, n: number) => (Array.isArray(v) ? v : String(v || '').split(/[\n,]/)).map((w: any) => String(w).trim().toLowerCase()).filter(Boolean).slice(0, n);
       const R = b.raid || {};
       const A = b.alts || {};
+      const N = b.antiNuke || {};
       patch = { automod: {
         enabled: Boolean(b.enabled),
         logChannelId: isSnowflake(b.logChannelId) ? b.logChannelId : undefined,
@@ -150,6 +151,10 @@ export async function saveToolkitSectionHandler(req: Request, res: Response) {
           enabled: Boolean(R.enabled), joins: int(R.joins, 3, 100, 8), seconds: int(R.seconds, 3, 300, 10),
           action: ['ALERT', 'KICK_NEW', 'LOCKDOWN'].includes(R.action) ? R.action : 'ALERT', lockMinutes: int(R.lockMinutes, 1, 1440, 15),
           minAccountAgeDays: int(R.minAccountAgeDays, 0, 365, 0), youngAction: R.youngAction === 'TIMEOUT' ? 'TIMEOUT' : 'KICK',
+        },
+        antiNuke: {
+          enabled: Boolean(N.enabled), channels: N.channels !== false, roles: N.roles !== false, bans: N.bans !== false, kicks: N.kicks !== false,
+          limit: int(N.limit, 2, 50, 3), seconds: int(N.seconds, 5, 600, 20), action: ['ALERT', 'STRIP', 'BAN'].includes(N.action) ? N.action : 'STRIP', trustedUserIds: ids(N.trustedUserIds, 20),
         },
         alts: {
           enabled: Boolean(A.enabled), youngDays: int(A.youngDays, 1, 365, 7), checkAvatar: A.checkAvatar !== false, checkName: A.checkName !== false,
