@@ -1,6 +1,6 @@
 {
   "name": "Community Manager",
-  "short_name": "CM Staff",
+  "short_name": "Community Manager",
   "description": "Applications, tickets and alerts for your Discord community team.",
   "start_url": "/dashboard",
   "scope": "/",
