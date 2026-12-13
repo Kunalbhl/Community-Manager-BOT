@@ -43,7 +43,7 @@ export function TeamAccessView({ communityId, canEdit }: { communityId: string; 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold text-slate-900">Team & access</h1>
+        <h1 className="text-2xl font-bold text-slate-900">Team & access</h1>
         <p className="mt-1 text-slate-500">Who can use the dashboard, and what each role can see and do. Changes sync with Discord roles.</p>
       </div>
 

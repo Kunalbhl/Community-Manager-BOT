@@ -82,7 +82,7 @@ export const EngagementView: React.FC<EngagementViewProps> = ({ communityId, ini
   return (
     <div className="mx-auto max-w-[min(100%,2000px)] space-y-6">
       <div className={only ? 'hidden' : ''}>
-        <h1 className="text-3xl font-extrabold text-slate-900">Engagement</h1>
+        <h1 className="text-2xl font-extrabold text-slate-900">Engagement</h1>
         <p className="mt-1 text-slate-600">Announcements, repeating campaigns, reminders and native Discord polls. Everything is posted by the bot in your server.</p>
       </div>
 

@@ -57,7 +57,7 @@ export function CommunityFeaturesView({ communityId, only }: { communityId: stri
   return (
     <div className="space-y-6">
       {!only && <div>
-        <h1 className="text-3xl font-bold text-slate-900">Community features</h1>
+        <h1 className="text-2xl font-bold text-slate-900">Community features</h1>
         <p className="mt-1 text-slate-500">Levels, giveaways, self-roles, verification, logs, starboard, birthdays and custom commands.</p>
       </div>}
       <div className={`${only ? 'hidden' : 'flex'} gap-2 overflow-x-auto pb-1`}>

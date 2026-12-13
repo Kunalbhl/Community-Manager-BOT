@@ -774,10 +774,10 @@ export default function App() {
         />
 
         {/* Dynamic Content View */}
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
+        <main className="flex-1 overflow-y-auto p-3 sm:p-4 lg:p-5">
           <div className="mx-auto w-full max-w-[min(100%,2560px)]">
             {portalMode === 'COMMUNITY_DASHBOARD' && sectionHistory.current.length > 0 && (
-              <button onClick={goBackSection} className="mb-4 inline-flex items-center gap-2 rounded-lg px-2 py-1 text-sm font-semibold text-slate-500 transition hover:bg-white hover:text-indigo-700">
+              <button onClick={goBackSection} className="float-left mr-3 mt-1 inline-flex items-center gap-1.5 rounded-lg px-2 py-0.5 text-xs font-semibold text-slate-500 transition hover:bg-white hover:text-indigo-700">
                 <span aria-hidden>←</span> Back
               </button>
             )}

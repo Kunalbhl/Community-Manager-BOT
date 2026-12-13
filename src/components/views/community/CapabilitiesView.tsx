@@ -8,7 +8,7 @@ export function CapabilitiesView() {
   return (
     <div className="mx-auto max-w-[min(100%,2200px)] space-y-6">
       <div>
-        <h1 className="text-3xl font-extrabold text-slate-900">What Community Manager can do</h1>
+        <h1 className="text-2xl font-extrabold text-slate-900">What Community Manager can do</h1>
         <p className="mt-1 text-slate-600">{total} live capabilities across {CATALOG.length} areas. This is the same list shown on our website, and everything on it works today.</p>
       </div>
       <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3 min-[1900px]:grid-cols-4">
