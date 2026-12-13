@@ -1,14 +1,14 @@
-import { SuggestionsView } from '../views/community/SuggestionsView.js';
-import { EmbedKitView } from '../views/community/EmbedKitView.js';
-import { ProtectionView } from '../views/community/ProtectionView.js';
-import { RosterView } from '../views/community/RosterView.js';
-import { LanguagesView } from '../views/community/LanguagesView.js';
-import { JourneyView } from '../views/community/JourneyView.js';
-import { ReputationView } from '../views/community/ReputationView.js';
-import { StaffReportView } from '../views/community/StaffReportView.js';
-import { ServerKitView } from '../views/community/ServerKitView.js';
-import { TempRolesView } from '../views/community/TempRolesView.js';
-import { ActivityLogView } from '../views/community/ActivityLogView.js';
+const SuggestionsView = lazy(() => import('../views/community/SuggestionsView.js').then((m) => ({ default: m.SuggestionsView })));
+const EmbedKitView = lazy(() => import('../views/community/EmbedKitView.js').then((m) => ({ default: m.EmbedKitView })));
+const ProtectionView = lazy(() => import('../views/community/ProtectionView.js').then((m) => ({ default: m.ProtectionView })));
+const RosterView = lazy(() => import('../views/community/RosterView.js').then((m) => ({ default: m.RosterView })));
+const LanguagesView = lazy(() => import('../views/community/LanguagesView.js').then((m) => ({ default: m.LanguagesView })));
+const JourneyView = lazy(() => import('../views/community/JourneyView.js').then((m) => ({ default: m.JourneyView })));
+const ReputationView = lazy(() => import('../views/community/ReputationView.js').then((m) => ({ default: m.ReputationView })));
+const StaffReportView = lazy(() => import('../views/community/StaffReportView.js').then((m) => ({ default: m.StaffReportView })));
+const ServerKitView = lazy(() => import('../views/community/ServerKitView.js').then((m) => ({ default: m.ServerKitView })));
+const TempRolesView = lazy(() => import('../views/community/TempRolesView.js').then((m) => ({ default: m.TempRolesView })));
+const ActivityLogView = lazy(() => import('../views/community/ActivityLogView.js').then((m) => ({ default: m.ActivityLogView })));
 import React, { lazy, Suspense, useEffect, useState } from 'react';
 import {
   ClipboardList, Inbox, Mic, MessageSquareText, DoorOpen, Gift, Settings as SettingsIcon, Activity,
