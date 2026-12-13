@@ -50,13 +50,14 @@ export const phoneCommand: SlashCommandDefinition = {
         `⚠️ **${warnings7d}** warning${warnings7d === 1 ? '' : 's'} this week\n` +
         `🧩 **${on}** of ${(mods as any[]).length} features on`,
       )
-      .setFooter({ text: 'Tap a button to open that page' });
+      .setFooter({ text: 'Tap a button to open that page · Install as app puts it on your home screen' });
     const btn = (label: string, url: string) => new ButtonBuilder().setLabel(label).setStyle(ButtonStyle.Link).setURL(url);
     await interaction.editReply({
       embeds: [embed],
       components: [
         new ActionRowBuilder<ButtonBuilder>().addComponents(btn('Applications', link('recruitment')), btn('Tickets', link('server-tools', 'tickets')), btn('Moderation', link('moderation'))),
         new ActionRowBuilder<ButtonBuilder>().addComponents(btn('Features', link('settings')), btn('Home', `${base}/dashboard?c=${encodeURIComponent(communityId)}`)),
+        new ActionRowBuilder<ButtonBuilder>().addComponents(btn('📲 Install as app', `${base}/install`)),
       ],
     });
   },

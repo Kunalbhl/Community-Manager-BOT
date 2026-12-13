@@ -2,6 +2,7 @@ import React, { lazy, Suspense, useEffect, useState } from 'react';
 import { Header } from './components/layout/Header.js';
 import { Sidebar } from './components/layout/Sidebar.js';
 import { NotificationDrawer } from './components/layout/NotificationDrawer.js';
+const InstallPage = lazy(() => import('./components/site/InstallPage.js').then((m) => ({ default: m.InstallPage })));
 const ContactPage = lazy(() => import('./components/site/ContactPage.js').then((m) => ({ default: m.ContactPage })));
 const LegalPage = lazy(() => import('./components/site/LegalPage.js').then((m) => ({ default: m.LegalPage })));
 import { DiscordRedirect } from './components/site/DiscordRedirect.js';
@@ -168,6 +169,9 @@ function AppShell() {
   }
   if (currentPath === '/servers') {
     return <ServerPickerPage />;
+  }
+  if (currentPath === '/install' || currentPath === '/app') {
+    return <InstallPage />;
   }
   if (currentPath === '/contact' || currentPath === '/contact-us') {
     return <ContactPage />;
