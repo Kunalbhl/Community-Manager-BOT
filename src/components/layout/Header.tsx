@@ -176,7 +176,7 @@ export const Header: React.FC<HeaderProps> = ({
   return (
     <header className="sticky top-0 z-30 flex h-16 w-full items-center justify-between border-b border-slate-200 bg-white/95 px-4 backdrop-blur sm:px-6">
       {/* LEFT: Navigation triggers & Workspace/Community Selectors */}
-      <div className="flex items-center gap-3">
+      <div className="flex min-w-0 items-center gap-1 sm:gap-3">
         <button
           onClick={onToggleSidebar}
           className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 focus:outline-hidden lg:hidden"
@@ -203,26 +203,26 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         ) : (
           /* SaaS Workspace & Community Selectors */
-          <div className="flex items-center gap-2.5">
+          <div className="flex min-w-0 items-center gap-2.5">
             {onSelectWorkspace && (
-              <WorkspaceSwitcher
+              <div className="max-sm:hidden"><WorkspaceSwitcher
                 selectedWorkspaceId={selectedWorkspaceId}
                 onSelectWorkspace={onSelectWorkspace}
                 onOpenWorkspaceSettings={onOpenWorkspaceSettings}
                 onOpenCreateWorkspaceModal={onStartOnboarding}
-              />
+              /></div>
             )}
 
             <div className="relative flex items-center" ref={communityDropdownRef}>
               <button
                 onClick={() => setShowCommunityDropdown(!showCommunityDropdown)}
-                className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-100"
+                className="flex min-w-0 items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-100 sm:px-3"
                 id="btn-community-selector"
               >
                 {(communities.find((c) => c.id === selectedCommunity) as any)?.iconUrl
                   ? <img src={(communities.find((c) => c.id === selectedCommunity) as any).iconUrl} alt="" className="h-5 w-5 rounded object-cover" />
                   : <Layers className="h-4 w-4 text-indigo-600" />}
-                <span className="max-w-[130px] truncate sm:max-w-[190px]">
+                <span className="max-w-[100px] truncate min-[400px]:max-w-[130px] sm:max-w-[190px]">
                   {communities.find((c) => c.id === selectedCommunity)?.name || 'Select Server'}
                 </span>
                 <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
@@ -322,7 +322,7 @@ export const Header: React.FC<HeaderProps> = ({
       </div>
 
       {/* RIGHT: OAuth Diagnostics / Profile / Help / Notifications */}
-      <div className="flex items-center gap-2 sm:gap-3">
+      <div className="flex shrink-0 items-center gap-1 sm:gap-3">
         {/* OAuth Diagnostics Trigger */}
         {onOpenOAuthDiagnostics && (
           <button
@@ -352,7 +352,7 @@ export const Header: React.FC<HeaderProps> = ({
         {onOpenHelp && (
           <button
             onClick={onOpenHelp}
-            className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-700 transition"
+            className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-700 transition max-sm:hidden"
             aria-label="Help & Diagnostics"
             title="Help, Diagnostics & Support"
             id="btn-open-help"
@@ -404,7 +404,7 @@ export const Header: React.FC<HeaderProps> = ({
               {currentRole === 'OWNER' ? 'Server Owner' : currentRole}
             </div>
 
-            <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
+            <ChevronDown className="h-3.5 w-3.5 text-slate-400 max-sm:hidden" />
           </button>
 
           {/* Profile Dropdown Menu */}

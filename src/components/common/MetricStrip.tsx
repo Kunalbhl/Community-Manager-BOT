@@ -62,20 +62,20 @@ export const MetricStrip: React.FC<MetricStripProps> = ({ metrics, onSelectMetri
                   }
                 : undefined
             }
-            className={`rounded-xl border border-slate-200 bg-white p-4 shadow-xs transition-all ${
+            className={`rounded-xl border border-slate-200 bg-white p-3 shadow-xs transition-all sm:p-4 ${
               isClickable
                 ? 'cursor-pointer hover:border-indigo-300 hover:shadow-md hover:-translate-y-0.5 active:translate-y-0'
                 : 'hover:border-slate-300'
             }`}
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-500 truncate">
+              <span className="text-[11px] font-bold uppercase tracking-wide text-slate-500 sm:truncate sm:text-xs sm:tracking-wider">
                 {m.label}
               </span>
               {Icon && <Icon className="h-4 w-4 shrink-0 text-slate-400" />}
             </div>
 
-            <div className="mt-2 flex items-baseline justify-between gap-2">
+            <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
               <span className="text-xl font-extrabold text-slate-900 tracking-tight sm:text-2xl">
                 {m.value}
               </span>
@@ -90,7 +90,7 @@ export const MetricStrip: React.FC<MetricStripProps> = ({ metrics, onSelectMetri
               )}
             </div>
 
-            {m.subtext && <p className="mt-1 text-[11px] text-slate-400 truncate">{m.subtext}</p>}
+            {m.subtext && <p className="mt-1 text-[11px] text-slate-400 sm:truncate">{m.subtext}</p>}
           </div>
         );
       })}
