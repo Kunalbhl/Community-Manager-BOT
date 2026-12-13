@@ -1,3 +1,4 @@
+import { AiNotice } from '../../common/AiNotice.js';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Wand2, LayoutTemplate, Archive, RotateCcw, Trash2, Check, Plus } from 'lucide-react';
 import { useApi, Toggle } from './ServerToolsView';
@@ -42,6 +43,7 @@ export function ServerKitView({ communityId }: { communityId: string }) {
       <section className={card}>
         <h3 className="flex items-center gap-2 font-semibold text-slate-900"><Wand2 size={16} /> Build with AI</h3>
         <p className="mt-1 text-sm text-slate-500">Describe the server in one sentence. You see the plan first; nothing is created until you press Build. Existing roles and channels are never touched.</p>
+        <AiNotice communityId={communityId} what="Build with AI" />
         <div className="mt-3 flex flex-wrap gap-2">
           <input value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="e.g. a Valorant clan with scrims, a recruitment area and a staff room" className="min-w-[260px] flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900" maxLength={400} />
           <button className={btn} disabled={busy || prompt.trim().length < 5} onClick={() => plan({ prompt })}>Make a plan</button>

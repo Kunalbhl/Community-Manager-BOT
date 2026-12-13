@@ -726,6 +726,7 @@ router.put(`${tk}/reputation`, requireTenantAccess(), requirePermission('communi
 router.get(`${tk}/staff-report`, ...view, Toolkit.staffReportHandler);
 router.get(`${tk}/journey`, ...view, Toolkit.journeyGetHandler);
 router.get(`${tk}/health`, ...view, Toolkit.jobHealthHandler);
+router.get(`${tk}/ai-status`, ...view, Toolkit.aiStatusHandler);
 router.put(`${tk}/journey`, requireTenantAccess(), requirePermission('community.manage'), Toolkit.journeySaveHandler);
 router.get(`${tk}/roster`, ...view, Toolkit.rosterGetHandler);
 router.put(`${tk}/roster/config`, requireTenantAccess(), requirePermission('community.manage'), Toolkit.rosterConfigHandler);

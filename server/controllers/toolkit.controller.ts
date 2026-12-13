@@ -1441,3 +1441,7 @@ export async function languagesTestHandler(req: Request, res: Response) {
 export async function jobHealthHandler(_req: Request, res: Response) {
   try { const { jobSnapshot } = await import('../services/jobHealth.js'); ok(res, { jobs: jobSnapshot(), at: new Date().toISOString() }); } catch (err) { fail(res, err); }
 }
+
+export async function aiStatusHandler(_req: Request, res: Response) {
+  try { const { aiStatus } = await import('../services/ai/geminiProvider.js'); ok(res, await aiStatus()); } catch (err) { fail(res, err); }
+}

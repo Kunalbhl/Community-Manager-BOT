@@ -9,6 +9,43 @@ import { logger } from '../../logging/logger.js';
 
 const AI_BUSY = 'The AI helper is not available right now. Please try again later.';
 let pausedUntil = 0;
+let lastProbe: { at: number; ok: boolean } | null = null;
+
+/**
+ * Optional free route: set AI_BASE_URL (any OpenAI-compatible service, e.g. a free-tier key from Groq, OpenRouter
+ * or Google's compatible endpoint), AI_API_KEY and AI_MODEL, and text generation uses it instead of Gemini credits.
+ */
+async function openAiCompatible(prompt: string, o?: { systemInstruction?: string; temperature?: number; maxTokens?: number }): Promise<string> {
+  const base = String(process.env.AI_BASE_URL).replace(/\/$/, '');
+  const res = await fetch(`${base}/chat/completions`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${config.AI_API_KEY || config.GEMINI_API_KEY}` },
+    body: JSON.stringify({
+      model: process.env.AI_MODEL || 'llama-3.1-8b-instant',
+      temperature: o?.temperature ?? 0.2,
+      max_tokens: o?.maxTokens ?? 1024,
+      messages: [...(o?.systemInstruction ? [{ role: 'system', content: o.systemInstruction }] : []), { role: 'user', content: prompt }],
+    }),
+  });
+  if (!res.ok) throw new Error(`${res.status} ${(await res.text()).slice(0, 200)}`);
+  const j: any = await res.json();
+  return String(j?.choices?.[0]?.message?.content || '');
+}
+
+/** Is AI usable right now? Checks once (a tiny request) and remembers the answer for 10 minutes. Never throws. */
+export async function aiStatus(): Promise<{ available: boolean; reason: 'ok' | 'no-key' | 'out-of-credit' }> {
+  if (!(config.AI_API_KEY || config.GEMINI_API_KEY)) return { available: false, reason: 'no-key' };
+  if (Date.now() < pausedUntil) return { available: false, reason: 'out-of-credit' };
+  if (lastProbe && Date.now() - lastProbe.at < 10 * 60_000) return lastProbe.ok ? { available: true, reason: 'ok' } : { available: false, reason: 'out-of-credit' };
+  try {
+    await new GeminiAIProvider().generateText('Reply with the word ok.', { maxTokens: 5 });
+    lastProbe = { at: Date.now(), ok: true };
+    return { available: true, reason: 'ok' };
+  } catch {
+    lastProbe = { at: Date.now(), ok: false };
+    return { available: false, reason: 'out-of-credit' };
+  }
+}
 
 export class GeminiAIProvider implements AIProvider {
   readonly providerName = 'Community Brain Engine';
@@ -49,6 +86,7 @@ export class GeminiAIProvider implements AIProvider {
     if (Date.now() < pausedUntil) throw new Error(AI_BUSY);
     let response: any;
     try {
+      if (process.env.AI_BASE_URL) return { text: await openAiCompatible(prompt, options), modelUsed: process.env.AI_MODEL || 'compatible' };
       response = await client.models.generateContent({
         model: 'gemini-3.6-flash',
         contents: prompt,
