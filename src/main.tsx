@@ -8,6 +8,12 @@ import { initTheme } from './lib/theme.js';
 import { initRefreshSpin } from './lib/refreshSpin.js';
 initRefreshSpin();
 initTheme();
+// Lets the browser offer "Install app" (address bar on desktop, menu on phones). Also keeps the install button ready.
+if (typeof window !== 'undefined') {
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); (window as any).__cmInstall = e; window.dispatchEvent(new Event('cm:install-ready')); });
+  window.addEventListener('appinstalled', () => { (window as any).__cmInstall = null; window.dispatchEvent(new Event('cm:install-ready')); });
+  if ('serviceWorker' in navigator && import.meta.env.PROD) window.addEventListener('load', () => { navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => undefined); });
+}
 
 const JoinPage = lazy(() => import('./pages/JoinPage.tsx'));
 const GiveawayPage = lazy(() => import('./pages/GiveawayPage.tsx'));

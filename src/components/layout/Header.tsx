@@ -21,6 +21,7 @@ import {
 import { UserRole } from '../../../shared/types/rbac.js';
 import { PortalMode } from '../../types/ui.js';
 import { WorkspaceSwitcher } from './WorkspaceSwitcher.js';
+import { InstallButton } from './InstallButton.js';
 import { getTheme, setTheme, ThemeChoice } from '../../lib/theme.js';
 import { Monitor, Moon, Sun, Sparkles } from 'lucide-react';
 
@@ -323,6 +324,7 @@ export const Header: React.FC<HeaderProps> = ({
 
       {/* RIGHT: OAuth Diagnostics / Profile / Help / Notifications */}
       <div className="flex shrink-0 items-center gap-1 sm:gap-3">
+        <InstallButton />
         {/* OAuth Diagnostics Trigger */}
         {onOpenOAuthDiagnostics && (
           <button

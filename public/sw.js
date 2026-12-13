@@ -1,4 +1,7 @@
-/* Community Manager: push notifications for staff. */
+/* Community Manager: push notifications for staff, and what lets browsers offer "Install app". It caches nothing, so the app always shows the newest version. */
+self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
+self.addEventListener('fetch', () => { /* network as usual */ });
 self.addEventListener('push', (event) => {
   let d = {};
   try { d = event.data ? event.data.json() : {}; } catch (e) { d = { title: 'Community Manager', body: event.data ? event.data.text() : '' }; }
