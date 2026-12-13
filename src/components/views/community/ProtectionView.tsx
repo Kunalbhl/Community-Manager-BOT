@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ShieldCheck } from 'lucide-react';
 import { Toggle } from './ServerToolsView';
+import { requestEnable, disableModule } from '../../common/ChannelPromptHost.js';
 
 const SHIELDS: { key: string; name: string; what: string; where: string }[] = [
   { key: 'automod', name: 'Auto-moderation', what: 'Catches spam, invite links, mass mentions and bad words, and guards against raids.', where: 'Auto-moderation tab' },
@@ -29,8 +30,14 @@ export function ProtectionView({ communityId }: { communityId: string }) {
   const set = async (key: string, enabled: boolean) => {
     setMsg('');
     try {
-      const r = await fetch(`/api/v1/communities/${communityId}/modules/${key}`, { method: 'PUT', credentials: 'include', headers: h, body: JSON.stringify({ enabled }) });
-      const j = await r.json(); if (!j.success) throw new Error(j.message || 'Could not change this.');
+      if (enabled) {
+        const res = await requestEnable(communityId, key, SHIELDS.find((x) => x.key === key)?.name || key);
+        if (res.message === 'cancelled') return;
+        if (!res.ok) throw new Error(res.message || 'Could not switch this on.');
+      } else {
+        const res = await disableModule(communityId, key);
+        if (!res.ok) throw new Error(res.message || 'Could not switch this off.');
+      }
       await load();
     } catch (e: any) { setMsg(e.message); }
   };

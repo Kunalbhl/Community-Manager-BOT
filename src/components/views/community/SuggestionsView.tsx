@@ -37,7 +37,7 @@ export function SuggestionsView({ communityId }: { communityId: string }) {
   return (
     <div className="space-y-6">
       <Card title="Suggestions and feedback" desc="Members use /suggest (an idea others can vote on) or /feedback (a note for staff). Each one is posted once in the channel you choose, and staff mark it Considering, Approved, Declined (with a reason) or Done. The member gets a DM."
-        right={<Toggle on={cfg.enabled} onChange={(v) => set({ enabled: v })} label={cfg.enabled ? 'On' : 'Off'} />}>
+        right={<Toggle module="suggestions" moduleLabel="Suggestions" on={cfg.enabled} onChange={(v) => set({ enabled: v })} label={cfg.enabled ? 'On' : 'Off'} />}>
         <div className="grid gap-4 md:grid-cols-2">
           <label className="text-sm font-medium text-slate-700">Post them in this channel<select className={`${input} mt-1`} value={cfg.channelId || ''} onChange={(e) => set({ channelId: e.target.value })}><option value="">Choose a channel</option>{res.textChannels.map((c: any) => <option key={c.id} value={c.id}>#{c.name}</option>)}</select></label>
           <label className="text-sm font-medium text-slate-700">One per member every (minutes)<input type="number" min={0} className={`${input} mt-1`} value={cfg.cooldownMinutes} onChange={(e) => set({ cooldownMinutes: Number(e.target.value) })} /></label>
