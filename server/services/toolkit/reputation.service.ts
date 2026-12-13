@@ -4,7 +4,6 @@
  * Config at toolkit key `reputation`.
  */
 import { getToolkit, saveToolkit, guildFor } from './toolkitConfig.js';
-import { warningPolicy } from './warningPolicy.service.js';
 import { activity } from '../activityLog.service.js';
 import { logger } from '../../logging/logger.js';
 
@@ -50,12 +49,20 @@ export async function referralCounts(communityId: string): Promise<Map<string, n
 export async function forMembers(communityId: string, members: any[]) {
   const cfg = await getRep(communityId);
   const { memberLevelsRepository } = await import('../features/levels.service.js');
-  const refs = await referralCounts(communityId);
+  const { strikesRepository } = await import('./warningPolicy.service.js');
+  // Three reads for the whole server instead of two per member.
+  const [refs, levels, strikes]: any[] = await Promise.all([
+    referralCounts(communityId),
+    memberLevelsRepository.list({ where: [{ field: 'communityId', operator: '==', value: communityId }], limit: 10000 } as any).catch(() => []),
+    strikesRepository.list({ where: [{ field: 'communityId', operator: '==', value: communityId }] }).catch(() => []),
+  ]);
+  const lv = new Map<string, any>(levels.map((x: any) => [x.userId, x]));
+  const now = Date.now(); const pts = new Map<string, number>();
+  for (const s of strikes) if (!s.revoked && Date.parse(s.expiresAt) > now) pts.set(s.discordUserId, (pts.get(s.discordUserId) || 0) + (s.points || 0));
   const out: Record<string, ReturnType<typeof score>> = {};
   for (const m of members) {
-    const lv: any = await memberLevelsRepository.getById(`${communityId}_${m.id}`).catch(() => null);
-    const wp = await warningPolicy.activePoints(communityId, m.id).then((r) => r.points).catch(() => 0);
-    out[m.id] = score(cfg.weights, { joinedAt: m.joinedTimestamp, level: lv?.level, voiceHours: lv?.voiceMinutes ? lv.voiceMinutes / 60 : 0, referrals: refs.get(m.id), warnPoints: wp });
+    const l = lv.get(m.id);
+    out[m.id] = score(cfg.weights, { joinedAt: m.joinedTimestamp, level: l?.level, voiceHours: l?.voiceMinutes ? l.voiceMinutes / 60 : 0, referrals: refs.get(m.id), warnPoints: pts.get(m.id) || 0 });
   }
   return out;
 }
