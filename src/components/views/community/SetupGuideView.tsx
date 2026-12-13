@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { FeatureSwitches } from './FeatureSwitches';
-import { CheckCircle2, Circle, ChevronRight, RefreshCw, Server, Lock, ClipboardList, Mic, ShieldCheck, Ticket, PartyPopper, Plug } from 'lucide-react';
+import { CheckCircle2, Circle, ChevronRight, RefreshCw, Server, Lock, ClipboardList, Mic, ShieldCheck, Ticket, PartyPopper, Plug, Users, Megaphone, BrainCircuit, Settings as SettingsIcon } from 'lucide-react';
 
-const ICONS: Record<string, any> = { welcome: PartyPopper, dashboard: ShieldCheck, server: Server, secure: Lock, recruitment: ClipboardList, interviews: Mic, moderation: ShieldCheck, tickets: Ticket, community: PartyPopper, integrations: Plug };
+const ICONS: Record<string, any> = { welcome: PartyPopper, dashboard: ShieldCheck, server: Server, secure: Lock, recruitment: ClipboardList, interviews: Mic, moderation: ShieldCheck, tickets: Ticket, community: PartyPopper, integrations: Plug, members: Users, engagement: Megaphone, insights: BrainCircuit, settings: SettingsIcon };
 
 interface Step { label: string; done: boolean; section: string; tab?: string; hint?: string; find?: string; check?: boolean }
 interface Module { key: string; title: string; description: string; steps: Step[]; offFeatures?: string[] }
