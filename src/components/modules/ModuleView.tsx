@@ -20,6 +20,7 @@ import {
 
 export interface ModuleCtx { communityId: string; currentRole: any; canEdit: boolean }
 // Each screen loads only when opened, so the dashboard starts fast.
+const HealthView = lazy(() => import('../views/community/HealthView.js').then((m) => ({ default: m.HealthView })));
 const BlacklistView = lazy(() => import('../views/community/BlacklistView.js').then((m) => ({ default: m.BlacklistView })));
 const RewardsView = lazy(() => import('../views/community/RewardsView.js').then((m) => ({ default: m.RewardsView })));
 const WarningsPanel = lazy(() => import('../views/community/WarningsPanel.js').then((m) => ({ default: m.WarningsPanel })));
@@ -128,6 +129,7 @@ export const MODULES: Record<string, ModuleDef> = {
     tabs: [
       { id: 'server', label: 'Server', icon: Server, hint: 'The bot’s name in this server and the server time zone.', render: (c) => <ServerSettingsView communityId={c.communityId} /> },
       { id: 'team', label: 'Team & access', icon: UserCog, hint: 'Which Discord roles can open the dashboard and what they can do.', render: (c) => <TeamAccessView communityId={c.communityId} canEdit={c.canEdit} /> },
+      { id: 'health', label: 'System health', icon: Archive, hint: 'See that the bot\'s automatic jobs are running, and what went wrong if one is not.', render: (c) => <HealthView communityId={c.communityId} /> },
       { id: 'serverkit', label: 'Templates & backup', icon: Archive, hint: 'Build a whole server from a template or one sentence, and keep backups you can restore.', render: (c) => <ServerKitView communityId={c.communityId} /> },
       { id: 'integrations', label: 'Integrations', icon: Plug, hint: 'Services connected to the bot.', render: (c) => <ConnectionCenterView communityId={c.communityId} /> },
       { id: 'notifications', label: 'Notifications', icon: Bell, hint: 'Where staff alerts are sent.', render: (c) => <CommunitySettingsView communityId={c.communityId} currentRole={c.currentRole} only="notifications" /> },
