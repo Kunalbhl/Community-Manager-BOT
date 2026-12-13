@@ -20,9 +20,21 @@ export function useApi(communityId: string) {
   const base = `/api/v1/communities/${encodeURIComponent(communityId)}/toolkit`;
   const headers = { 'Content-Type': 'application/json', 'x-community-id': communityId };
   return useCallback(async (path: string, method = 'GET', body?: unknown) => {
-    const r = await fetch(`${base}${path}`, { method, credentials: 'include', headers, body: body ? JSON.stringify(body) : undefined });
+    let r: Response;
+    try {
+      r = await fetch(`${base}${path}`, { method, credentials: 'include', headers, body: body ? JSON.stringify(body) : undefined });
+    } catch {
+      throw new Error('Could not reach the server. Check your internet connection and try again.');
+    }
     const j = await r.json().catch(() => ({}));
-    if (!r.ok || !j.success) throw new Error(j?.error?.message || j?.message || 'Something went wrong.');
+    if (!r.ok || !j.success) {
+      const said = j?.error?.message || j?.message;
+      if (r.status === 401) throw new Error('Your sign-in has expired. Refresh the page and sign in again.');
+      if (r.status === 403) throw new Error(said || 'You do not have permission to do this. Ask a server admin to give you access.');
+      if (r.status === 429) throw new Error('Too many requests at once. Wait a few seconds and try again.');
+      if (r.status >= 500 || r.status === 404) throw new Error('The server is busy or restarting. Please try again in a moment.');
+      throw new Error(said || 'Something went wrong. Please try again.');
+    }
     return j.data;
   }, [base]);
 }
