@@ -23,6 +23,9 @@ function isApi(input: RequestInfo | URL): boolean {
  * clears everything, so edits always show up at once.
  */
 const GET_TTL_MS = 8_000;
+// Lists that rarely change (channels, roles, servers) are kept a little longer so pickers open instantly.
+const SLOW_LISTS = /\/(channels|roles|workspaces)(\/|\?|$)|\/discord\/guilds\/list|\/community$/;
+const ttlFor = (key: string) => (SLOW_LISTS.test(key.split('|')[0]) ? 60_000 : GET_TTL_MS);
 const getCache = new Map<string, { at: number; status: number; headers: [string, string][]; body: string }>();
 const inflight = new Map<string, Promise<Response>>();
 const NO_CACHE = /\/(auth|health|session|logout|login|setup-guide)\b|\/stream\b|\/events\/live\b/;
@@ -44,7 +47,7 @@ window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     const key = cacheKey(input, init);
     if (key) {
       const hit = getCache.get(key);
-      if (hit && Date.now() - hit.at < GET_TTL_MS) return rebuild(hit);
+      if (hit && Date.now() - hit.at < ttlFor(key)) return rebuild(hit);
       const pending = inflight.get(key);
       if (pending) return pending.then((r) => r.clone());
       const p = (async () => {
