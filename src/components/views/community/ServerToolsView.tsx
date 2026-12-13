@@ -83,7 +83,7 @@ export function ServerToolsView({ communityId, only }: { communityId: string; on
         </div>
       )}
       {!only && <div>
-        <h1 className="text-3xl font-bold text-slate-900">Server tools</h1>
+        <h1 className="text-2xl font-bold text-slate-900">Server tools</h1>
         <p className="mt-1 text-slate-500">Tickets, warnings, recruitment roles, review rooms and bulk actions for your Discord server.</p>
       </div>}
 

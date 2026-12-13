@@ -226,20 +226,20 @@ export function ModuleView({ module, ctx }: { module: ModuleDef; ctx: ModuleCtx 
 
   const current = module.tabs.find((t) => t.id === tab) || module.tabs[0];
   return (
-    <div className="space-y-5">
-      <div>
-        <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">{module.title}</h1>
-        <p className="mt-1 text-slate-600">{module.desc}</p>
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+        <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">{module.title}</h1>
+        <p className="text-sm text-slate-500">{module.desc}</p>
       </div>
       <div role="tablist" aria-label={`${module.title} sections`} className="sticky top-0 z-10 -mx-1 flex gap-1 overflow-x-auto border-b border-slate-200 bg-[inherit] px-1 backdrop-blur">
         {module.tabs.map((t) => (
           <button key={t.id} role="tab" aria-selected={t.id === current.id} onClick={() => setTab(t.id)}
-            className={`-mb-px inline-flex shrink-0 items-center gap-2 border-b-2 px-3.5 py-2.5 text-sm font-semibold transition ${t.id === current.id ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-slate-500 hover:text-slate-900'}`}>
+            className={`-mb-px inline-flex shrink-0 items-center gap-2 border-b-2 px-3 py-2 text-sm font-semibold transition ${t.id === current.id ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-slate-500 hover:text-slate-900'}`}>
             <t.icon className="h-4 w-4" />{t.label}
           </button>
         ))}
       </div>
-      <p className="text-sm text-slate-500">{current.hint}</p>
+      <p className="text-xs text-slate-500">{current.hint}</p>
       <div key={`${module.id}:${current.id}`}><Suspense fallback={<div className="p-8 text-sm text-slate-500">Loading…</div>}>{current.render(ctx)}</Suspense></div>
     </div>
   );
