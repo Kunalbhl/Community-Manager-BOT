@@ -128,6 +128,7 @@ const getInitialCommunity = (): string => {
   return 'comm_default';
 };
 
+import { PageErrorBoundary } from './components/common/PageErrorBoundary.js';
 const PageFallback = () => (
   <div className="flex min-h-[40vh] items-center justify-center" role="status" aria-live="polite">
     <span className="h-5 w-5 animate-spin rounded-full border-2 border-indigo-200 border-t-indigo-600" />
@@ -787,7 +788,7 @@ function AppShell() {
 
         {/* Dynamic Content View */}
         <main className="flex-1 overflow-y-auto p-3 sm:p-4 lg:p-5">
-          <div className="mx-auto w-full max-w-[min(100%,2560px)]"><Suspense fallback={<PageFallback />}>
+          <div className="mx-auto w-full max-w-[min(100%,2560px)]"><PageErrorBoundary resetKey={`${portalMode}:${activeCommunitySection}:${activePlatformSection}`}><Suspense fallback={<PageFallback />}>
             {portalMode === 'COMMUNITY_DASHBOARD' && sectionHistory.current.length > 0 && (
               <button onClick={goBackSection} className="float-left mr-3 mt-1 inline-flex items-center gap-1.5 rounded-lg px-2 py-0.5 text-xs font-semibold text-slate-500 transition hover:bg-white hover:text-indigo-700">
                 <span aria-hidden>←</span> Back
@@ -846,7 +847,7 @@ function AppShell() {
             ) : (
               renderCommunityContent()
             )}
-          </Suspense></div>
+          </Suspense></PageErrorBoundary></div>
         </main>
       </div>
 
