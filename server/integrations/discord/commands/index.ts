@@ -17,6 +17,7 @@ import { supportCommand } from './support.command.js';
 import { helpCommand } from './help.command.js';
 import { userStatusCommand } from './userStatus.command.js';
 import { communityManagerPortalCommand } from './portal.command.js';
+import { dashboardCommand } from './dashboard.command.js';
 import { approveCommand, rejectCommand, escalateCommand } from './reviewDecision.command.js';
 import { ticketCommand, warnCommand, warningsCommand } from './toolkit.command.js';
 import { suggestCommand, feedbackCommand } from './suggest.command.js';
@@ -33,6 +34,7 @@ export * from './types.js';
 
 export const discordCommands: SlashCommandDefinition[] = [
   communityManagerPortalCommand, // /community-manager
+  dashboardCommand,             // /dashboard
   languageCommand,              // /language
   translateCommand,             // /translate
   userStatusCommand,            // /user-status
