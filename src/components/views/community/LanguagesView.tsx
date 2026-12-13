@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { useApi } from './ServerToolsView';
+import { useApi, Toggle } from './ServerToolsView';
 
 const card = 'rounded-2xl border border-slate-200 bg-white p-5 shadow-sm';
 const btn = 'inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50';
@@ -21,7 +21,7 @@ export function LanguagesView({ communityId }: { communityId: string }) {
       {msg && <div className={`rounded-lg px-3 py-2 text-sm ${msg.ok ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-800'}`}>{msg.text}</div>}
       <section className={card}>
         <div className="flex items-start justify-between gap-3"><div><h3 className="text-lg font-bold text-slate-900">Languages</h3><p className="mt-1 text-sm text-slate-500">Members choose with <b>/language</b>. The bot’s private messages to them (welcome, buddy, check-in) arrive in their language, with your original underneath. <b>/translate</b> translates any text for them. Translation uses the AI key.</p></div>
-          <label className="flex items-center gap-2 text-sm text-slate-800"><input type="checkbox" checked={c.enabled} onChange={(e) => setC({ ...c, enabled: e.target.checked })} /> {c.enabled ? 'On' : 'Off'}</label></div>
+          <Toggle on={c.enabled} onChange={(v) => setC({ ...c, enabled: v })} label={c.enabled ? 'On' : 'Off'} /></div>
         <label className="mt-3 block text-sm text-slate-700">Your server’s own language<select className="mt-1 block rounded-lg border border-slate-300 px-3 py-1.5 text-sm" value={c.defaultLang} onChange={(e) => setC({ ...c, defaultLang: e.target.value })}>{Object.entries(d.all).map(([k, n]) => <option key={k} value={k}>{n as string}</option>)}</select></label>
         <div className="mt-3 text-sm text-slate-700">Languages members can choose</div>
         <div className="mt-1 flex flex-wrap gap-2">{Object.entries(d.all).map(([k, n]) => <label key={k} className={`cursor-pointer rounded-full border px-3 py-1 text-xs ${c.offered.includes(k) ? 'border-indigo-300 bg-indigo-50 text-indigo-800' : 'border-slate-200 text-slate-600'}`}><input type="checkbox" className="mr-1" checked={c.offered.includes(k)} onChange={() => toggle(k)} />{n as string}</label>)}</div>

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Wand2, LayoutTemplate, Archive, RotateCcw, Trash2, Check, Plus } from 'lucide-react';
-import { useApi } from './ServerToolsView';
+import { useApi, Toggle } from './ServerToolsView';
 
 type Tpl = { id: string; name: string; description: string; roles: number; channels: number };
 type Backup = { id: string; label: string; createdAt: string; auto: boolean; counts: { roles: number; channels: number } };
@@ -89,10 +89,7 @@ export function ServerKitView({ communityId }: { communityId: string }) {
       <section className={card}>
         <h3 className="flex items-center gap-2 font-semibold text-slate-900"><Archive size={16} /> Backups</h3>
         <p className="mt-1 text-sm text-slate-500">Saves your roles, channels, categories, permissions and the bot’s settings. Restoring only puts back what is missing; it never deletes or changes what is there.</p>
-        <label className="mt-3 flex items-center gap-2 text-sm text-slate-800">
-          <input type="checkbox" checked={auto} onChange={(e) => run(async () => { await api('/kit/settings', 'PUT', { autoBackup: e.target.checked }); setAuto(e.target.checked); })} />
-          Back up automatically every day (keeps the last 7)
-        </label>
+        <div className="mt-3"><Toggle on={auto} onChange={(v) => run(async () => { await api('/kit/settings', 'PUT', { autoBackup: v }); setAuto(v); })} label="Back up automatically every day (keeps the last 7)" /></div>
         <div className="mt-3"><button className={btn} disabled={busy} onClick={() => run(async () => { await api('/kit/backups', 'POST', { label: 'Manual backup' }); setMsg({ ok: true, text: 'Backup saved.' }); await load(); })}>Back up now</button></div>
         <div className="mt-3 divide-y divide-slate-100">
           {!backups.length && <div className="py-2 text-sm text-slate-500">No backups yet.</div>}

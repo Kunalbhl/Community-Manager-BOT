@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Send, Clock, Pin, Trash2, Megaphone, Plus, X } from 'lucide-react';
-import { useApi } from './ServerToolsView';
+import { useApi, Toggle } from './ServerToolsView';
 import { ChannelSelect } from '../../common/DiscordPickers';
 
 type Field = { name: string; value: string; inline?: boolean };
@@ -108,7 +108,7 @@ export function EmbedKitView({ communityId }: { communityId: string }) {
       <section className={card}>
         <h3 className="flex items-center gap-2 text-lg font-bold text-slate-900"><Megaphone size={16} /> Auto-publish announcements</h3>
         <p className="mt-1 text-sm text-slate-500">In an announcement channel, every new message is published to servers that follow it, without pressing Publish.</p>
-        <label className="mt-3 flex items-center gap-2 text-sm text-slate-800"><input type="checkbox" checked={Boolean(kit?.autoPublish?.enabled)} onChange={(e) => saveAuto({ enabled: e.target.checked, channelIds: kit?.autoPublish?.channelIds || [] })} /> Publish automatically</label>
+        <div className="mt-3"><Toggle on={Boolean(kit?.autoPublish?.enabled)} onChange={(v) => saveAuto({ enabled: v, channelIds: kit?.autoPublish?.channelIds || [] })} label="Publish automatically" /></div>
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <div className="min-w-[220px]"><ChannelSelect communityId={communityId} value={apChannel} onChange={setApChannel} placeholder="Only these channels (empty = all announcement channels)" /></div>
           <button className={ghost} disabled={!apChannel} onClick={() => { saveAuto({ enabled: true, channelIds: [...new Set([...(kit?.autoPublish?.channelIds || []), apChannel])] }); setApChannel(''); }}>Add</button>

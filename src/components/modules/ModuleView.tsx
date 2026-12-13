@@ -1,5 +1,6 @@
 import { SuggestionsView } from '../views/community/SuggestionsView.js';
 import { EmbedKitView } from '../views/community/EmbedKitView.js';
+import { ProtectionView } from '../views/community/ProtectionView.js';
 import { RosterView } from '../views/community/RosterView.js';
 import { LanguagesView } from '../views/community/LanguagesView.js';
 import { JourneyView } from '../views/community/JourneyView.js';
@@ -88,33 +89,31 @@ export const MODULES: Record<string, ModuleDef> = {
       { id: 'role-panels', label: 'Role panels', icon: MousePointerClick, hint: 'Let members pick their own roles with buttons: games, regions, pings and more.', render: (c) => <CommunityFeaturesView communityId={c.communityId} only="buttonRoles" /> },
       { id: 'role-rules', label: 'Role rules', icon: UserCheck, hint: 'Which roles an approved applicant gets, and when.', render: (c) => <ServerToolsView communityId={c.communityId} only="roles" /> },
       { id: 'temp-roles', label: 'Temporary roles', icon: Clock, hint: 'Give a role for a limited time to chosen members or everyone who has another role. The bot takes it back by itself.', render: (c) => <TempRolesView communityId={c.communityId} /> },
-      { id: 'levels', label: 'Levels & XP', icon: TrendingUp, hint: 'Members earn XP by chatting and unlock reward roles.', render: (c) => <CommunityFeaturesView communityId={c.communityId} only="levels" /> },
+      { id: 'progress', label: 'Levels & reputation', icon: TrendingUp, hint: 'What members earn by taking part: XP and levels, and a transparent trust score. Both can unlock roles.', render: (c) => <Switcher id="progress" options={[{ id: 'levels', label: 'Levels & XP', icon: TrendingUp, render: () => <CommunityFeaturesView communityId={c.communityId} only="levels" /> }, { id: 'reputation', label: 'Reputation score', icon: Star, render: () => <ReputationView communityId={c.communityId} /> }]} /> },
       { id: 'birthdays', label: 'Birthdays', icon: Cake, hint: 'Members save their birthday with /birthday; the bot celebrates on the day.', render: (c) => <CommunityFeaturesView communityId={c.communityId} only="birthdays" /> },
       { id: 'server-stats', label: 'Server stats', icon: BarChart3, hint: 'Channels whose names show live numbers: members, a role’s members, online, boosts and more.', render: (c) => <CommunityFeaturesView communityId={c.communityId} only="stats" /> },
-      { id: 'roster', label: 'Roster', icon: Users, hint: 'Who plays which role, their rank and availability, and which spots still need filling.', render: (c) => <RosterView communityId={c.communityId} /> },
       { id: 'languages', label: 'Languages', icon: Mic, hint: 'Let members choose a language for the bot’s private messages, and translate text with /translate.', render: (c) => <LanguagesView communityId={c.communityId} /> },
       { id: 'journey', label: 'Journey', icon: TrendingUp, hint: 'Follows each member from application to regular, nudges them at the right time, matches a buddy, and shows which recruiter and buddy keep people.', render: (c) => <JourneyView communityId={c.communityId} /> },
-      { id: 'reputation', label: 'Reputation', icon: Star, hint: 'A transparent trust score for every member, and roles that unlock at a score.', render: (c) => <ReputationView communityId={c.communityId} /> },
-      { id: 'directory', label: 'Member list', icon: Users, hint: 'Everyone in the server, live from Discord, with their name in this server and their roles.', render: (c) => <MemberListView communityId={c.communityId} /> },
+      { id: 'directory', label: 'Member list & roster', icon: Users, hint: 'Everyone in the server with their roles and details, and the roster of who plays which role.', render: (c) => <Switcher id="directory" options={[{ id: 'list', label: 'Member list', icon: Users, render: () => <MemberListView communityId={c.communityId} /> }, { id: 'roster', label: 'Roster & open spots', icon: ClipboardList, render: () => <RosterView communityId={c.communityId} /> }]} /> },
     ],
   },
   engagement: {
     id: 'engagement', title: 'Engagement', desc: 'Messages, polls, events, giveaways and starboard, all posted by the bot.',
     tabs: [
-      { id: 'messages', label: 'Messages', icon: Megaphone, hint: 'Send a message now or later, repeat it, or remind someone. One place for every message the bot sends on a schedule.', render: (c) => <Switcher id="messages" options={[{ id: 'once', label: 'Send once or later', icon: Megaphone, render: () => <EngagementView communityId={c.communityId} only="announcements" /> }, { id: 'repeat', label: 'Repeat or send by DM', icon: Repeat, render: () => <EngagementView communityId={c.communityId} only="campaigns" /> }, { id: 'remind', label: 'Remind someone', icon: Clock, render: () => <EngagementView communityId={c.communityId} only="reminders" /> }]} /> },
+      { id: 'messages', label: 'Messages', icon: Megaphone, hint: 'Send a message now or later, repeat it, or remind someone. One place for every message the bot sends on a schedule.', render: (c) => <Switcher id="messages" options={[{ id: 'design', label: 'Designed post', icon: Megaphone, render: () => <EmbedKitView communityId={c.communityId} /> }, { id: 'once', label: 'Send once or later', icon: Megaphone, render: () => <EngagementView communityId={c.communityId} only="announcements" /> }, { id: 'repeat', label: 'Repeat or send by DM', icon: Repeat, render: () => <EngagementView communityId={c.communityId} only="campaigns" /> }, { id: 'remind', label: 'Remind someone', icon: Clock, render: () => <EngagementView communityId={c.communityId} only="reminders" /> }]} /> },
       { id: 'polls', label: 'Polls', icon: BarChart3, hint: 'Native Discord polls that close on time.', render: (c) => <EngagementView communityId={c.communityId} only="polls" /> },
       { id: 'events', label: 'Events', icon: CalendarDays, hint: 'Events members register for with buttons in Discord.', render: (c) => <EventsView communityId={c.communityId} /> },
       { id: 'giveaways', label: 'Giveaways', icon: PartyPopper, hint: 'A button giveaway in Discord, or a web form people fill with Discord or Google sign-in. Winners are picked fairly.', render: (c) => <Switcher id="giveaways" options={[{ id: 'button', label: 'Button giveaway in Discord', icon: PartyPopper, render: () => <CommunityFeaturesView communityId={c.communityId} only="giveaways" /> }, { id: 'form', label: 'Web form giveaway', icon: ClipboardList, render: () => <GiveawayFormsView communityId={c.communityId} /> }]} /> },
       { id: 'commands', label: 'Custom commands', icon: TerminalSquare, hint: 'Your own text commands, like !rules or !socials.', render: (c) => <CommunityFeaturesView communityId={c.communityId} only="custom" /> },
       { id: 'suggestions', label: 'Suggestions', icon: Lightbulb, hint: 'Members send ideas and feedback with /suggest and /feedback; staff follow them up here.', render: (c) => <SuggestionsView communityId={c.communityId} /> },
       { id: 'starboard', label: 'Starboard', icon: Star, hint: 'Messages with enough star reactions are reposted in a highlight channel.', render: (c) => <CommunityFeaturesView communityId={c.communityId} only="starboard" /> },
-      { id: 'embeds', label: 'Designed posts', icon: Megaphone, hint: 'Build announcements with a live preview, schedule them, keep a message stuck to the bottom of a channel and auto-publish announcements.', render: (c) => <EmbedKitView communityId={c.communityId} /> },
       { id: 'templates', label: 'Templates', icon: FileText, hint: 'Saved messages you can reuse from any message box.', render: (c) => <EngagementView communityId={c.communityId} only="templates" /> },
     ],
   },
   moderation: {
     id: 'moderation', title: 'Moderation', desc: 'Warnings, tickets, logs, the blacklist and tools that keep the server safe.',
     tabs: [
+      { id: 'protection', label: 'Protection', icon: ShieldAlert, hint: 'All the shields that guard the server in one place: what is on, and where to adjust each one.', render: (c) => <ProtectionView communityId={c.communityId} /> },
       { id: 'warnings', label: 'Warnings', icon: ShieldAlert, hint: 'Every warning given, plus the points per reason and the action taken at each level.', render: (c) => <Switcher id="warnings" options={[{ id: 'log', label: 'Warnings given', icon: ShieldAlert, render: () => <WarningsPanel communityId={c.communityId} /> }, { id: 'rules', label: 'Rules and actions', icon: Scale, render: () => <ServerToolsView communityId={c.communityId} only="warnings" /> }]} /> },
       { id: 'automod', label: 'Auto-moderation', icon: ShieldAlert, hint: 'Catches spam, invite links, mass mentions and more by itself, and protects the server from raids.', render: (c) => <ServerToolsView communityId={c.communityId} only="automod" /> },
       { id: 'tickets', label: 'Tickets', icon: Ticket, hint: 'Members open private tickets by type; staff claim and close them.', render: (c) => <ServerToolsView communityId={c.communityId} only="tickets" /> },
@@ -142,9 +141,9 @@ export const MODULES: Record<string, ModuleDef> = {
 const LEGACY: Record<string, [string, string?, string?]> = {
   'server-tools:recruit': ['recruitment', 'discord'], 'server-tools:rooms': ['recruitment', 'rooms'], 'server-tools:roles': ['members', 'role-rules'],
   'server-tools:warnings': ['moderation', 'warnings', 'rules'], 'server-tools:tickets': ['moderation', 'tickets'], 'server-tools:bulk': ['moderation', 'bulk'], 'server-tools': ['recruitment', 'discord'],
-  'community-features:levels': ['members', 'levels'], 'community-features:verification': ['members', 'verification'], 'community-features:buttonRoles': ['members', 'role-panels'],
+  'community-features:levels': ['members', 'progress', 'levels'], 'community-features:verification': ['members', 'verification'], 'community-features:buttonRoles': ['members', 'role-panels'],
   'community-features:birthdays': ['members', 'birthdays'], 'community-features:logs': ['moderation', 'logs'], 'community-features:starboard': ['engagement', 'starboard'],
-  'community-features:giveaways': ['engagement', 'giveaways'], 'community-features:custom': ['engagement', 'commands'], 'community-features': ['members', 'levels'],
+  'community-features:giveaways': ['engagement', 'giveaways'], 'community-features:custom': ['engagement', 'commands'], 'community-features': ['members', 'progress', 'levels'],
   'settings:recruitment': ['recruitment', 'settings'], 'applications': ['recruitment', 'applications'], 'interviews': ['recruitment', 'interviews'], 'onboarding-interview': ['recruitment', 'interviews'],
   'recruitment-settings': ['recruitment', 'settings'], 'recruiters': ['recruitment', 'recruiters'], 'recruiter-codes': ['recruitment', 'recruiters'], 'rewards': ['recruitment', 'rewards'],
   'recruitment-command-center': ['recruitment', 'overview'], 'candidates': ['recruitment', 'applications'],
@@ -159,11 +158,20 @@ const LEGACY: Record<string, [string, string?, string?]> = {
 };
 
 const TAB_KEY = 'cm_module_tab';
+/** Tabs that were merged into another tab (with the screen to show inside it), so old links and the setup guide still land right. */
+const TAB_ALIAS: Record<string, [string, string?]> = { levels: ['progress', 'levels'], reputation: ['progress', 'reputation'], embeds: ['messages', 'design'], roster: ['directory', 'roster'] };
+function aliasTab(t: string | null): string | null {
+  if (!t || !TAB_ALIAS[t]) return t;
+  const [tab, sub] = TAB_ALIAS[t];
+  try { if (sub) sessionStorage.setItem('cm_sub', `${tab}:${sub}`); } catch { /* ignore */ }
+  return tab;
+}
 
 /** Translate an old section (plus an optional pending tab) into module + tab. */
 export function resolveSection(section: string): { section: string; tab?: string } {
   let pending: string | null = null;
   try { pending = sessionStorage.getItem('cm_open_tab'); } catch { /* ignore */ }
+  if (pending && MODULES[section] && !MODULES[section].tabs.some((t) => t.id === pending)) pending = aliasTab(pending);
   // A real module asked for one of its own tabs (search, setup guide): that wins over the old-name fallback below,
   // which maps e.g. "members" to the Member list and used to hijack "Role rules".
   if (MODULES[section] && pending && MODULES[section].tabs.some((t) => t.id === pending)) {
@@ -193,7 +201,7 @@ export function ModuleView({ module, ctx }: { module: ModuleDef; ctx: ModuleCtx 
   const pick = () => {
     let t: string | null = null;
     try { t = sessionStorage.getItem(TAB_KEY); sessionStorage.removeItem(TAB_KEY); } catch { /* ignore */ }
-    t = t || urlTab();
+    t = aliasTab(t || urlTab());
     return module.tabs.some((x) => x.id === t) ? (t as string) : module.tabs[0].id;
   };
   const [tab, setTab] = useState(pick);
