@@ -4,6 +4,7 @@ import { takeOpenTab, goTo } from './SetupGuideView.js';
 import { MemberName } from '../../common/DiscordPickers.js';
 import { TicketPanelDesigner, TicketTypeExtras } from './TicketPanelDesigner.js';
 import { TemplateField, RECRUIT_VARS } from '../../common/TemplateField.js';
+import { requestEnable } from '../../common/ChannelPromptHost.js';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ClipboardList, Ticket, ShieldAlert, UserCheck, Mic, Layers, Plus, Trash2, Save, RefreshCw, Send, X, CheckCircle2, AlertTriangle, ArrowUp,
@@ -153,10 +154,28 @@ export const input = 'w-full rounded-lg border border-slate-300 bg-white px-3 py
 export const btn = 'inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50';
 export const ghost = 'inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50';
 
-export function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
+/**
+ * `module` ties the switch to a feature that needs channels. Turning it on then asks which channel to use
+ * (and reuses or creates it), the same as the feature list in the Setup Guide.
+ */
+export function Toggle({ on, onChange, label, module, moduleLabel }: { on: boolean; onChange: (v: boolean) => void; label: string; module?: string; moduleLabel?: string }) {
+  const [busy, setBusy] = useState(false);
+  const click = async () => {
+    const community = (window as any).__cmCommunity as string | undefined;
+    if (!on && module && community) {
+      setBusy(true);
+      const res = await requestEnable(community, module, moduleLabel || module);
+      setBusy(false);
+      if (res.message === 'cancelled') return;
+      // The server has switched it on and set its channels. Reload the page's data so a later Save cannot overwrite them.
+      if (res.ok) window.dispatchEvent(new CustomEvent('cm:module-changed'));
+      return;
+    }
+    onChange(!on);
+  };
   return (
     <label className="flex cursor-pointer items-center gap-3 text-sm font-medium text-slate-700">
-      <button type="button" role="switch" aria-checked={on} onClick={() => onChange(!on)} className={`relative h-6 w-11 rounded-full transition ${on ? 'bg-indigo-600' : 'bg-slate-300'}`}>
+      <button type="button" role="switch" aria-checked={on} disabled={busy} onClick={click} className={`relative h-6 w-11 rounded-full transition ${on ? 'bg-indigo-600' : 'bg-slate-300'} ${busy ? 'opacity-60' : ''}`}>
         <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition ${on ? 'left-[22px]' : 'left-0.5'}`} />
       </button>
       {label}
@@ -269,7 +288,7 @@ function TicketsTab({ communityId, api, cfg, res, onSave }: { communityId: strin
       </Card>
     <div className="grid gap-6 2xl:grid-cols-[1.3fr_1fr]">
       <div className="space-y-6">
-        <Card title="Ticket settings" right={<Toggle on={c.enabled} onChange={(v) => setC({ ...c, enabled: v })} label={c.enabled ? 'On' : 'Off'} />}>
+        <Card title="Ticket settings" right={<Toggle module="tickets" moduleLabel="Tickets" on={c.enabled} onChange={(v) => setC({ ...c, enabled: v })} label={c.enabled ? 'On' : 'Off'} />}>
           <div className="grid gap-4 md:grid-cols-2">
             <label className="text-sm font-medium text-slate-700">Category for ticket channels<div className="mt-1"><Pick options={res.categories} value={c.categoryId} onChange={(v) => setC({ ...c, categoryId: v })} placeholder="Create “Tickets” automatically" /></div></label>
             <label className="text-sm font-medium text-slate-700">Log channel (opened / closed tickets)<div className="mt-1"><Pick options={res.textChannels} value={c.logChannelId} onChange={(v) => setC({ ...c, logChannelId: v })} placeholder="No log channel" /></div></label>
@@ -581,7 +600,7 @@ function ReviewRoomsTab({ communityId, api, cfg, res, onSave }: { communityId: s
   return (
     <div className="grid gap-6 2xl:grid-cols-[1.3fr_1fr]">
       <div className="space-y-6">
-        <Card title="Review rooms" right={<Toggle on={c.enabled} onChange={(v) => setC({ ...c, enabled: v })} label={c.enabled ? 'On' : 'Off'} />}
+        <Card title="Review rooms" right={<Toggle module="reviewRooms" moduleLabel="Review rooms" on={c.enabled} onChange={(v) => setC({ ...c, enabled: v })} label={c.enabled ? 'On' : 'Off'} />}
           desc="Every new application gets a private channel. Inside it, reviewers can start a temporary voice room for the interview, escalate to a higher rank, and approve or reject.">
           <div className="grid gap-4 md:grid-cols-3">
             <label className="text-sm font-medium text-slate-700">Category<div className="mt-1"><Pick options={res.categories} value={c.categoryId} onChange={(v) => setC({ ...c, categoryId: v })} placeholder="Create “Applications”" /></div></label>
@@ -1397,7 +1416,7 @@ function AutoModTab({ cfg, res, onSave }: { cfg: any; res: Resources; onSave: (v
   return (
     <div className="space-y-6">
       <Card title="Auto-moderation" desc="The bot reads every message. If it breaks one of the rules you switch on below, the message is removed straight away. Staff (Manage Messages) are never touched."
-        right={<Toggle on={c.enabled} onChange={(v) => setC({ ...c, enabled: v })} label={c.enabled ? 'On' : 'Off'} />}>
+        right={<Toggle module="automod" moduleLabel="Auto-moderation" on={c.enabled} onChange={(v) => setC({ ...c, enabled: v })} label={c.enabled ? 'On' : 'Off'} />}>
         <div className="grid gap-4 md:grid-cols-2">
           <div className="text-sm font-medium text-slate-700">Report every catch in this channel<div className="mt-1"><select className={input} value={c.logChannelId || ''} onChange={(e) => setC({ ...c, logChannelId: e.target.value })}><option value="">Use the Server logs channel</option>{res.textChannels.map((ch) => <option key={ch.id} value={ch.id}>#{ch.name}</option>)}</select></div></div>
           <div className="flex items-end"><Toggle on={c.tellMember} onChange={(v) => setC({ ...c, tellMember: v })} label="Tell the member why (a short note that disappears)" /></div>

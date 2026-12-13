@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useState } from 'react';
 import { Header } from './components/layout/Header.js';
 import { Sidebar } from './components/layout/Sidebar.js';
 import { NotificationDrawer } from './components/layout/NotificationDrawer.js';
@@ -129,6 +129,7 @@ const getInitialCommunity = (): string => {
 };
 
 import { PageErrorBoundary } from './components/common/PageErrorBoundary.js';
+const ChannelPromptHost = lazy(() => import('./components/common/ChannelPromptHost.js').then((m) => ({ default: m.ChannelPromptHost })));
 const PageFallback = () => (
   <div className="flex min-h-[40vh] items-center justify-center" role="status" aria-live="polite">
     <span className="h-5 w-5 animate-spin rounded-full border-2 border-indigo-200 border-t-indigo-600" />
@@ -234,6 +235,9 @@ function AppShell() {
 
   // Tenant / Community & Workspace Context
   const [selectedCommunity, setSelectedCommunity] = useState<string>(getInitialCommunity);
+  const [refreshTick, setRefreshTick] = useState(0);
+  useEffect(() => { (window as any).__cmCommunity = selectedCommunity; }, [selectedCommunity]);
+  useEffect(() => { const f = () => setRefreshTick((n) => n + 1); window.addEventListener('cm:module-changed', f); return () => window.removeEventListener('cm:module-changed', f); }, []);
   const [selectedWorkspaceId, setSelectedWorkspaceId] = useState<string>('');
   const [showWorkspaceSettings, setShowWorkspaceSettings] = useState<boolean>(false);
 
@@ -788,7 +792,7 @@ function AppShell() {
 
         {/* Dynamic Content View */}
         <main className="flex-1 overflow-y-auto p-3 sm:p-4 lg:p-5">
-          <div className="mx-auto w-full max-w-[min(100%,2560px)]"><PageErrorBoundary resetKey={`${portalMode}:${activeCommunitySection}:${activePlatformSection}`}><Suspense fallback={<PageFallback />}>
+          <div className="mx-auto w-full max-w-[min(100%,2560px)]"><PageErrorBoundary key={refreshTick} resetKey={`${portalMode}:${activeCommunitySection}:${activePlatformSection}`}><Suspense fallback={<PageFallback />}>
             {portalMode === 'COMMUNITY_DASHBOARD' && sectionHistory.current.length > 0 && (
               <button onClick={goBackSection} className="float-left mr-3 mt-1 inline-flex items-center gap-1.5 rounded-lg px-2 py-0.5 text-xs font-semibold text-slate-500 transition hover:bg-white hover:text-indigo-700">
                 <span aria-hidden>←</span> Back
@@ -859,6 +863,7 @@ function AppShell() {
         onNotificationsUpdated={fetchUnreadNotifications}
       />
 
+      <Suspense fallback={null}><ChannelPromptHost /></Suspense>
       {/* Global Command & Search Menu */}
       <Suspense fallback={null}>
       <CommandMenu

@@ -106,7 +106,7 @@ function LevelsTab({ api, cfg, res, onSave }: any) {
   return (
     <div className="grid gap-6 2xl:grid-cols-[1.3fr_1fr]">
       <div className="space-y-6">
-        <Card title="Levels & XP" right={<Toggle on={c.enabled} onChange={(v) => setC({ ...c, enabled: v })} label={c.enabled ? 'On' : 'Off'} />}>
+        <Card title="Levels & XP" right={<Toggle module="levels" moduleLabel="Levels & XP" on={c.enabled} onChange={(v) => setC({ ...c, enabled: v })} label={c.enabled ? 'On' : 'Off'} />}>
           <div className="grid gap-4 md:grid-cols-3">
             <Label t="XP per message (min)"><input type="number" className={input} value={c.minXp} onChange={(e) => setC({ ...c, minXp: Number(e.target.value) })} /></Label>
             <Label t="XP per message (max)"><input type="number" className={input} value={c.maxXp} onChange={(e) => setC({ ...c, maxXp: Number(e.target.value) })} /></Label>
@@ -348,7 +348,7 @@ const LOG_EVENTS: [string, string][] = [['memberJoin', 'Members joining'], ['mem
 function LogsTab({ cfg, res, onSave }: any) {
   const [c, setC] = useState(cfg);
   return (
-    <Card title="Server logs" right={<Toggle on={c.enabled} onChange={(v) => setC({ ...c, enabled: v })} label={c.enabled ? 'On' : 'Off'} />} desc="Use a channel only staff can see.">
+    <Card title="Server logs" right={<Toggle module="logs" moduleLabel="Server logs" on={c.enabled} onChange={(v) => setC({ ...c, enabled: v })} label={c.enabled ? 'On' : 'Off'} />} desc="Use a channel only staff can see.">
       <div className="max-w-md"><Label t="Log channel"><Pick options={res.textChannels} value={c.channelId} onChange={(v) => setC({ ...c, channelId: v })} placeholder="Choose a channel" /></Label></div>
       <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {LOG_EVENTS.map(([k, l]) => (
@@ -364,7 +364,7 @@ function LogsTab({ cfg, res, onSave }: any) {
 function StarboardTab({ cfg, res, onSave }: any) {
   const [c, setC] = useState(cfg);
   return (
-    <Card title="Starboard" right={<Toggle on={c.enabled} onChange={(v) => setC({ ...c, enabled: v })} label={c.enabled ? 'On' : 'Off'} />}>
+    <Card title="Starboard" right={<Toggle module="starboard" moduleLabel="Starboard" on={c.enabled} onChange={(v) => setC({ ...c, enabled: v })} label={c.enabled ? 'On' : 'Off'} />}>
       <div className="grid gap-4 md:grid-cols-3">
         <Label t="Highlight channel"><Pick options={res.textChannels} value={c.channelId} onChange={(v) => setC({ ...c, channelId: v })} placeholder="Choose a channel" /></Label>
         <Label t="Emoji"><input className={input} value={c.emoji} onChange={(e) => setC({ ...c, emoji: e.target.value })} /></Label>
@@ -384,7 +384,7 @@ function BirthdaysTab({ api, cfg, res, onSave }: any) {
   const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   return (
     <div className="grid gap-6 2xl:grid-cols-[1.3fr_1fr]">
-      <Card title="Birthdays" right={<Toggle on={c.enabled} onChange={(v) => setC({ ...c, enabled: v })} label={c.enabled ? 'On' : 'Off'} />}>
+      <Card title="Birthdays" right={<Toggle module="birthdays" moduleLabel="Birthdays" on={c.enabled} onChange={(v) => setC({ ...c, enabled: v })} label={c.enabled ? 'On' : 'Off'} />}>
         <div className="grid gap-4 md:grid-cols-2">
           <Label t="Announcement channel"><Pick options={res.textChannels} value={c.channelId} onChange={(v) => setC({ ...c, channelId: v })} placeholder="Choose a channel" /></Label>
           <Label t="Birthday role for the day (optional)"><Pick options={res.roles} value={c.roleId} onChange={(v) => setC({ ...c, roleId: v })} placeholder="None" /></Label>
