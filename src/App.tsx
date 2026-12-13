@@ -1,70 +1,70 @@
-import React, { useState } from 'react';
+import React, { lazy, Suspense, useState } from 'react';
 import { Header } from './components/layout/Header.js';
 import { Sidebar } from './components/layout/Sidebar.js';
 import { NotificationDrawer } from './components/layout/NotificationDrawer.js';
-import { ContactPage } from './components/site/ContactPage.js';
-import { LegalPage } from './components/site/LegalPage.js';
+const ContactPage = lazy(() => import('./components/site/ContactPage.js').then((m) => ({ default: m.ContactPage })));
+const LegalPage = lazy(() => import('./components/site/LegalPage.js').then((m) => ({ default: m.LegalPage })));
 import { DiscordRedirect } from './components/site/DiscordRedirect.js';
-import { CommunityFeaturesView } from './components/views/community/CommunityFeaturesView.js';
-import { TeamAccessView } from './components/views/community/TeamAccessView.js';
-import { SetupGuideView } from './components/views/community/SetupGuideView.js';
-import { HomeToday } from './components/views/community/HomeToday.js';
-import { ServerToolsView } from './components/views/community/ServerToolsView.js';
-import { CapabilitiesView } from './components/views/community/CapabilitiesView.js';
+const CommunityFeaturesView = lazy(() => import('./components/views/community/CommunityFeaturesView.js').then((m) => ({ default: m.CommunityFeaturesView })));
+const TeamAccessView = lazy(() => import('./components/views/community/TeamAccessView.js').then((m) => ({ default: m.TeamAccessView })));
+const SetupGuideView = lazy(() => import('./components/views/community/SetupGuideView.js').then((m) => ({ default: m.SetupGuideView })));
+const HomeToday = lazy(() => import('./components/views/community/HomeToday.js').then((m) => ({ default: m.HomeToday })));
+const ServerToolsView = lazy(() => import('./components/views/community/ServerToolsView.js').then((m) => ({ default: m.ServerToolsView })));
+const CapabilitiesView = lazy(() => import('./components/views/community/CapabilitiesView.js').then((m) => ({ default: m.CapabilitiesView })));
 import { MODULES, ModuleView, resolveSection, setPendingModuleTab } from './components/modules/ModuleView.js';
-import { AccessDeniedView } from './components/views/AccessDeniedView.js';
-import { ApplicantPortalView } from './components/views/ApplicantPortalView.js';
-import { RecruiterPortalView } from './components/views/RecruiterPortalView.js';
+const AccessDeniedView = lazy(() => import('./components/views/AccessDeniedView.js').then((m) => ({ default: m.AccessDeniedView })));
+const ApplicantPortalView = lazy(() => import('./components/views/ApplicantPortalView.js').then((m) => ({ default: m.ApplicantPortalView })));
+const RecruiterPortalView = lazy(() => import('./components/views/RecruiterPortalView.js').then((m) => ({ default: m.RecruiterPortalView })));
 
 // Platform Views
-import { PlatformOverviewView } from './components/views/platform/PlatformOverviewView.js';
-import { PlatformServersView } from './components/views/platform/PlatformServersView.js';
-import { PlatformUsersView } from './components/views/platform/PlatformUsersView.js';
-import { PlatformAnalyticsView } from './components/views/platform/PlatformAnalyticsView.js';
-import { PlatformFeedbackView } from './components/views/platform/PlatformFeedbackView.js';
-import { PlatformHealthView } from './components/views/platform/PlatformHealthView.js';
-import { PlatformSettingsView } from './components/views/platform/PlatformSettingsView.js';
-import { PlatformAuditView } from './components/views/platform/PlatformAuditView.js';
-import { PlatformAuthModal } from './components/views/platform/PlatformAuthModal.js';
+const PlatformOverviewView = lazy(() => import('./components/views/platform/PlatformOverviewView.js').then((m) => ({ default: m.PlatformOverviewView })));
+const PlatformServersView = lazy(() => import('./components/views/platform/PlatformServersView.js').then((m) => ({ default: m.PlatformServersView })));
+const PlatformUsersView = lazy(() => import('./components/views/platform/PlatformUsersView.js').then((m) => ({ default: m.PlatformUsersView })));
+const PlatformAnalyticsView = lazy(() => import('./components/views/platform/PlatformAnalyticsView.js').then((m) => ({ default: m.PlatformAnalyticsView })));
+const PlatformFeedbackView = lazy(() => import('./components/views/platform/PlatformFeedbackView.js').then((m) => ({ default: m.PlatformFeedbackView })));
+const PlatformHealthView = lazy(() => import('./components/views/platform/PlatformHealthView.js').then((m) => ({ default: m.PlatformHealthView })));
+const PlatformSettingsView = lazy(() => import('./components/views/platform/PlatformSettingsView.js').then((m) => ({ default: m.PlatformSettingsView })));
+const PlatformAuditView = lazy(() => import('./components/views/platform/PlatformAuditView.js').then((m) => ({ default: m.PlatformAuditView })));
+const PlatformAuthModal = lazy(() => import('./components/views/platform/PlatformAuthModal.js').then((m) => ({ default: m.PlatformAuthModal })));
 
 // Community Views (5 Top-Level Features + Legacy Sub-modules)
-import { CommunityOverviewView } from './components/views/community/CommunityOverviewView.js';
-import { ApplicationsView } from './components/views/community/ApplicationsView.js';
-import { InterviewsView } from './components/views/community/InterviewsView.js';
-import { RecruitersView } from './components/views/community/RecruitersView.js';
-import { RecruiterCodesView } from './components/views/community/RecruiterCodesView.js';
-import { MembersView } from './components/views/community/MembersView.js';
-import { CommunityHubView } from './components/views/community/CommunityHubView.js';
-import { CommunityConfigView } from './components/views/community/CommunityConfigView.js';
-import { NotificationsView } from './components/views/community/NotificationsView.js';
-import { RewardsView } from './components/views/community/RewardsView.js';
-import { SpreadsheetView } from './components/views/community/SpreadsheetView.js';
-import { ReportsView } from './components/views/community/ReportsView.js';
-import { PermissionsView } from './components/views/community/PermissionsView.js';
-import { CommunitySettingsView } from './components/views/community/CommunitySettingsView.js';
-import { RecruitmentTrustView } from './components/views/community/RecruitmentTrustView.js';
-import { WelcomeOnboardingView } from './components/views/community/WelcomeOnboardingView.js';
-import { RecruiterRecordsView } from './components/views/community/RecruiterRecordsView.js';
-import { CampaignWorkspaceView } from './components/views/community/CampaignWorkspaceView.js';
+const CommunityOverviewView = lazy(() => import('./components/views/community/CommunityOverviewView.js').then((m) => ({ default: m.CommunityOverviewView })));
+const ApplicationsView = lazy(() => import('./components/views/community/ApplicationsView.js').then((m) => ({ default: m.ApplicationsView })));
+const InterviewsView = lazy(() => import('./components/views/community/InterviewsView.js').then((m) => ({ default: m.InterviewsView })));
+const RecruitersView = lazy(() => import('./components/views/community/RecruitersView.js').then((m) => ({ default: m.RecruitersView })));
+const RecruiterCodesView = lazy(() => import('./components/views/community/RecruiterCodesView.js').then((m) => ({ default: m.RecruiterCodesView })));
+const MembersView = lazy(() => import('./components/views/community/MembersView.js').then((m) => ({ default: m.MembersView })));
+const CommunityHubView = lazy(() => import('./components/views/community/CommunityHubView.js').then((m) => ({ default: m.CommunityHubView })));
+const CommunityConfigView = lazy(() => import('./components/views/community/CommunityConfigView.js').then((m) => ({ default: m.CommunityConfigView })));
+const NotificationsView = lazy(() => import('./components/views/community/NotificationsView.js').then((m) => ({ default: m.NotificationsView })));
+const RewardsView = lazy(() => import('./components/views/community/RewardsView.js').then((m) => ({ default: m.RewardsView })));
+const SpreadsheetView = lazy(() => import('./components/views/community/SpreadsheetView.js').then((m) => ({ default: m.SpreadsheetView })));
+const ReportsView = lazy(() => import('./components/views/community/ReportsView.js').then((m) => ({ default: m.ReportsView })));
+const PermissionsView = lazy(() => import('./components/views/community/PermissionsView.js').then((m) => ({ default: m.PermissionsView })));
+const CommunitySettingsView = lazy(() => import('./components/views/community/CommunitySettingsView.js').then((m) => ({ default: m.CommunitySettingsView })));
+const RecruitmentTrustView = lazy(() => import('./components/views/community/RecruitmentTrustView.js').then((m) => ({ default: m.RecruitmentTrustView })));
+const WelcomeOnboardingView = lazy(() => import('./components/views/community/WelcomeOnboardingView.js').then((m) => ({ default: m.WelcomeOnboardingView })));
+const RecruiterRecordsView = lazy(() => import('./components/views/community/RecruiterRecordsView.js').then((m) => ({ default: m.RecruiterRecordsView })));
+const CampaignWorkspaceView = lazy(() => import('./components/views/community/CampaignWorkspaceView.js').then((m) => ({ default: m.CampaignWorkspaceView })));
 
-import { EngagementView } from './components/views/community/EngagementView.js';
-import { ModerationView } from './components/views/community/ModerationView.js';
-import { EventsView } from './components/views/community/EventsView.js';
-import { AutomationView } from './components/views/community/AutomationView.js';
-import { InsightsDashboardView } from './components/views/community/InsightsDashboardView.js';
-import { ConnectionCenterView } from './components/views/community/ConnectionCenterView.js';
-import { AiAssistantView } from './components/views/community/AiAssistantView.js';
-import { DiscordConnectionCenter } from './components/views/community/DiscordConnectionCenter.js';
-import { DiscordOperationsControlCenter } from './components/views/community/DiscordOperationsControlCenter.js';
-import { OnboardingWizardView } from './components/views/community/OnboardingWizardView.js';
-import { WorkspaceSettingsView } from './components/views/community/WorkspaceSettingsView.js';
-import { PublicPricingTrustView } from './components/views/community/PublicPricingTrustView.js';
-import { LifecycleIntelligenceView } from './components/views/lifecycle/LifecycleIntelligenceView.js';
-import { CommandMenu } from './components/common/CommandMenu.js';
-import { SupportTroubleshootingModal } from './components/common/SupportTroubleshootingModal.js';
+const EngagementView = lazy(() => import('./components/views/community/EngagementView.js').then((m) => ({ default: m.EngagementView })));
+const ModerationView = lazy(() => import('./components/views/community/ModerationView.js').then((m) => ({ default: m.ModerationView })));
+const EventsView = lazy(() => import('./components/views/community/EventsView.js').then((m) => ({ default: m.EventsView })));
+const AutomationView = lazy(() => import('./components/views/community/AutomationView.js').then((m) => ({ default: m.AutomationView })));
+const InsightsDashboardView = lazy(() => import('./components/views/community/InsightsDashboardView.js').then((m) => ({ default: m.InsightsDashboardView })));
+const ConnectionCenterView = lazy(() => import('./components/views/community/ConnectionCenterView.js').then((m) => ({ default: m.ConnectionCenterView })));
+const AiAssistantView = lazy(() => import('./components/views/community/AiAssistantView.js').then((m) => ({ default: m.AiAssistantView })));
+const DiscordConnectionCenter = lazy(() => import('./components/views/community/DiscordConnectionCenter.js').then((m) => ({ default: m.DiscordConnectionCenter })));
+const DiscordOperationsControlCenter = lazy(() => import('./components/views/community/DiscordOperationsControlCenter.js').then((m) => ({ default: m.DiscordOperationsControlCenter })));
+const OnboardingWizardView = lazy(() => import('./components/views/community/OnboardingWizardView.js').then((m) => ({ default: m.OnboardingWizardView })));
+const WorkspaceSettingsView = lazy(() => import('./components/views/community/WorkspaceSettingsView.js').then((m) => ({ default: m.WorkspaceSettingsView })));
+const PublicPricingTrustView = lazy(() => import('./components/views/community/PublicPricingTrustView.js').then((m) => ({ default: m.PublicPricingTrustView })));
+const LifecycleIntelligenceView = lazy(() => import('./components/views/lifecycle/LifecycleIntelligenceView.js').then((m) => ({ default: m.LifecycleIntelligenceView })));
+const CommandMenu = lazy(() => import('./components/common/CommandMenu.js').then((m) => ({ default: m.CommandMenu })));
+const SupportTroubleshootingModal = lazy(() => import('./components/common/SupportTroubleshootingModal.js').then((m) => ({ default: m.SupportTroubleshootingModal })));
 
-import { SupportView } from './components/views/public/SupportView.js';
-import { PublicLandingView } from './components/views/public/PublicLandingView.js';
+const SupportView = lazy(() => import('./components/views/public/SupportView.js').then((m) => ({ default: m.SupportView })));
+const PublicLandingView = lazy(() => import('./components/views/public/PublicLandingView.js').then((m) => ({ default: m.PublicLandingView })));
 import { MultiServerSelectorView } from './components/common/MultiServerSelectorView.js';
 import { SiteLanding } from './components/site/SiteLanding.js';
 import { ServerPickerPage } from './components/site/ServerPickerPage.js';
@@ -128,7 +128,19 @@ const getInitialCommunity = (): string => {
   return 'comm_default';
 };
 
+const PageFallback = () => (
+  <div className="flex min-h-[40vh] items-center justify-center" role="status" aria-live="polite">
+    <span className="h-5 w-5 animate-spin rounded-full border-2 border-indigo-200 border-t-indigo-600" />
+  </div>
+);
+
+// Pages download only when opened, so the first screen loads fast. The outer Suspense covers public pages;
+// the inner ones keep the sidebar and header on screen while a page loads.
 export default function App() {
+  return <Suspense fallback={<PageFallback />}><AppShell /></Suspense>;
+}
+
+function AppShell() {
   const currentPath = typeof window !== 'undefined' ? window.location.pathname.toLowerCase() : '';
 
   if (currentPath === '/privacy' || currentPath === '/privacy-policy') {
@@ -775,7 +787,7 @@ export default function App() {
 
         {/* Dynamic Content View */}
         <main className="flex-1 overflow-y-auto p-3 sm:p-4 lg:p-5">
-          <div className="mx-auto w-full max-w-[min(100%,2560px)]">
+          <div className="mx-auto w-full max-w-[min(100%,2560px)]"><Suspense fallback={<PageFallback />}>
             {portalMode === 'COMMUNITY_DASHBOARD' && sectionHistory.current.length > 0 && (
               <button onClick={goBackSection} className="float-left mr-3 mt-1 inline-flex items-center gap-1.5 rounded-lg px-2 py-0.5 text-xs font-semibold text-slate-500 transition hover:bg-white hover:text-indigo-700">
                 <span aria-hidden>←</span> Back
@@ -834,7 +846,7 @@ export default function App() {
             ) : (
               renderCommunityContent()
             )}
-          </div>
+          </Suspense></div>
         </main>
       </div>
 
@@ -847,6 +859,7 @@ export default function App() {
       />
 
       {/* Global Command & Search Menu */}
+      <Suspense fallback={null}>
       <CommandMenu
         isOpen={commandMenuOpen}
         onClose={() => setCommandMenuOpen(false)}
@@ -862,20 +875,25 @@ export default function App() {
           setActivePlatformSection(section);
         }}
       />
+      </Suspense>
 
       {/* Platform Owner Authorization Challenge Gate */}
+      <Suspense fallback={null}>
       <PlatformAuthModal
         isOpen={showPlatformAuthModal}
         onClose={() => setShowPlatformAuthModal(false)}
         onSuccess={handlePlatformAuthSuccess}
       />
+      </Suspense>
 
       {/* System Diagnostics & Help Modal */}
+      <Suspense fallback={null}>
       <SupportTroubleshootingModal
         isOpen={supportModalOpen}
         onClose={() => setSupportModalOpen(false)}
         communityId={selectedCommunity}
       />
+      </Suspense>
 
 
     </div>
