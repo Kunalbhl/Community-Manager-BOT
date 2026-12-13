@@ -1,3 +1,4 @@
+import { AiNotice } from '../../common/AiNotice.js';
 import React, { useState, useEffect, useRef } from 'react';
 import {
   Send,
@@ -417,6 +418,8 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
         loadingContext={loadingContext}
         onRefreshContext={loadCommunityContextAndQuota}
       />
+
+      <div className="px-4"><AiNotice communityId={communityId} what="The AI assistant" /></div>
 
       {/* Main Workspace Body */}
       <div className="flex flex-1 overflow-hidden relative">

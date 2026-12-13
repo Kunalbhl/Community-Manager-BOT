@@ -1,3 +1,4 @@
+import { AiNotice } from '../../common/AiNotice.js';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useApi, Toggle } from './ServerToolsView';
 
@@ -21,6 +22,7 @@ export function LanguagesView({ communityId }: { communityId: string }) {
       {msg && <div className={`rounded-lg px-3 py-2 text-sm ${msg.ok ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-800'}`}>{msg.text}</div>}
       <section className={card}>
         <div className="flex items-start justify-between gap-3"><div><h3 className="text-lg font-bold text-slate-900">Languages</h3><p className="mt-1 text-sm text-slate-500">Members choose with <b>/language</b>. The bot’s private messages to them (welcome, buddy, check-in) arrive in their language, with your original underneath. <b>/translate</b> translates any text for them. Translation uses the AI key.</p></div>
+        <AiNotice communityId={communityId} what="Translation" />
           <Toggle on={c.enabled} onChange={(v) => setC({ ...c, enabled: v })} label={c.enabled ? 'On' : 'Off'} /></div>
         <label className="mt-3 block text-sm text-slate-700">Your server’s own language<select className="mt-1 block rounded-lg border border-slate-300 px-3 py-1.5 text-sm" value={c.defaultLang} onChange={(e) => setC({ ...c, defaultLang: e.target.value })}>{Object.entries(d.all).map(([k, n]) => <option key={k} value={k}>{n as string}</option>)}</select></label>
         <div className="mt-3 text-sm text-slate-700">Languages members can choose</div>
