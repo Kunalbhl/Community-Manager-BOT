@@ -7,6 +7,9 @@ import {
 import { config } from '../../config/env.js';
 import { logger } from '../../logging/logger.js';
 
+const AI_BUSY = 'The AI helper is not available right now. Please try again later.';
+let pausedUntil = 0;
+
 export class GeminiAIProvider implements AIProvider {
   readonly providerName = 'Community Brain Engine';
   private client: GoogleGenAI | null = null;
@@ -43,15 +46,25 @@ export class GeminiAIProvider implements AIProvider {
       throw new Error('AI Engine is not configured with an API key.');
     }
 
-    const response = await client.models.generateContent({
-      model: 'gemini-3.6-flash',
-      contents: prompt,
-      config: {
-        systemInstruction: options?.systemInstruction,
-        temperature: options?.temperature ?? 0.2,
-        maxOutputTokens: options?.maxTokens ?? (config.MAX_AI_TOKENS_PER_REQUEST || 2048),
-      },
-    });
+    if (Date.now() < pausedUntil) throw new Error(AI_BUSY);
+    let response: any;
+    try {
+      response = await client.models.generateContent({
+        model: 'gemini-3.6-flash',
+        contents: prompt,
+        config: {
+          systemInstruction: options?.systemInstruction,
+          temperature: options?.temperature ?? 0.2,
+          maxOutputTokens: options?.maxTokens ?? (config.MAX_AI_TOKENS_PER_REQUEST || 2048),
+        },
+      });
+    } catch (err: any) {
+      // Never show the provider's raw error (it can contain billing links and JSON) to members or staff.
+      const raw = String(err?.message || err);
+      logger.error('[AIProvider] generateText failed', undefined, { error: raw.slice(0, 500) });
+      if (/RESOURCE_EXHAUSTED|quota|credits|billing|429|402/i.test(raw)) pausedUntil = Date.now() + 5 * 60_000; // stop retrying for a few minutes
+      throw new Error(AI_BUSY);
+    }
 
     return {
       text: response.text || '',
