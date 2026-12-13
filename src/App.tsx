@@ -11,7 +11,7 @@ const SetupGuideView = lazy(() => import('./components/views/community/SetupGuid
 const HomeToday = lazy(() => import('./components/views/community/HomeToday.js').then((m) => ({ default: m.HomeToday })));
 const ServerToolsView = lazy(() => import('./components/views/community/ServerToolsView.js').then((m) => ({ default: m.ServerToolsView })));
 const CapabilitiesView = lazy(() => import('./components/views/community/CapabilitiesView.js').then((m) => ({ default: m.CapabilitiesView })));
-import { MODULES, ModuleView, resolveSection, setPendingModuleTab } from './components/modules/ModuleView.js';
+import { MODULES, ModuleView, prefetchScreens, resolveSection, setPendingModuleTab } from './components/modules/ModuleView.js';
 const AccessDeniedView = lazy(() => import('./components/views/AccessDeniedView.js').then((m) => ({ default: m.AccessDeniedView })));
 const ApplicantPortalView = lazy(() => import('./components/views/ApplicantPortalView.js').then((m) => ({ default: m.ApplicantPortalView })));
 const RecruiterPortalView = lazy(() => import('./components/views/RecruiterPortalView.js').then((m) => ({ default: m.RecruiterPortalView })));
@@ -236,6 +236,7 @@ function AppShell() {
   // Tenant / Community & Workspace Context
   const [selectedCommunity, setSelectedCommunity] = useState<string>(getInitialCommunity);
   const [refreshTick, setRefreshTick] = useState(0);
+  const prefetched = React.useRef(false);
   useEffect(() => { (window as any).__cmCommunity = selectedCommunity; }, [selectedCommunity]);
   useEffect(() => { const f = () => setRefreshTick((n) => n + 1); window.addEventListener('cm:module-changed', f); return () => window.removeEventListener('cm:module-changed', f); }, []);
   const [selectedWorkspaceId, setSelectedWorkspaceId] = useState<string>('');
@@ -255,6 +256,7 @@ function AppShell() {
   } | null>(null);
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [sessionLoaded, setSessionLoaded] = useState<boolean>(false);
+  useEffect(() => { if (sessionLoaded && !prefetched.current) { prefetched.current = true; setTimeout(prefetchScreens, 2500); } }, [sessionLoaded]);
 
   const [aiInitialAction, setAiInitialAction] = useState<any>(null);
   const [aiInitialPrompt, setAiInitialPrompt] = useState<string | undefined>(undefined);

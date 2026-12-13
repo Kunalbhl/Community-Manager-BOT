@@ -39,6 +39,20 @@ const RecruitmentSettingsView = lazy(() => import('../views/community/Recruitmen
 const GiveawayFormsView = lazy(() => import('../views/community/GiveawayFormsView.js').then((m) => ({ default: m.GiveawayFormsView })));
 const MemberListView = lazy(() => import('../views/community/MemberListView.js').then((m) => ({ default: m.MemberListView })));
 
+/**
+ * Quietly downloads the dashboard screens in the background once the first screen is up, one at a time,
+ * so opening a new tab feels instant. Skipped on data-saver mode and slow connections.
+ */
+export function prefetchScreens() {
+  const conn: any = (navigator as any).connection;
+  if (conn?.saveData || /(^|-)2g$/.test(String(conn?.effectiveType || ''))) return;
+  const loaders = Object.values(import.meta.glob('../views/community/*.tsx')) as Array<() => Promise<unknown>>;
+  let i = 0;
+  const idle = (cb: () => void) => ((window as any).requestIdleCallback ? (window as any).requestIdleCallback(cb, { timeout: 4000 }) : setTimeout(cb, 600));
+  const step = () => { const load = loaders[i++]; if (!load) return; load().catch(() => undefined).finally(() => idle(step)); };
+  idle(step);
+}
+
 interface TabDef { id: string; label: string; icon: any; hint: string; render: (c: ModuleCtx) => React.ReactNode }
 export interface ModuleDef { id: string; title: string; desc: string; tabs: TabDef[] }
 
