@@ -122,6 +122,11 @@ const COMMUNITY_SECTION_PERMISSIONS: Partial<Record<CommunitySection, Permission
 
 const getInitialCommunity = (): string => {
   if (typeof window !== 'undefined') {
+    // A link from Discord (/dashboard) names the server: /dashboard?c=comm_123. The server still checks access.
+    try {
+      const c = new URLSearchParams(window.location.search).get('c');
+      if (c && /^comm_[A-Za-z0-9_-]{1,64}$/.test(c)) { localStorage.setItem('selected_community_id', c); return c; }
+    } catch { /* ignore */ }
     const saved = localStorage.getItem('selected_community_id');
     if (saved) return saved;
   }

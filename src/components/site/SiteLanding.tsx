@@ -268,6 +268,7 @@ export const CATALOG: { icon: any; title: string; items: string[] }[] = [
 
 export const COMMANDS: [string, string][] = [
   ['/community-manager setup', 'Guided setup that creates what is missing'],
+  ['/dashboard', 'Open the dashboard on the right page straight from Discord, great on a phone'],
   ['/community-manager portal', 'Open the dashboard'],
   ['/community-manager status', 'See what is set up and what is pending'],
   ['/apply', 'Apply to join'], ['/application', 'Check your application'],
