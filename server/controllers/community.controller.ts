@@ -5,6 +5,24 @@ import { isPlatformOwner, canAccessTenant, hasPermission } from '../security/rba
 import { discordService } from '../integrations/discord/discord.service.js';
 import { communityConfigurationService } from '../services/communityConfiguration.service.js';
 
+const guildCache = new Map<string, { at: number; ids: Set<string> }>();
+async function manageableGuildIds(req: Request): Promise<Set<string> | null> {
+  const header = req.header('authorization');
+  const cookie = (req.headers.cookie || '').split(';').map((x) => x.trim()).find((x) => x.startsWith('discord_session_token='))?.slice('discord_session_token='.length);
+  const token = cookie ? decodeURIComponent(cookie) : header?.startsWith('Bearer ') ? header.slice(7) : '';
+  if (!token) return null;
+  const hit = guildCache.get(token);
+  if (hit && Date.now() - hit.at < 300_000) return hit.ids;
+  const { discordAuthService } = await import('../services/discordAuth.service.js');
+  const session = await discordAuthService.getSessionByToken(token);
+  if (!session?.accessToken) return null;
+  const guilds = discordAuthService.filterAdminGuilds(await discordAuthService.getDiscordUserGuilds(session.accessToken));
+  const ids = new Set(guilds.map((g: any) => String(g.id)));
+  if (guildCache.size > 200) guildCache.clear();
+  guildCache.set(token, { at: Date.now(), ids });
+  return ids;
+}
+
 export async function listCommunities(req: Request, res: Response, next: NextFunction) {
   try {
     const user = req.user;
@@ -15,6 +33,11 @@ export async function listCommunities(req: Request, res: Response, next: NextFun
     // Tenant Isolation: Non-platform users only see their own community if specified
     if (!isPlatformOwner(user) && user.communityId) {
       communities = communities.filter((c) => c.id === user.communityId);
+    } else if (isPlatformOwner(user)) {
+      // The switcher lists the servers this person really manages on Discord (the same list as "Switch server"),
+      // not every server the platform knows. If Discord cannot be asked right now, show everything rather than nothing.
+      const ids = await manageableGuildIds(req).catch(() => null);
+      if (ids) communities = communities.filter((c: any) => ids.has(String(c.guildId || c.discordGuildId || '')) || ids.has(String(c.id).replace(/^comm_/, '')));
     }
 
     // Server profile picture for the switcher: live from Discord when this instance has the bot, else the last one we saw.
