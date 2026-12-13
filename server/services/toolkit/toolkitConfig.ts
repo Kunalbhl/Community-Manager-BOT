@@ -280,8 +280,27 @@ export function defaultToolkit(communityId: string): ToolkitConfig {
   };
 }
 
+/**
+ * The saved settings document is kept in memory for a few seconds. Every message, join and sweep reads these settings,
+ * so this removes most database reads. A save in this process clears it at once; a save from another process
+ * (the website while the bot is running elsewhere) shows up within the TTL.
+ */
+const SAVED_TTL_MS = 10_000;
+const savedCache = new Map<string, { at: number; doc: any }>();
+async function savedDoc(communityId: string): Promise<any | null> {
+  const hit = savedCache.get(communityId);
+  if (hit && Date.now() - hit.at < SAVED_TTL_MS) return hit.doc;
+  const doc = await toolkitRepository.getById(communityId).catch(() => null);
+  if (savedCache.size > 2000) savedCache.clear();
+  savedCache.set(communityId, { at: Date.now(), doc });
+  return doc;
+}
+/** Read-only, no copy: for hot paths that only check one switch (do not change what it returns). */
+export async function peekSaved(communityId: string): Promise<any | null> { return savedDoc(communityId); }
+
 export async function getToolkit(communityId: string): Promise<ToolkitConfig> {
-  const saved = await toolkitRepository.getById(communityId).catch(() => null);
+  const raw = await savedDoc(communityId);
+  const saved = raw ? structuredClone(raw) : null; // callers may change what they get; never the cached copy
   const fresh = defaultToolkit(communityId);
   if (!saved) return fresh;
   // Configs saved before features started switched off keep behaving exactly as they did: the old on-by-default
@@ -331,6 +350,7 @@ export async function saveToolkit(communityId: string, patch: Partial<ToolkitCon
   const exists = await toolkitRepository.getById(communityId).catch(() => null);
   if (exists) await toolkitRepository.update(communityId, next as any);
   else await toolkitRepository.create(communityId, next);
+  savedCache.delete(communityId);
   return next;
 }
 

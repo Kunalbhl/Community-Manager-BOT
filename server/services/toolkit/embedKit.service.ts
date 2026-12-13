@@ -5,7 +5,7 @@
  */
 import { EmbedBuilder, ChannelType } from 'discord.js';
 import { FirestoreRepository } from '../../repositories/firestore.repository.js';
-import { getToolkit, saveToolkit, guildFor, isSnowflake } from './toolkitConfig.js';
+import { getToolkit, saveToolkit, guildFor, isSnowflake, peekSaved } from './toolkitConfig.js';
 import { logger } from '../../logging/logger.js';
 
 export interface EmbedDesign { title?: string; description?: string; color?: string; imageUrl?: string; thumbnailUrl?: string; footer?: string; author?: string; fields?: { name: string; value: string; inline?: boolean }[]; timestamp?: boolean; content?: string }
@@ -115,6 +115,7 @@ async function repost(communityId: string, id: string) {
 
 /** Every guild message (including bots and webhooks): keeps stickies at the bottom and auto-publishes announcements. */
 export async function onMessage(communityId: string, message: any, myId?: string) {
+  if (!(await peekSaved(communityId))?.embedKit?.enabled) return; // switched off: nothing else to do for this message
   const kit = await getKit(communityId);
   if (!kit.enabled) return;
   if (kit.autoPublish.enabled && message.channel?.type === ChannelType.GuildAnnouncement && !message.crosspostedMessage && (!kit.autoPublish.channelIds.length || kit.autoPublish.channelIds.includes(message.channelId)) && !message.flags?.has?.('Crossposted')) {
