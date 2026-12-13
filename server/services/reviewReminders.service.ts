@@ -127,6 +127,7 @@ export const reviewReminders = {
 };
 
 let timer: NodeJS.Timeout | null = null;
+import { runJob } from './jobHealth.js';
 let ticks = 0;
 
 /** Started only on the active bot (see server/runtime/leadership). */
@@ -136,13 +137,13 @@ export function startReminderScheduler() {
     ticks++;
     try {
       await reviewReminders.sendInterviewReminders();
-      await import('./toolkit/tempRoles.service.js').then(({ tempRoles }) => tempRoles.sweep()).catch(() => undefined); // take back temporary roles that ran out
-      await import('./toolkit/embedKit.service.js').then(({ sweep }) => sweep()).catch(() => undefined); // send scheduled embed posts
-      if (ticks % 60 === 5) await import('./serverKit.service.js').then(({ autoBackupSweep }) => autoBackupSweep()).catch(() => undefined); // daily server backup (checked hourly)
-      await import('./toolkit/automod.service.js').then(({ automod }) => automod.sweep()).catch(() => undefined); // end timed lockdowns and timed bans
-      if (ticks % 5 === 3) await import('./rewards/wallet.service.js').then(({ wallet }) => wallet.sweepPending()).catch(() => undefined); // remind / close unanswered reward-use requests
-      if (ticks % 180 === 11) await import('./toolkit/reputation.service.js').then(({ sweep }) => sweep()).catch(() => undefined); // give roles unlocked by reputation
-      if (ticks % 60 === 20) await import('./toolkit/journey.service.js').then(({ sweep }) => sweep()).catch(() => undefined); // member journey nudges
+      await runJob('tempRoles', 'Temporary roles', () => import('./toolkit/tempRoles.service.js').then(({ tempRoles }) => tempRoles.sweep())); // take back temporary roles that ran out
+      await runJob('embedKit', 'Scheduled posts', () => import('./toolkit/embedKit.service.js').then(({ sweep }) => sweep())); // send scheduled embed posts
+      if (ticks % 60 === 5) await runJob('serverBackup', 'Server backup', () => import('./serverKit.service.js').then(({ autoBackupSweep }) => autoBackupSweep())); // daily server backup (checked hourly)
+      await runJob('automod', 'Timed lockdowns and bans', () => import('./toolkit/automod.service.js').then(({ automod }) => automod.sweep())); // end timed lockdowns and timed bans
+      if (ticks % 5 === 3) await runJob('rewards', 'Reward requests', () => import('./rewards/wallet.service.js').then(({ wallet }) => wallet.sweepPending())); // remind / close unanswered reward-use requests
+      if (ticks % 180 === 11) await runJob('reputation', 'Reputation role unlocks', () => import('./toolkit/reputation.service.js').then(({ sweep }) => sweep())); // give roles unlocked by reputation
+      if (ticks % 60 === 20) await runJob('journey', 'Member journey messages', () => import('./toolkit/journey.service.js').then(({ sweep }) => sweep())); // member journey nudges
       if (ticks % 30 === 1) await reviewReminders.sendWaitingDigests(); // every ~30 min check, sends at most once a day
       if (ticks % 60 === 7) await import('./activityLog.service.js').then(({ activity }) => activity.prune()).catch(() => undefined); // keep the activity log small
       if (ticks % 10 === 1) await moderationSchedulerService.processScheduledPass(); // expire warnings, blacklists, restrictions

@@ -1437,3 +1437,7 @@ export async function languagesSaveHandler(req: Request, res: Response) {
 export async function languagesTestHandler(req: Request, res: Response) {
   try { const k = await import('../services/toolkit/languageKit.service.js'); const b: any = req.body || {}; if (!k.LANGS[String(b.lang)]) throw new Error('Pick a language.'); ok(res, { text: await k.translate(str(b.text, 800), String(b.lang)) }); } catch (err) { fail(res, err); }
 }
+
+export async function jobHealthHandler(_req: Request, res: Response) {
+  try { const { jobSnapshot } = await import('../services/jobHealth.js'); ok(res, { jobs: jobSnapshot(), at: new Date().toISOString() }); } catch (err) { fail(res, err); }
+}
