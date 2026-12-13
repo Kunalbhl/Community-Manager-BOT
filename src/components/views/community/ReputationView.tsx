@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Star, Plus, X } from 'lucide-react';
-import { useApi } from './ServerToolsView';
+import { useApi, Toggle } from './ServerToolsView';
 import { RoleSelect } from '../../common/DiscordPickers';
 
 const card = 'rounded-2xl border border-slate-200 bg-white p-5 shadow-sm';
@@ -25,7 +25,7 @@ export function ReputationView({ communityId }: { communityId: string }) {
       <section className={card}>
         <div className="flex items-start justify-between gap-3">
           <div><h3 className="flex items-center gap-2 text-lg font-bold text-slate-900"><Star size={16} /> Reputation score</h3><p className="mt-1 text-sm text-slate-500">Every member gets 0 to 100 points from things anyone can see. Nothing is hidden or guessed.</p></div>
-          <label className="flex items-center gap-2 text-sm text-slate-800"><input type="checkbox" checked={c.enabled} onChange={(e) => setC({ ...c, enabled: e.target.checked })} /> {c.enabled ? 'On' : 'Off'}</label>
+          <Toggle on={c.enabled} onChange={(v) => setC({ ...c, enabled: v })} label={c.enabled ? 'On' : 'Off'} />
         </div>
         <div className="mt-4 grid gap-2 sm:grid-cols-2">
           {WL.map(([k, l, h]) => <label key={k} className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700"><span>{l}<span className="block text-xs text-slate-400">{h}</span></span><span className="flex items-center gap-1">{k === 'warnings' ? '−' : 'up to'} <input type="number" min={0} max={k === 'warnings' ? 80 : 50} className={inp} value={c.weights[k]} onChange={(e) => setC({ ...c, weights: { ...c.weights, [k]: Number(e.target.value) } })} /></span></label>)}
@@ -35,7 +35,7 @@ export function ReputationView({ communityId }: { communityId: string }) {
           <div key={i} className="mt-2 flex flex-wrap items-center gap-2 text-sm text-slate-700">At <input type="number" min={1} max={100} className={inp} value={u.score} onChange={(e) => setC({ ...c, unlocks: c.unlocks.map((x: any, j: number) => (j === i ? { ...x, score: Number(e.target.value) } : x)) })} /> points give <div className="w-56"><RoleSelect communityId={communityId} value={u.roleId} onChange={(v) => setC({ ...c, unlocks: c.unlocks.map((x: any, j: number) => (j === i ? { ...x, roleId: v } : x)) })} /></div><button className={ghost} onClick={() => setC({ ...c, unlocks: c.unlocks.filter((_: any, j: number) => j !== i) })}><X size={13} /></button></div>
         ))}
         <div className="mt-2"><button className={ghost} onClick={() => setC({ ...c, unlocks: [...c.unlocks, { score: 70, roleId: '' }] })}><Plus size={13} /> Add a role</button></div>
-        <label className="mt-3 flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={c.takeBack} onChange={(e) => setC({ ...c, takeBack: e.target.checked })} /> Take the role back if the score drops 5 or more points below</label>
+        <div className="mt-3"><Toggle on={c.takeBack} onChange={(v) => setC({ ...c, takeBack: v })} label="Take the role back if the score drops 5 or more points below" /></div>
         <div className="mt-3 flex items-center gap-2 text-sm text-slate-700">Show “could be staff” hint at <input type="number" min={50} max={100} className={inp} value={c.promoteHint} onChange={(e) => setC({ ...c, promoteHint: Number(e.target.value) })} /> points</div>
         <div className="mt-4"><button className={btn} onClick={save}>Save</button></div>
       </section>

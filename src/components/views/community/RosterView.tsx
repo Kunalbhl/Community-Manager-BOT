@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Plus, X, Wand2 } from 'lucide-react';
-import { useApi } from './ServerToolsView';
+import { useApi, Toggle } from './ServerToolsView';
 import { MemberSelect } from '../../common/DiscordPickers';
 
 const card = 'rounded-2xl border border-slate-200 bg-white p-5 shadow-sm';
@@ -26,7 +26,7 @@ export function RosterView({ communityId }: { communityId: string }) {
       {msg && <div className={`rounded-lg px-3 py-2 text-sm ${msg.ok ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-800'}`}>{msg.text}</div>}
       <section className={card}>
         <div className="flex items-start justify-between gap-3"><div><h3 className="text-lg font-bold text-slate-900">Spots your team needs</h3><p className="mt-1 text-sm text-slate-500">For example Support × 2, Sniper × 1. The roster shows which spots are still open.</p></div>
-          <label className="flex items-center gap-2 text-sm text-slate-800"><input type="checkbox" checked={cfg.enabled} onChange={(x) => setCfg({ ...cfg, enabled: x.target.checked })} /> {cfg.enabled ? 'On' : 'Off'}</label></div>
+          <Toggle on={cfg.enabled} onChange={(v) => setCfg({ ...cfg, enabled: v })} label={cfg.enabled ? 'On' : 'Off'} /></div>
         {cfg.slots.map((s: any, i: number) => <div key={i} className="mt-2 flex items-center gap-2 text-sm text-slate-700"><input className={`${inp} w-48`} placeholder="Role" value={s.role} onChange={(x) => setCfg({ ...cfg, slots: cfg.slots.map((y: any, j: number) => (j === i ? { ...y, role: x.target.value } : y)) })} />needs<input type="number" min={0} className={`${inp} w-20`} value={s.target} onChange={(x) => setCfg({ ...cfg, slots: cfg.slots.map((y: any, j: number) => (j === i ? { ...y, target: Number(x.target.value) } : y)) })} /><button className={ghost} onClick={() => setCfg({ ...cfg, slots: cfg.slots.filter((_: any, j: number) => j !== i) })}><X size={13} /></button></div>)}
         <div className="mt-2"><button className={ghost} onClick={() => setCfg({ ...cfg, slots: [...cfg.slots, { role: '', target: 1 }] })}><Plus size={13} /> Add a spot</button></div>
         <label className="mt-3 block text-sm text-slate-700">Ranks you use (optional, comma separated)<input className={`${inp} mt-1 w-full`} value={cfg.ranksText} onChange={(x) => setCfg({ ...cfg, ranksText: x.target.value })} placeholder="Bronze, Silver, Gold" /></label>

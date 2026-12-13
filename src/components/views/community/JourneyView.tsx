@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Route } from 'lucide-react';
-import { useApi } from './ServerToolsView';
+import { useApi, Toggle } from './ServerToolsView';
 import { RoleSelect } from '../../common/DiscordPickers';
 
 const card = 'rounded-2xl border border-slate-200 bg-white p-5 shadow-sm';
@@ -31,9 +31,9 @@ export function JourneyView({ communityId }: { communityId: string }) {
 
       <section className={card}>
         <div className="flex items-start justify-between gap-3"><div><h3 className="text-lg font-bold text-slate-900">Autopilot messages</h3><p className="mt-1 text-sm text-slate-500">Sent by DM, each member once. Use {'{name}'} and {'{server}'}.</p></div>
-          <label className="flex items-center gap-2 text-sm text-slate-800"><input type="checkbox" checked={c.enabled} onChange={(e) => setC({ ...c, enabled: e.target.checked })} /> {c.enabled ? 'On' : 'Off'}</label></div>
+          <Toggle on={c.enabled} onChange={(v) => setC({ ...c, enabled: v })} label={c.enabled ? 'On' : 'Off'} /></div>
         <div className="mt-3 space-y-3">{NUDGES.map(([k, l, h]) => (
-          <div key={k}><label className="flex items-center gap-2 text-sm font-medium text-slate-900"><input type="checkbox" checked={c[k].on} onChange={(e) => setC({ ...c, [k]: { ...c[k], on: e.target.checked } })} />{l}</label><p className="text-xs text-slate-500">{h}</p><textarea className={`${ta} mt-1`} rows={2} value={c[k].text} maxLength={1500} onChange={(e) => setC({ ...c, [k]: { ...c[k], text: e.target.value } })} /></div>
+          <div key={k}><Toggle on={c[k].on} onChange={(v) => setC({ ...c, [k]: { ...c[k], on: v } })} label={l} /><p className="text-xs text-slate-500">{h}</p><textarea className={`${ta} mt-1`} rows={2} value={c[k].text} maxLength={1500} onChange={(e) => setC({ ...c, [k]: { ...c[k], text: e.target.value } })} /></div>
         ))}</div>
         <div className="mt-3 grid gap-3 sm:grid-cols-2 text-sm text-slate-700">
           <div>Buddy role (optional). Without one, the bot picks active members of 60+ days.<RoleSelect communityId={communityId} value={c.buddy.roleId || ''} onChange={(v) => setC({ ...c, buddy: { ...c.buddy, roleId: v } })} placeholder="No buddy role" /></div>
