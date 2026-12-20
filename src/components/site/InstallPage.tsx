@@ -10,9 +10,20 @@ export function InstallPage() {
   const isIos = /iPhone|iPad|iPod/i.test(ua);
   const isStandalone = typeof window !== 'undefined' && (window.matchMedia?.('(display-mode: standalone)').matches || (navigator as any).standalone);
 
+  const goToApp = () => { window.setTimeout(() => { window.location.href = '/dashboard'; }, 1800); };
+
   useEffect(() => {
+    // Already opened as the installed app: go straight to the dashboard.
+    if (isStandalone) { window.location.replace('/dashboard'); return; }
+    // The browser may have offered the install before this page was ready: pick it up.
+    const early = (window as any).__cmInstall;
+    if (early) {
+      setPrompt(early);
+      // Start the install straight away. Some browsers want a tap first; then the big button below is the one tap.
+      Promise.resolve().then(() => { try { early.prompt(); early.userChoice?.then((r: any) => { if (r?.outcome === 'accepted') { setDone(true); goToApp(); } }).catch(() => undefined); } catch { /* needs a tap */ } });
+    }
     const onPrompt = (e: Event) => { e.preventDefault(); setPrompt(e); };
-    const onInstalled = () => setDone(true);
+    const onInstalled = () => { setDone(true); goToApp(); };
     window.addEventListener('beforeinstallprompt', onPrompt);
     window.addEventListener('appinstalled', onInstalled);
     return () => { window.removeEventListener('beforeinstallprompt', onPrompt); window.removeEventListener('appinstalled', onInstalled); };
@@ -20,8 +31,7 @@ export function InstallPage() {
 
   const install = async () => {
     if (!prompt) return;
-    prompt.prompt();
-    try { const r = await prompt.userChoice; if (r?.outcome === 'accepted') setDone(true); } catch { /* ignore */ }
+    try { prompt.prompt(); const r = await prompt.userChoice; if (r?.outcome === 'accepted') { setDone(true); goToApp(); } } catch { /* ignore */ }
     setPrompt(null);
   };
 
@@ -35,7 +45,7 @@ export function InstallPage() {
           <p className="mt-3 text-[var(--site-muted)]">Opens full screen with its own icon, like a normal app. You don't need to sign in to install it. You sign in with Discord the first time you open it.</p>
 
           {(done || isStandalone) ? (
-            <p className="mt-8 flex items-center justify-center gap-2 font-semibold text-emerald-600"><CheckCircle2 className="h-5 w-5" /> Installed. Open it from your home screen.</p>
+            <p className="mt-8 flex items-center justify-center gap-2 font-semibold text-emerald-600"><CheckCircle2 className="h-5 w-5" /> Installed. Opening the dashboard…</p>
           ) : prompt ? (
             <button onClick={install} className="mt-8 inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-6 py-3 text-base font-semibold text-white shadow hover:bg-indigo-500">
               <Download className="h-5 w-5" /> Install app
