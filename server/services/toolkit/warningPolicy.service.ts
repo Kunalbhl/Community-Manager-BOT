@@ -43,7 +43,7 @@ export const warningPolicy = {
   },
 
   /** Issue a warning by reason. Returns what happened so the caller can tell the moderator. */
-  async warn(params: { communityId: string; discordUserId: string; reasonKey: string; note?: string; moderatorId: string }) {
+  async warn(params: { communityId: string; discordUserId: string; reasonKey: string; note?: string; moderatorId: string; message?: string }) {
     const cfg = (await getToolkit(params.communityId)).warnings;
     const reason = cfg.reasons.find((r) => r.key === params.reasonKey) || { key: 'custom', label: params.note || 'Rule violation', points: 1 };
     const before = (await this.activePoints(params.communityId, params.discordUserId)).points;
@@ -93,6 +93,7 @@ export const warningPolicy = {
       const next = [...cfg.thresholds].sort((a, b) => a.points - b.points).find((t) => t.points > after);
       const lines = [
         `⚠️ **You received a warning in ${guild?.name || 'the server'}**`,
+        ...(params.message ? [params.message] : []),
         `Reason: **${reason.label}**${params.note ? ` · ${params.note}` : ''}`,
         `Points: **${after}** active (each warning expires after ${cfg.expiryDays} days)`,
         crossed ? `Action taken: **${describe(crossed)}**` : next ? `At ${next.points} points: ${describe(next)}` : '',

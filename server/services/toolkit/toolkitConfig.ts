@@ -70,7 +70,7 @@ export const DEFAULT_TICKET_PANEL: TicketPanel = {
   embed: { title: '🎫 Need help? Open a ticket', description: 'Pick a type below and a private channel opens for you and our staff.', color: '#7c8cff', listTypes: true, timestamp: false },
 };
 export type AutoModAction = 'DELETE' | 'WARN' | 'TIMEOUT';
-export interface AutoModFilter { enabled: boolean; action: AutoModAction; timeoutMinutes: number }
+export interface AutoModFilter { enabled: boolean; action: AutoModAction; timeoutMinutes: number; message?: string }
 export interface AutoModConfig {
   enabled: boolean;
   /** Where each catch is reported. Empty = the Server logs channel (if on). */
