@@ -1,7 +1,7 @@
 /**
  * Auto-moderation and raid protection.
  * Message filters (invites, links, caps, mentions, spam, repeats, emoji, bad words) with a plain action each:
- * delete, delete + warn (uses the Warning system points), or delete + timeout. Staff are never touched.
+ * delete, delete + warn (uses the Warning system points), or delete + timeout. Everyone is checked except the channels and roles the owner excludes.
  * Raid protection watches joins: too many at once raises an alert, removes the newcomers or locks the server.
  */
 import { FirestoreRepository } from '../../repositories/firestore.repository.js';
@@ -73,8 +73,6 @@ export const automod = {
     const cfg = (await getToolkit(communityId)).automod;
     if (cfg.scam?.enabled && message.guild && !message.author?.bot && message.member && await this.onScam(communityId, message, cfg)) return true;
     if (!cfg.enabled || !message.guild || message.author?.bot || !message.member) return false;
-    const perms = message.member.permissions;
-    if (perms?.has?.('Administrator') || perms?.has?.('ManageMessages')) return false;
     if (cfg.ignoreChannelIds.includes(message.channel.id) || (message.channel.parentId && cfg.ignoreChannelIds.includes(message.channel.parentId))) return false;
     if (cfg.ignoreRoleIds.some((r: string) => message.member.roles?.cache?.has(r))) return false;
 

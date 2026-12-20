@@ -1415,7 +1415,7 @@ function AutoModTab({ cfg, res, onSave }: { cfg: any; res: Resources; onSave: (v
   const raid = c.raid;
   return (
     <div className="space-y-6">
-      <Card title="Auto-moderation" desc="The bot reads every message. If it breaks one of the rules you switch on below, the message is removed straight away. Staff (Manage Messages) are never touched."
+      <Card title="Auto-moderation" desc="The bot reads every message. If it breaks one of the rules you switch on below, the message is removed straight away. Everyone is checked, staff too, except the channels and roles you list below."
         right={<Toggle module="automod" moduleLabel="Auto-moderation" on={c.enabled} onChange={(v) => setC({ ...c, enabled: v })} label={c.enabled ? 'On' : 'Off'} />}>
         <div className="grid gap-4 md:grid-cols-2">
           <div className="text-sm font-medium text-slate-700">Report every catch in this channel<div className="mt-1"><select className={input} value={c.logChannelId || ''} onChange={(e) => setC({ ...c, logChannelId: e.target.value })}><option value="">Use the Server logs channel</option>{res.textChannels.map((ch) => <option key={ch.id} value={ch.id}>#{ch.name}</option>)}</select></div></div>
