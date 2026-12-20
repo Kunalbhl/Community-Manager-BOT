@@ -13,6 +13,7 @@ import { discordPermissionEngineService, AUTHORITATIVE_INSTALL_PERMISSION_BITFIE
 import { discordMemberSyncService } from './discordMemberSync.service.js';
 import { discordResourceService } from './discordResource.service.js';
 import { auditService } from './audit.service.js';
+import { captureAuthorizer } from './botInstaller.service.js';
 import { BadRequestError, ForbiddenError } from '../utils/errors.js';
 
 export interface ResolveGuildParams {
@@ -287,6 +288,8 @@ export class DiscordGuildLinkService {
         configurationStatus: 'CONFIGURED',
       });
     }
+
+    if (userId) void captureAuthorizer(guildId, userId);
 
     // 6. Record Bot Installation State
     const installations = await botInstallationsRepository.list({

@@ -285,9 +285,28 @@ export const PlatformServersView: React.FC<PlatformServersViewProps> = ({ platfo
                 <span className="text-slate-500">Discord Guild ID:</span>
                 <span className="font-mono text-xs text-slate-800">{selectedServer.guildId}</span>
               </div>
-              <div className="flex justify-between border-b border-slate-50 pb-2">
-                <span className="text-slate-500">Owner User ID:</span>
-                <span className="font-mono text-xs text-slate-800">{selectedServer.ownerUserId}</span>
+              <div className="flex justify-between gap-3 border-b border-slate-50 pb-2">
+                <span className="text-slate-500">Server owner:</span>
+                <span className="text-right text-slate-800">
+                  {(selectedServer as any).ownerName ? <span className="font-semibold">{(selectedServer as any).ownerName}</span> : null}
+                  <span className="block font-mono text-xs">{selectedServer.ownerUserId}</span>
+                </span>
+              </div>
+              <div className="flex justify-between gap-3 border-b border-slate-50 pb-2">
+                <span className="text-slate-500">Added the bot:</span>
+                <span className="text-right text-slate-800">
+                  {(selectedServer as any).addedByDiscordId ? (
+                    <><span className="font-semibold">{(selectedServer as any).addedByName || 'Unknown'}</span><span className="block font-mono text-xs">{(selectedServer as any).addedByDiscordId}</span></>
+                  ) : <span className="text-xs text-slate-500">Not recorded (Discord only keeps this for about 45 days)</span>}
+                </span>
+              </div>
+              <div className="flex justify-between gap-3 border-b border-slate-50 pb-2">
+                <span className="text-slate-500">Authorized in dashboard by:</span>
+                <span className="text-right text-slate-800">
+                  {(selectedServer as any).authorizedByUserId ? (
+                    <><span className="font-semibold">{(selectedServer as any).authorizedByName || 'Unknown'}</span><span className="block font-mono text-xs">{(selectedServer as any).authorizedByDiscordId || (selectedServer as any).authorizedByUserId}</span></>
+                  ) : <span className="text-xs text-slate-500">Not recorded (shows for servers connected from now on)</span>}
+                </span>
               </div>
               <div className="flex justify-between border-b border-slate-50 pb-2">
                 <span className="text-slate-500">Tenant Status:</span>

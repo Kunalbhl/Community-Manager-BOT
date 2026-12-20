@@ -13,6 +13,7 @@ import { autoModerationService } from '../../../services/moderation.service.js';
 import { attachFeatureHandlers, onFeatureMessage } from '../featureEvents.js';
 import { channelAccessService } from '../../../services/channelAccess.service.js';
 import { discordGuildLinkService } from '../../../services/discordGuildLink.service.js';
+import { captureAdder } from '../../../services/botInstaller.service.js';
 import { handleCommandInteraction } from '../commands/index.js';
 import { registerSlashCommands } from '../registration.service.js';
 import { guardInteraction, replyWithError } from '../interactionGuard.js';
@@ -428,6 +429,8 @@ async function recordGuildRegistration(guild: Guild, status: 'INSTALLED' | 'INVI
       configurationStatus: 'CONFIGURED',
     });
   }
+
+  if (status === 'INSTALLED') void captureAdder(guild);
 
   // Record Bot Installation
   const installations = await botInstallationsRepository.list({
