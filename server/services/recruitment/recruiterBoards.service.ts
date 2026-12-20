@@ -124,7 +124,7 @@ export const recruiterBoards = {
         fields: [
           { name: '👥 Invites', value: `${t?.joined || 0} in the server${t?.left ? ` · ${t.left} left` : ''}${t?.bonus ? ` · ${t.bonus > 0 ? '+' : ''}${t.bonus} bonus` : ''}`, inline: true },
           { name: '🏷️ Reward roles', value: roles.length ? roles.map((id) => `<@&${id}>`).join(' ') : 'None yet', inline: true },
-          { name: '💰 Balance', value: (balances.length ? balances.join('\n┈┈┈┈┈┈┈┈┈┈┈┈┈┈\n') : 'No wallet items').slice(0, 1000) },
+          { name: '💰 Wallet & Balance', value: (balances.length ? balances.join('\n┈┈┈┈┈┈┈┈┈┈┈┈┈┈\n') : 'No wallet items').slice(0, 1000) },
           { name: '🎁 Latest rewards', value: (mine.slice(0, 6).map((g) => `${status(g.status)} ${g.emoji || ''} ${g.ruleName} · ${ts(g.createdAt)}`).join('\n') || 'None yet').slice(0, 1000) },
         ],
         timestamp: new Date().toISOString(),
