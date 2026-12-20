@@ -209,6 +209,9 @@ import {
   getPlatformErrorCenter,
   getPlatformSecurityCenter,
   getPlatformAiUsage,
+  getAiKeyInfo,
+  setAiKey,
+  removeAiKey,
 } from '../controllers/platform.controller.js';
 import { recruiterRecordsController } from '../controllers/recruiterRecords.controller.js';
 import { getPublicContact, postPublicContact } from '../controllers/publicContact.controller.js';
@@ -578,6 +581,9 @@ router.get('/platform/incidents', requirePlatformOwner, listPlatformIncidents);
 router.patch('/platform/incidents/:id', requirePlatformOwner, updatePlatformIncidentStatus);
 router.get('/platform/settings', requirePlatformOwner, getPlatformSettings);
 router.patch('/platform/settings', requirePlatformOwner, updatePlatformSettings);
+router.get('/platform/ai-key', requirePlatformOwner, getAiKeyInfo);
+router.put('/platform/ai-key', requirePlatformOwner, setAiKey);
+router.delete('/platform/ai-key', requirePlatformOwner, removeAiKey);
 router.get('/platform/audit', requirePlatformOwner, listPlatformAuditLogs);
 router.get('/platform/quotas', requirePlatformOwner, getPlatformQuotas);
 router.get('/platform/errors', requirePlatformOwner, getPlatformErrorCenter);

@@ -601,3 +601,38 @@ export async function getPlatformAiUsage(req: Request, res: Response, next: Next
     next(error);
   }
 }
+
+// AI key (Platform Owner): save it from the dashboard instead of on the server.
+export async function getAiKeyInfo(_req: Request, res: Response, next: NextFunction) {
+  try {
+    const { aiKeyInfo } = await import('../services/ai/aiKey.service.js');
+    res.json({ success: true, data: await aiKeyInfo() });
+  } catch (error) { next(error); }
+}
+
+export async function setAiKey(req: Request, res: Response, next: NextFunction) {
+  try {
+    const key = String(req.body?.apiKey || '').trim();
+    if (key.length < 20 || /\s/.test(key)) throw new BadRequestError('That does not look like a full key. Paste the whole key with no spaces.');
+    const { testAiKey, saveAiKey } = await import('../services/ai/aiKey.service.js');
+    const problem = await testAiKey(key);
+    if (problem) throw new BadRequestError(problem);
+    await saveAiKey(key);
+    (await import('../services/ai/geminiProvider.js')).resetAiProbe();
+    await platformAuditLogsRepository.create({
+      actorUserId: req.user?.userId || 'platform_owner', actorRole: 'PLATFORM_OWNER', action: 'INTEGRATION_CONFIG_CHANGED',
+      targetType: 'AI_KEY', targetId: 'ai', metadata: { last4: key.slice(-4) }, timestamp: new Date().toISOString(),
+    } as any).catch(() => undefined);
+    const { aiKeyInfo } = await import('../services/ai/aiKey.service.js');
+    res.json({ success: true, data: await aiKeyInfo(), message: 'Key works and is saved. AI starts working within a minute.' });
+  } catch (error) { next(error); }
+}
+
+export async function removeAiKey(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { clearAiKey, aiKeyInfo } = await import('../services/ai/aiKey.service.js');
+    await clearAiKey();
+    (await import('../services/ai/geminiProvider.js')).resetAiProbe();
+    res.json({ success: true, data: await aiKeyInfo() });
+  } catch (error) { next(error); }
+}

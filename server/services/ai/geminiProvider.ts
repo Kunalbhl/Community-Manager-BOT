@@ -6,6 +6,7 @@ import {
 } from './aiProvider.interface.js';
 import { config } from '../../config/env.js';
 import { logger } from '../../logging/logger.js';
+import { currentAiKey, refreshAiKey } from './aiKey.service.js';
 
 const AI_BUSY = 'The AI helper is not available right now. Please try again later.';
 let pausedUntil = 0;
@@ -19,7 +20,7 @@ async function openAiCompatible(prompt: string, o?: { systemInstruction?: string
   const base = String(process.env.AI_BASE_URL).replace(/\/$/, '');
   const res = await fetch(`${base}/chat/completions`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${config.AI_API_KEY || config.GEMINI_API_KEY}` },
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${currentAiKey()}` },
     body: JSON.stringify({
       model: process.env.AI_MODEL || 'llama-3.1-8b-instant',
       temperature: o?.temperature ?? 0.2,
@@ -33,8 +34,11 @@ async function openAiCompatible(prompt: string, o?: { systemInstruction?: string
 }
 
 /** Is AI usable right now? Checks once (a tiny request) and remembers the answer for 10 minutes. Never throws. */
+export function resetAiProbe() { lastProbe = null; pausedUntil = 0; }
+
 export async function aiStatus(): Promise<{ available: boolean; reason: 'ok' | 'no-key' | 'out-of-credit' }> {
-  if (!(config.AI_API_KEY || config.GEMINI_API_KEY)) return { available: false, reason: 'no-key' };
+  await refreshAiKey();
+  if (!currentAiKey()) return { available: false, reason: 'no-key' };
   if (Date.now() < pausedUntil) return { available: false, reason: 'out-of-credit' };
   if (lastProbe && Date.now() - lastProbe.at < 10 * 60_000) return lastProbe.ok ? { available: true, reason: 'ok' } : { available: false, reason: 'out-of-credit' };
   try {
@@ -50,9 +54,11 @@ export async function aiStatus(): Promise<{ available: boolean; reason: 'ok' | '
 export class GeminiAIProvider implements AIProvider {
   readonly providerName = 'Community Brain Engine';
   private client: GoogleGenAI | null = null;
+  private clientKey = '';
 
   private getClient(): GoogleGenAI | null {
-    const apiKey = config.AI_API_KEY || config.GEMINI_API_KEY;
+    const apiKey = currentAiKey();
+    if (this.clientKey !== (apiKey || '')) { this.client = null; this.clientKey = apiKey || ''; }
     if (!this.client && apiKey) {
       this.client = new GoogleGenAI({
         apiKey,
@@ -67,7 +73,7 @@ export class GeminiAIProvider implements AIProvider {
   }
 
   isConfigured(): boolean {
-    return Boolean(config.AI_API_KEY || config.GEMINI_API_KEY);
+    return Boolean(currentAiKey());
   }
 
   async generateText(
@@ -78,6 +84,7 @@ export class GeminiAIProvider implements AIProvider {
       maxTokens?: number;
     }
   ): Promise<{ text: string; modelUsed: string }> {
+    await refreshAiKey();
     const client = this.getClient();
     if (!client) {
       throw new Error('AI Engine is not configured with an API key.');
