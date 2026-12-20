@@ -118,6 +118,15 @@ function LevelsTab({ api, cfg, res, onSave }: any) {
             </Label>
             {c.announce === 'CHANNEL' && <Label t="Channel"><Pick options={res.textChannels} value={c.channelId} onChange={(v) => setC({ ...c, channelId: v })} placeholder="Choose a channel" /></Label>}
             <label className="flex items-center gap-2 text-sm text-slate-700 md:col-span-3"><input type="checkbox" checked={c.cardImage !== false} onChange={(e) => setC({ ...c, cardImage: e.target.checked })} />Send the level-up as a picture card (avatar, “Level-up!” and the old and new level) under the message</label>
+            <div className="rounded-xl border border-slate-200 p-4 md:col-span-3">
+              <div className="font-semibold text-slate-900">Weekly and monthly XP highlights</div>
+              <p className="text-xs text-slate-500">A picture of the top 10 members with their exact XP and level gains, posted by itself. Counting starts from the day this was released, so the first picture appears once there is a week of data. Members can also type <b>/leaderboard type:XP period:This week</b> any time.</p>
+              <div className="mt-3 grid gap-3 md:grid-cols-3">
+                <div className="text-sm font-medium text-slate-700">Post in this channel<div className="mt-1"><select className={input} value={c.highlights?.channelId || ''} onChange={(e) => setC({ ...c, highlights: { ...(c.highlights || {}), channelId: e.target.value } })}><option value="">Don't post</option>{res.textChannels.map((ch: any) => <option key={ch.id} value={ch.id}>#{ch.name}</option>)}</select></div></div>
+                <label className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={!!c.highlights?.weekly} onChange={(e) => setC({ ...c, highlights: { ...(c.highlights || {}), weekly: e.target.checked } })} />Every Monday (last 7 days)</label>
+                <label className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={!!c.highlights?.monthly} onChange={(e) => setC({ ...c, highlights: { ...(c.highlights || {}), monthly: e.target.checked } })} />On the 1st of each month (last 30 days)</label>
+              </div>
+            </div>
             <div className="md:col-span-3"><Label t="Level-up message ({user}, {username}, {level}, {server})"><input className={input} value={c.message} onChange={(e) => setC({ ...c, message: e.target.value })} /></Label></div>
             <div className="text-sm font-medium text-slate-700 md:col-span-3 lg:col-span-1">No XP in channels<div className="mt-1"><MultiPick options={res.textChannels} value={c.noXpChannelIds} onChange={(v) => setC({ ...c, noXpChannelIds: v })} placeholder="Add a channel" prefix="#" /></div></div>
             <div className="text-sm font-medium text-slate-700 md:col-span-3 lg:col-span-2">No XP for roles<div className="mt-1"><MultiPick options={res.roles} value={c.noXpRoleIds} onChange={(v) => setC({ ...c, noXpRoleIds: v })} placeholder="Add a role" prefix="@" /></div></div>

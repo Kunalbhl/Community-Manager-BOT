@@ -46,6 +46,7 @@ export async function saveFeatureSectionHandler(req: Request, res: Response) {
         message: str(b.message, 500) || cur.levels.message, noXpChannelIds: ids(b.noXpChannelIds, 100), noXpRoleIds: ids(b.noXpRoleIds, 50),
         rewards: (Array.isArray(b.rewards) ? b.rewards : []).filter((r: any) => isSnowflake(r?.roleId)).slice(0, 50).map((r: any) => ({ level: int(r.level, 1, 500, 5), roleId: r.roleId })).sort((x: any, y: any) => x.level - y.level),
         keepOldRewards: b.keepOldRewards !== false,
+        highlights: { channelId: snow(b.highlights?.channelId), weekly: bool(b.highlights?.weekly), monthly: bool(b.highlights?.monthly), hour: int(b.highlights?.hour, 0, 23, 9), timezone: str(b.highlights?.timezone, 40) || 'Asia/Kolkata', lastWeekly: (cur.levels as any).highlights?.lastWeekly, lastMonthly: (cur.levels as any).highlights?.lastMonthly },
         cardImage: b.cardImage !== false, voiceTrack: b.voiceTrack !== false, voiceXpPerMinute: int(b.voiceXpPerMinute, 0, 100, 0), voiceRequireOthers: b.voiceRequireOthers !== false, voiceIgnoreMuted: b.voiceIgnoreMuted !== false,
       } };
     } else if (section === 'logs') {

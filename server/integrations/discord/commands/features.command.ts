@@ -44,7 +44,7 @@ export const rankCommand: SlashCommandDefinition = {
 export const leaderboardCommand: SlashCommandDefinition = {
   data: new SlashCommandBuilder().setName('leaderboard').setDescription('Top members by XP or by time spent in voice')
     .addStringOption((o) => o.setName('type').setDescription('What to rank').addChoices({ name: 'XP', value: 'xp' }, { name: 'Voice time', value: 'voice' }))
-    .addStringOption((o) => o.setName('period').setDescription('For voice time').addChoices({ name: 'This week', value: 'week' }, { name: 'This month', value: 'month' }, { name: 'All time', value: 'all' })),
+    .addStringOption((o) => o.setName('period').setDescription('Time range (XP shows a picture with exact gains)').addChoices({ name: 'This week', value: 'week' }, { name: 'This month', value: 'month' }, { name: 'All time', value: 'all' })),
   category: 'COMMUNITY_MEMBER',
   minimumRole: 'APPLICANT',
   status: 'ACTIVE',
@@ -59,6 +59,15 @@ export const leaderboardCommand: SlashCommandDefinition = {
         embeds: [{ title: `🎙️ ${interaction.guild?.name} · voice time (${period === 'week' ? 'this week' : period === 'month' ? 'this month' : 'all time'})`, color: 0x7fe0b0, description: rows.map((t) => `${medals[t.rank - 1] || `**${t.rank}.**`} <@${t.userId}> · ${fmt(t.minutes)}`).join('\n'), footer: { text: 'Counts time spent with others in voice, not deafened or muted.' } }],
         allowedMentions: { parse: [] },
       });
+      return;
+    }
+    const per = interaction.options.getString('period');
+    if (per === 'week' || per === 'month') {
+      await interaction.deferReply();
+      const out = await (await import('../../../services/features/xpHighlights.service.js')).xpHighlights.build(context.communityId, interaction.guild, per).catch(() => null);
+      if (!out) { await interaction.editReply('No XP has been recorded for this period yet. It starts counting from the day this feature was switched on.'); return; }
+      const { AttachmentBuilder } = await import('discord.js');
+      await interaction.editReply({ files: [new AttachmentBuilder(out.png, { name: `xp-${per}.png` })] });
       return;
     }
     const top = await levels.leaderboard(context.communityId, 10);
