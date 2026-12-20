@@ -452,7 +452,8 @@ export async function draftQuizHandler(req: Request, res: Response) {
     const ai = new GeminiAIProvider();
     if (!ai.isConfigured()) throw new Error('not configured');
     const prompt = `Write ${count} multiple-choice questions that check whether a new applicant has read and understood these Discord community rules. Each question must have exactly 4 short options, one correct. Add a one-sentence friendly explanation of the rule. Reply with JSON only: [{"question":"","options":["","","",""],"correct":0,"explain":""}]\n\nRULES:\n${rules.map((g: any) => `- ${g.title}: ${g.description}`).join('\n').slice(0, 8000)}`;
-    const out = await ai.generateText(prompt, { temperature: 0.4, maxTokens: 2000 });
+    // Never wait long for the AI: after 12 seconds the quiz is built from the rules instead.
+    const out: any = await Promise.race([ai.generateText(prompt, { temperature: 0.4, maxTokens: 2000 }), new Promise((_, rej) => setTimeout(() => rej(new Error('ai-timeout')), 12_000))]);
     const json = String(out.text || '').replace(/^[^\[]*/, '').replace(/[^\]]*$/, '');
     const arr = JSON.parse(json);
     const questions = (Array.isArray(arr) ? arr : []).slice(0, count).map((q: any, i: number) => ({
