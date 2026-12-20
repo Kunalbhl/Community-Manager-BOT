@@ -1,3 +1,4 @@
+import { nameOf } from '../displayName.service.js';
 /**
  * Weekly / monthly XP highlights: a picture with the top members and their exact XP and level gains,
  * posted automatically (and on demand with /leaderboard). Drawn with @napi-rs/canvas, so it costs nothing.
@@ -94,7 +95,7 @@ export const xpHighlights = {
     const rows: HighlightRow[] = [];
     for (const b of board) {
       const m: any = await guild.members.fetch(b.userId).catch(() => null);
-      rows.push({ rank: b.rank, name: m?.displayName || b.username || b.userId, avatarUrl: m?.displayAvatarURL?.({ extension: 'png', size: 128 }), gained: b.gained, levelGained: b.levelGained });
+      rows.push({ rank: b.rank, name: m ? nameOf(communityId, m) : b.username || b.userId, avatarUrl: m?.displayAvatarURL?.({ extension: 'png', size: 128 }), gained: b.gained, levelGained: b.levelGained });
     }
     const fmt = (d: string) => new Date(d + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
     const png = await renderHighlights(period === 'week' ? 'Weekly XP Highlights' : 'Monthly XP Highlights', rows, `${fmt(from)} – ${fmt(to)}`);

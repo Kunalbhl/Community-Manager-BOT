@@ -1,3 +1,4 @@
+import { nameOf } from '../displayName.service.js';
 /**
  * Levels and XP. Members earn random XP per message (with a cooldown), level up, and can unlock
  * reward roles. Level curve: XP needed for the next level = 5·L² + 50·L + 100.
@@ -93,7 +94,7 @@ export const levels = {
     const before = doc ? levelFromXp(doc.xp).level : 0;
     const xp = (doc?.xp || 0) + gain;
     const after = levelFromXp(xp).level;
-    const data = { communityId, userId: message.author.id, username: message.member?.displayName || message.author.username, xp, level: after, messages: (doc?.messages || 0) + 1, xpDays: bumpXpDays(doc, gain), lastXpAt: now, updatedAt: new Date().toISOString() };
+    const data = { communityId, userId: message.author.id, username: nameOf(communityId, message.member, message.author), xp, level: after, messages: (doc?.messages || 0) + 1, xpDays: bumpXpDays(doc, gain), lastXpAt: now, updatedAt: new Date().toISOString() };
     if (doc) await memberLevelsRepository.update(key, data as any);
     else await memberLevelsRepository.create(key, { id: key, ...data } as any);
 
@@ -107,7 +108,7 @@ export const levels = {
     const before = doc ? levelFromXp(doc.xp).level : 0;
     const xp = (doc?.xp || 0) + gain;
     const after = levelFromXp(xp).level;
-    const data: any = { communityId, userId: member.id, username: member.displayName || member.user?.username, xp, level: after, messages: doc?.messages || 0, xpDays: bumpXpDays(doc, gain), lastXpAt: Date.now(), updatedAt: new Date().toISOString() };
+    const data: any = { communityId, userId: member.id, username: nameOf(communityId, member), xp, level: after, messages: doc?.messages || 0, xpDays: bumpXpDays(doc, gain), lastXpAt: Date.now(), updatedAt: new Date().toISOString() };
     if (doc) await memberLevelsRepository.update(key, data); else await memberLevelsRepository.create(key, { id: key, ...data });
     if (after > before) await this.onLevelUp(communityId, { member, author: member.user, guild: member.guild, channel: where }, after).catch((err) => logger.warn(`[Levels] level-up failed: ${err?.message}`));
   },
@@ -167,7 +168,7 @@ export const levels = {
         const { renderLevelCard } = await import('./levelCard.service.js');
         const { AttachmentBuilder } = await import('discord.js');
         const user = member?.user || message.author;
-        const png = await renderLevelCard({ name: member?.displayName || user?.username || '?', avatarUrl: member?.displayAvatarURL?.({ extension: 'png', size: 256 }) || user?.displayAvatarURL?.({ extension: 'png', size: 256 }), from: Math.max(0, level - 1), to: level, ...(await (async () => { const d = await memberLevelsRepository.getById(`${communityId}_${message.author.id}`).catch(() => null); if (!d) return {}; const lf = levelFromXp(d.xp); return { xpInto: lf.into, xpNeeded: lf.needed, totalXp: d.xp }; })()) });
+        const png = await renderLevelCard({ name: nameOf(communityId, member, user) || '?', avatarUrl: member?.displayAvatarURL?.({ extension: 'png', size: 256 }) || user?.displayAvatarURL?.({ extension: 'png', size: 256 }), from: Math.max(0, level - 1), to: level, ...(await (async () => { const d = await memberLevelsRepository.getById(`${communityId}_${message.author.id}`).catch(() => null); if (!d) return {}; const lf = levelFromXp(d.xp); return { xpInto: lf.into, xpNeeded: lf.needed, totalXp: d.xp }; })()) });
         payload.files = [new AttachmentBuilder(png, { name: 'level-up.png' })];
       } catch (e: any) { logger.warn(`[Levels] level card failed: ${e?.message}`); }
     }

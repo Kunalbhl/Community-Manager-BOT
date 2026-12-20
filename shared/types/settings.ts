@@ -27,6 +27,8 @@ export interface GeneralSettings {
   dateTimeFormat: '12_HOUR' | '24_HOUR';
   description: string;
   defaultLandingContext: 'OVERVIEW' | 'APPLICATIONS' | 'ENGAGEMENT' | 'EVENTS';
+  /** How people are named in pictures, boards, logs and staff names: server nickname (default) or Discord account name. */
+  nameStyle?: 'NICKNAME' | 'DISCORD';
 }
 
 export interface CommunityCustomSettings {

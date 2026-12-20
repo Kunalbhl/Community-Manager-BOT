@@ -6,7 +6,9 @@ import { inviteRewards, rewardRulesRepository, rewardGrantsRepository, inviteCre
 
 const ok = (res: Response, data: unknown) => res.json({ success: true, data });
 const fail = (res: Response, err: any, code = 400) => res.status(code).json({ success: false, error: { message: err?.message || String(err) } });
-const who = (req: Request) => (req as any).user?.username || (req as any).user?.userId || 'staff';
+import { nameForId } from '../services/displayName.service.js';
+/** The staff member's name (never a raw Discord id). */
+const who = (req: Request) => (req as any).user?.username || (((req as any).user?.userId && nameForId(req.params?.communityId, (req as any).user.userId)) || 'staff');
 
 export async function overviewHandler(req: Request, res: Response) {
   try {

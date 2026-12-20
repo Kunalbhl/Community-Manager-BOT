@@ -174,7 +174,7 @@ export const wallet = {
     if (!amount) throw new Error('Enter a number to add (or a minus number to remove).');
     if (!p.note?.trim()) throw new Error('Add a short reason.');
     const tx = await walletTxRepository.create({ communityId, itemId: p.itemId, memberId: p.memberId, memberName: p.memberName, kind: 'ADJUST', amount, status: 'APPROVED', note: p.note.trim().slice(0, 300), by: p.by, createdAt: nowIso() } as any);
-    await this.log(communityId, tx, `✏️ ${p.by} ${amount > 0 ? 'added' : 'removed'} **${Math.abs(amount)}** ${amount > 0 ? 'to' : 'from'} <@${p.memberId}>: ${tx.note}`);
+    await this.log(communityId, tx, `✏️ ${/^\d{15,25}$/.test(p.by) ? `<@${p.by}>` : p.by} ${amount > 0 ? 'added' : 'removed'} **${Math.abs(amount)}** ${amount > 0 ? 'to' : 'from'} <@${p.memberId}>: ${tx.note}`);
     return tx;
   },
 

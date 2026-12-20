@@ -458,6 +458,7 @@ export class SettingsService {
       locale: (community as any)?.locale || 'en-US',
       dateTimeFormat: (configDoc as any)?.generalExtra?.dateTimeFormat === '24_HOUR' ? '24_HOUR' : '12_HOUR',
       description: configDoc?.description || (community as any)?.description || 'Community recruiting and engagement management.',
+      nameStyle: (configDoc as any)?.generalExtra?.nameStyle === 'DISCORD' ? 'DISCORD' : 'NICKNAME',
       defaultLandingContext: (['OVERVIEW', 'APPLICATIONS', 'ENGAGEMENT', 'EVENTS'].includes((configDoc as any)?.generalExtra?.defaultLandingContext) ? (configDoc as any).generalExtra.defaultLandingContext : 'OVERVIEW'),
     };
 
@@ -829,11 +830,13 @@ export class SettingsService {
     }
 
     // Sections that only live in the configuration document: store them so they survive a reload.
-    if (payload.general && (payload.general.dateTimeFormat !== undefined || payload.general.defaultLandingContext !== undefined)) {
+    if (payload.general && (payload.general.dateTimeFormat !== undefined || payload.general.defaultLandingContext !== undefined || payload.general.nameStyle !== undefined)) {
       configPatch.generalExtra = {
         dateTimeFormat: payload.general.dateTimeFormat ?? current.general.dateTimeFormat,
         defaultLandingContext: payload.general.defaultLandingContext ?? current.general.defaultLandingContext,
+        nameStyle: payload.general.nameStyle === 'DISCORD' ? 'DISCORD' : payload.general.nameStyle === 'NICKNAME' ? 'NICKNAME' : (current.general as any).nameStyle || 'NICKNAME',
       };
+      import('./displayName.service.js').then((m) => m.forgetNameStyle(communityId)).catch(() => undefined);
     }
     if (payload.community && (payload.community.onboardingRulesLink !== undefined || payload.community.codeOfConductLink !== undefined || payload.community.massMentionPolicy !== undefined)) {
       configPatch.communityExtra = {

@@ -710,6 +710,20 @@ export const CommunitySettingsView: React.FC<CommunitySettingsViewProps> = ({ co
               </div>
 
               <div className="sm:col-span-2">
+                <label className="block text-xs font-medium text-slate-700">Show people by</label>
+                <select
+                  id="select-general-name-style"
+                  value={(settings.general as any).nameStyle || 'NICKNAME'}
+                  onChange={(e) => updateGeneral({ nameStyle: e.target.value as any })}
+                  className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:outline-none"
+                >
+                  <option value="NICKNAME">Server nickname (falls back to their Discord name)</option>
+                  <option value="DISCORD">Discord account name (ignores server nicknames)</option>
+                </select>
+                <p className="mt-1 text-xs text-slate-500">Used for every name the bot writes itself: pictures, reward and XP boards, logs and “added by” names. A @mention is drawn by each person’s own Discord app, so Discord decides how those look.</p>
+              </div>
+
+              <div className="sm:col-span-2">
                 <label className="block text-xs font-medium text-slate-700">Community Description & Purpose</label>
                 <textarea
                   id="textarea-general-description"
