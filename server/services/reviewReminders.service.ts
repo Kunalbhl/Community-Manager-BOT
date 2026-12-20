@@ -161,7 +161,9 @@ export function startReminderScheduler() {
         const { communityForGuild } = await import('./toolkit/toolkitConfig.js');
         const { levels } = await import('./features/levels.service.js');
         for (const g of Array.from(((discordService.client as any)?.guilds?.cache?.values?.() || []) as any[])) {
-          await levels.voiceTick(await communityForGuild(g.id), g).catch(() => undefined);
+          const cid = await communityForGuild(g.id);
+          await levels.voiceTick(cid, g).catch(() => undefined);
+          await import('./features/xpHighlights.service.js').then(({ xpHighlights }) => xpHighlights.tick(cid, g)).catch(() => undefined);
         }
       }
       if (ticks % 15 === 3) {

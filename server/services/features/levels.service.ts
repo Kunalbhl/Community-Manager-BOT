@@ -16,6 +16,8 @@ export interface MemberLevelDoc {
   voiceMinutes?: number;
   /** Minutes per day (UTC date), last 40 days: lets the leaderboard show this week / this month. */
   voiceDays?: Record<string, number>;
+  /** XP gained per day (UTC date), last 70 days: lets the weekly and monthly highlights show exact gains. */
+  xpDays?: Record<string, number>;
   level: number;
   messages: number;
   lastXpAt: number;
@@ -38,6 +40,14 @@ const cooldown = new Map<string, number>();
 
 /* Voice minutes are collected in memory and written every 5 minutes, so a busy server doesn't write every minute. */
 const dayKey = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+function bumpXpDays(doc: any, gain: number) {
+  const cutoff = dayKey(Date.now() - 70 * 86_400_000);
+  const days: Record<string, number> = {};
+  for (const [d, n] of Object.entries(doc?.xpDays || {})) if (d >= cutoff) days[d] = n as number;
+  const k = dayKey(Date.now());
+  days[k] = (days[k] || 0) + gain;
+  return days;
+}
 const voicePending = new Map<string, { communityId: string; userId: string; username: string; minutes: number }>();
 const voiceFlushedAt = new Map<string, number>();
 function voiceBuffer(communityId: string, m: any) {
@@ -83,7 +93,7 @@ export const levels = {
     const before = doc ? levelFromXp(doc.xp).level : 0;
     const xp = (doc?.xp || 0) + gain;
     const after = levelFromXp(xp).level;
-    const data = { communityId, userId: message.author.id, username: message.member?.displayName || message.author.username, xp, level: after, messages: (doc?.messages || 0) + 1, lastXpAt: now, updatedAt: new Date().toISOString() };
+    const data = { communityId, userId: message.author.id, username: message.member?.displayName || message.author.username, xp, level: after, messages: (doc?.messages || 0) + 1, xpDays: bumpXpDays(doc, gain), lastXpAt: now, updatedAt: new Date().toISOString() };
     if (doc) await memberLevelsRepository.update(key, data as any);
     else await memberLevelsRepository.create(key, { id: key, ...data } as any);
 
@@ -97,7 +107,7 @@ export const levels = {
     const before = doc ? levelFromXp(doc.xp).level : 0;
     const xp = (doc?.xp || 0) + gain;
     const after = levelFromXp(xp).level;
-    const data: any = { communityId, userId: member.id, username: member.displayName || member.user?.username, xp, level: after, messages: doc?.messages || 0, lastXpAt: Date.now(), updatedAt: new Date().toISOString() };
+    const data: any = { communityId, userId: member.id, username: member.displayName || member.user?.username, xp, level: after, messages: doc?.messages || 0, xpDays: bumpXpDays(doc, gain), lastXpAt: Date.now(), updatedAt: new Date().toISOString() };
     if (doc) await memberLevelsRepository.update(key, data); else await memberLevelsRepository.create(key, { id: key, ...data });
     if (after > before) await this.onLevelUp(communityId, { member, author: member.user, guild: member.guild, channel: where }, after).catch((err) => logger.warn(`[Levels] level-up failed: ${err?.message}`));
   },
@@ -164,6 +174,17 @@ export const levels = {
     if (cfg.announce === 'DM') await message.author.send(payload.files ? { content: text, files: payload.files } : text).catch(() => undefined);
     else if (cfg.announce === 'CHANNEL' && cfg.channelId) await (message.guild.channels.cache.get(cfg.channelId) as any)?.send(payload).catch(() => undefined);
     else await message.channel.send(payload).catch(() => undefined);
+  },
+
+  /** XP gained in a period, with the exact numbers: week = last 7 days, month = last 30 days. */
+  async xpBoard(communityId: string, from: string, to: string, limit = 10) {
+    const all = await memberLevelsRepository.list({ where: [{ field: 'communityId', operator: '==', value: communityId }] });
+    return all
+      .map((d) => {
+        const gained = Object.entries(d.xpDays || {}).filter(([k]) => k >= from && k <= to).reduce((n, [, v]) => n + (v as number), 0);
+        return { userId: d.userId, username: d.username, gained, levelNow: levelFromXp(d.xp).level, levelGained: levelFromXp(d.xp).level - levelFromXp(Math.max(0, d.xp - gained)).level };
+      })
+      .filter((d) => d.gained > 0).sort((a, b) => b.gained - a.gained).slice(0, limit).map((d, i) => ({ rank: i + 1, ...d }));
   },
 
   async leaderboard(communityId: string, limit = 25) {
