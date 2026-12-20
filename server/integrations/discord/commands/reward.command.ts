@@ -1,3 +1,4 @@
+import { nameOf } from '../../../services/displayName.service.js';
 import { SlashCommandBuilder, ChatInputCommandInteraction, PermissionFlagsBits, ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
 import { SlashCommandDefinition, CommandContext } from './types.js';
 
@@ -55,7 +56,7 @@ export const rewardCommand: SlashCommandDefinition = {
       }
       if (sub === 'use') {
         const item = await findItem(); if (!item) return;
-        const r = await wallet.claim(c, { itemId: item.id, memberId: interaction.user.id, memberName: (interaction.member as any)?.displayName || interaction.user.username, amount: interaction.options.getInteger('amount') || 1, forEvent: interaction.options.getString('for') || '', by: interaction.user.username, byStaff: false });
+        const r = await wallet.claim(c, { itemId: item.id, memberId: interaction.user.id, memberName: (interaction.member as any)?.displayName || nameOf(c, interaction.member, interaction.user), amount: interaction.options.getInteger('amount') || 1, forEvent: interaction.options.getString('for') || '', by: nameOf(c, interaction.member, interaction.user), byStaff: false });
         await interaction.reply({ content: r.pending ? `⏳ Asked staff to approve **${-r.tx.amount}× ${item.emoji} ${item.name}**. It is held from your balance until they decide, and nothing is used before they approve. **${r.left}** left after this.` : `✅ Used **${-r.tx.amount}× ${item.emoji} ${item.name}**. **${r.left}** left.`, ephemeral: true, components: r.pending ? [new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId(`cm:rw:cx:${r.tx.id}`).setLabel('Cancel request').setStyle(ButtonStyle.Secondary))] : [] });
         return;
       }
@@ -65,7 +66,7 @@ export const rewardCommand: SlashCommandDefinition = {
         const users = ['member', 'member2', 'member3', 'member4'].map((k) => interaction.options.getUser(k)).filter(Boolean) as any[];
         const out: string[] = [];
         for (const u of users) {
-          try { const r = await wallet.claim(c, { itemId: item.id, memberId: u.id, memberName: u.username, amount: interaction.options.getInteger('amount') || 1, forEvent: interaction.options.getString('for') || '', by: interaction.user.username, byStaff: true }); out.push(`✅ ${u} · ${r.left} left`); }
+          try { const r = await wallet.claim(c, { itemId: item.id, memberId: u.id, memberName: u.username, amount: interaction.options.getInteger('amount') || 1, forEvent: interaction.options.getString('for') || '', by: nameOf(c, interaction.member, interaction.user), byStaff: true }); out.push(`✅ ${u} · ${r.left} left`); }
           catch (e: any) { out.push(`⚠️ ${u} · ${e.message}`); }
         }
         await interaction.reply({ content: `${item.emoji} **${item.name}** used:\n${out.join('\n')}`, allowedMentions: { parse: [] }, ephemeral: true });
@@ -74,7 +75,7 @@ export const rewardCommand: SlashCommandDefinition = {
       if (sub === 'add') {
         const item = await findItem(); if (!item) return;
         const u = interaction.options.getUser('member', true);
-        await wallet.adjust(c, { itemId: item.id, memberId: u.id, memberName: u.username, amount: interaction.options.getInteger('amount', true), note: interaction.options.getString('reason', true), by: interaction.user.username });
+        await wallet.adjust(c, { itemId: item.id, memberId: u.id, memberName: u.username, amount: interaction.options.getInteger('amount', true), note: interaction.options.getString('reason', true), by: nameOf(c, interaction.member, interaction.user) });
         const b = await wallet.balance(c, u.id, item.id);
         await interaction.reply({ content: `✏️ Updated ${u}: **${b.available}× ${item.emoji} ${item.name}** available.`, allowedMentions: { parse: [] }, ephemeral: true });
         return;
