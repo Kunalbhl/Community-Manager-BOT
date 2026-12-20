@@ -239,7 +239,7 @@ function SeriesCard({ communityId, api, rules: rules0, series, dmOnCreate, codeF
               <div className="font-bold text-white">🏆 Kunal</div>
               <div><span className="rounded bg-indigo-500/30 px-1 text-indigo-200">@Kunal</span> · code <b>KUN-007</b></div>
               <div className="mt-2 grid grid-cols-2 gap-2 text-xs"><div><b className="text-white">👥 Invites</b><br />5 in the server · 1 left</div><div><b className="text-white">🏷️ Reward roles</b><br /><span className="text-indigo-200">@Silver Recruiter</span></div></div>
-              <div className="mt-2 text-xs"><b className="text-white">💰 Balance</b><br />🎮 Modded Heist: 3 available · earned 5 · used 2</div>
+              <div className="mt-2 text-xs"><b className="text-white">💰 Balance</b><br />🎮 Modded Heist: 3 available · earned 5 · used 2<br /><span className="text-slate-500">┈┈┈┈┈┈┈┈┈┈┈┈┈┈</span><br />🎟️ Event Pass: 1 available · earned 1 · used 0</div>
               <div className="mt-2 text-xs"><b className="text-white">🎁 Latest rewards</b><br />✅ ➕ Reward per recruit · 1 hour ago</div>
             </div></div>
         </div>
