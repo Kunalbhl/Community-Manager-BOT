@@ -18,36 +18,61 @@ function fonts() {
 export interface HighlightRow { rank: number; name: string; avatarUrl?: string; gained: number; levelGained: number }
 const fit = (ctx: any, text: string, max: number) => { let t = text; while (t.length > 3 && ctx.measureText(t).width > max) t = t.slice(0, -2); return t === text ? t : `${t}…`; };
 const safeUrl = (u?: string) => (u && /^https:\/\/[^\s]+$/i.test(u) ? u : undefined);
-function roundRect(ctx: any, x: number, y: number, w: number, h: number, r: number) {
-  ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
-}
+import { roundRect } from './levelCard.service.js';
 
-export async function renderHighlights(title: string, rows: HighlightRow[]): Promise<Buffer> {
+export async function renderHighlights(title: string, rows: HighlightRow[], subtitle = ''): Promise<Buffer> {
   fonts();
-  const W = 760, ROW = 58, TOP = 84, H = TOP + rows.length * (ROW + 8) + 18;
+  const W = 820, ROW = 64, GAP = 10, TOP = 118, H = TOP + rows.length * (ROW + GAP) + 24;
   const canvas = createCanvas(W, H);
   const ctx: any = canvas.getContext('2d');
-  roundRect(ctx, 0, 0, W, H, 22); ctx.fillStyle = '#2b2d31'; ctx.fill();
-  ctx.fillStyle = '#ffffff'; ctx.font = '700 38px CMBold, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-  ctx.fillText(title, 28, 56);
-  const medal = ['#f4c430', '#a7adb8', '#cd7f32'];
+  roundRect(ctx, 0, 0, W, H, 28);
+  const bg = ctx.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#1d1f2b'); bg.addColorStop(1, '#14151d');
+  ctx.fillStyle = bg; ctx.fill();
+  ctx.save(); roundRect(ctx, 0, 0, W, H, 28); ctx.clip();
+  const glow = ctx.createRadialGradient(0, 0, 10, 0, 0, 420); glow.addColorStop(0, 'rgba(124,140,255,0.25)'); glow.addColorStop(1, 'rgba(124,140,255,0)');
+  ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H); ctx.restore();
+  roundRect(ctx, 1.5, 1.5, W - 3, H - 3, 27); ctx.strokeStyle = 'rgba(255,255,255,0.09)'; ctx.lineWidth = 3; ctx.stroke();
+
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = '#ffffff'; ctx.font = '700 40px CMBold, sans-serif'; ctx.fillText(`🏆 ${title}`.replace('🏆 ', ''), 36, 62);
+  ctx.fillStyle = '#9aa3ff'; ctx.font = '700 18px CMBold, sans-serif'; ctx.fillText('TOP MEMBERS BY XP EARNED', 36, 92);
+  if (subtitle) { ctx.textAlign = 'right'; ctx.fillStyle = '#8c90a0'; ctx.font = '400 18px CMRegular, sans-serif'; ctx.fillText(subtitle, W - 36, 62); }
+
+  const medal: [string, string][] = [['#ffd86b', '#f4a62a'], ['#e3e7ee', '#a4adbd'], ['#e6a56b', '#b8672b']];
+  const maxGain = Math.max(1, ...rows.map((r) => r.gained));
   const avatars = await Promise.all(rows.map(async (r) => { const u = safeUrl(r.avatarUrl); if (!u) return null; try { return await loadImage(u); } catch { return null; } }));
   rows.forEach((r, i) => {
-    const y = TOP + i * (ROW + 8);
-    roundRect(ctx, 20, y, W - 40, ROW, 10); ctx.fillStyle = '#1e1f22'; ctx.fill();
-    // avatar square
+    const y = TOP + i * (ROW + GAP), x = 24, w = W - 48, mid = y + ROW / 2;
+    roundRect(ctx, x, y, w, ROW, 16); ctx.fillStyle = i < 3 ? 'rgba(255,255,255,0.07)' : 'rgba(255,255,255,0.04)'; ctx.fill();
+    // XP bar behind the row, relative to the leader
+    ctx.save(); roundRect(ctx, x, y, w, ROW, 16); ctx.clip();
+    const bar = ctx.createLinearGradient(x, 0, x + w, 0); bar.addColorStop(0, 'rgba(124,140,255,0.22)'); bar.addColorStop(1, 'rgba(192,132,252,0.05)');
+    ctx.fillStyle = bar; ctx.fillRect(x, y, w * (r.gained / maxGain), ROW); ctx.restore();
+    // rank badge
+    const bxr = x + 34;
+    ctx.beginPath(); ctx.arc(bxr, mid, 21, 0, Math.PI * 2);
+    if (i < 3) { const g = ctx.createLinearGradient(bxr - 21, mid - 21, bxr + 21, mid + 21); g.addColorStop(0, medal[i][0]); g.addColorStop(1, medal[i][1]); ctx.fillStyle = g; } else ctx.fillStyle = 'rgba(255,255,255,0.12)';
+    ctx.fill();
+    ctx.fillStyle = i < 3 ? '#1b1c24' : '#d7d9e0'; ctx.font = '700 22px CMBold, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(r.rank), bxr, mid + 1);
+    // avatar
+    const ax = x + 82, ar = 22;
+    ctx.save(); ctx.beginPath(); ctx.arc(ax + ar, mid, ar, 0, Math.PI * 2); ctx.clip();
     const img = avatars[i];
-    ctx.save(); roundRect(ctx, 20, y, ROW, ROW, 10); ctx.clip();
-    if (img) ctx.drawImage(img, 20, y, ROW, ROW); else { ctx.fillStyle = '#5865f2'; ctx.fillRect(20, y, ROW, ROW); ctx.fillStyle = '#fff'; ctx.font = '700 28px CMBold, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText((r.name || '?').charAt(0).toUpperCase(), 20 + ROW / 2, y + ROW / 2); }
+    if (img) ctx.drawImage(img, ax, mid - ar, ar * 2, ar * 2); else { ctx.fillStyle = '#5865f2'; ctx.fillRect(ax, mid - ar, ar * 2, ar * 2); ctx.fillStyle = '#fff'; ctx.font = '700 22px CMBold, sans-serif'; ctx.textAlign = 'center'; ctx.fillText((r.name || '?').charAt(0).toUpperCase(), ax + ar, mid + 1); }
     ctx.restore();
-    ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
-    ctx.fillStyle = medal[i] || '#ffffff'; ctx.font = '700 24px CMBold, sans-serif';
-    ctx.fillText(`#${r.rank}`, 92, y + ROW / 2 + 1);
-    ctx.fillStyle = '#e8e9ec'; ctx.font = '400 22px CMRegular, sans-serif';
-    ctx.fillText(fit(ctx, `•  @${r.name}`, 330), 150, y + ROW / 2 + 1);
-    ctx.textAlign = 'right';
-    ctx.fillStyle = '#ffffff'; ctx.font = '700 22px CMBold, sans-serif';
-    ctx.fillText(`LVL: +${r.levelGained}   XP: +${r.gained.toLocaleString('en-US')}`, W - 36, y + ROW / 2 + 1);
+    // name
+    ctx.textAlign = 'left'; ctx.fillStyle = '#ffffff'; ctx.font = '700 22px CMBold, sans-serif';
+    ctx.fillText(fit(ctx, r.name, 300), ax + ar * 2 + 16, mid + 1);
+    // level chip and XP
+    ctx.textAlign = 'right'; ctx.fillStyle = '#ffffff'; ctx.font = '700 24px CMBold, sans-serif';
+    const xpText = `+${r.gained.toLocaleString('en-US')} XP`;
+    ctx.fillText(xpText, x + w - 20, mid + 1);
+    const xw = ctx.measureText(xpText).width;
+    const chip = `LVL +${r.levelGained}`;
+    ctx.font = '700 16px CMBold, sans-serif'; const cw = ctx.measureText(chip).width + 22;
+    const cxr = x + w - 20 - xw - 18;
+    roundRect(ctx, cxr - cw, mid - 14, cw, 28, 14); ctx.fillStyle = r.levelGained > 0 ? 'rgba(124,230,160,0.2)' : 'rgba(255,255,255,0.08)'; ctx.fill();
+    ctx.fillStyle = r.levelGained > 0 ? '#8df0b0' : '#a0a5b8'; ctx.textAlign = 'center'; ctx.fillText(chip, cxr - cw / 2, mid + 1);
   });
   return canvas.toBuffer('image/png');
 }
@@ -71,7 +96,8 @@ export const xpHighlights = {
       const m: any = await guild.members.fetch(b.userId).catch(() => null);
       rows.push({ rank: b.rank, name: m?.displayName || b.username || b.userId, avatarUrl: m?.displayAvatarURL?.({ extension: 'png', size: 128 }), gained: b.gained, levelGained: b.levelGained });
     }
-    const png = await renderHighlights(period === 'week' ? 'Weekly XP Highlights' : 'Monthly XP Highlights', rows);
+    const fmt = (d: string) => new Date(d + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+    const png = await renderHighlights(period === 'week' ? 'Weekly XP Highlights' : 'Monthly XP Highlights', rows, `${fmt(from)} – ${fmt(to)}`);
     return { png, rows };
   },
 
