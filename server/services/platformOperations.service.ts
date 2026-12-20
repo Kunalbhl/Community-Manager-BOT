@@ -10,6 +10,8 @@ import {
   recruitersRepository,
   referralsRepository,
   communitiesRepository,
+  communityMemberAccessRepository,
+  discordMembersRepository,
   usersRepository,
   auditLogsRepository,
   announcementsRepository,
@@ -293,6 +295,12 @@ export class PlatformOperationsService {
         name: ps.name,
         ownerUserId: ps.ownerUserId,
         ownerDiscordTag: ps.ownerDiscordTag,
+        addedByDiscordId: (ps as any).addedByDiscordId,
+        addedByName: (ps as any).addedByName,
+        addedByCheckedAt: (ps as any).addedByCheckedAt,
+        authorizedByUserId: (ps as any).authorizedByUserId,
+        authorizedByName: (ps as any).authorizedByName,
+        authorizedByDiscordId: (ps as any).authorizedByDiscordId,
         installedAt: ps.installedAt,
         lastActivityAt: ps.lastActivityAt,
         memberCount: ps.memberCount || 0,
@@ -340,6 +348,14 @@ export class PlatformOperationsService {
     }
 
     let results = Array.from(serverMap.values());
+
+    // Who added / authorized each server (looks up older servers once, then remembers).
+    try {
+      const { backfillAdders, nameForDiscordIds } = await import('./botInstaller.service.js');
+      await Promise.race([backfillAdders(results), new Promise((r) => setTimeout(r, 4000))]);
+      const names = await nameForDiscordIds(results.map((r) => r.ownerUserId));
+      for (const r of results) r.ownerName = names.get(r.ownerUserId) || r.ownerDiscordTag || undefined;
+    } catch { /* optional extras */ }
 
     if (filter?.status) {
       results = results.filter((s) => s.status === filter.status);
@@ -502,11 +518,14 @@ export class PlatformOperationsService {
    * 3. Authoritative Platform Users Directory & Operations
    */
   async listUsers(filter?: { status?: string; search?: string }) {
-    const [users, platformUsers, recruiters, applications] = await Promise.all([
+    const [users, platformUsers, recruiters, applications, comms, access, members] = await Promise.all([
       usersRepository.list(),
       platformUsersRepository.list(),
       recruitersRepository.list(),
       applicationsRepository.list(),
+      communitiesRepository.list().catch(() => [] as any[]),
+      communityMemberAccessRepository.list().catch(() => [] as any[]),
+      discordMembersRepository.list().catch(() => [] as any[]),
     ]);
 
     const userMap = new Map<string, any>();
@@ -553,6 +572,27 @@ export class PlatformOperationsService {
           isRecruiter: isRec,
         });
       }
+    }
+
+    // Which servers each person belongs to, and as what.
+    const commName = new Map<string, string>((comms as any[]).map((c) => [c.id, c.name || 'Unnamed server']));
+    const ROLE_RANK: Record<string, number> = { Owner: 4, Staff: 3, Applicant: 2, Member: 1 };
+    for (const u of userMap.values()) {
+      const did = u.discordId;
+      const byServer = new Map<string, string>();
+      const add = (cid: string | undefined, role: string) => {
+        if (!cid || !commName.has(cid)) return;
+        const cur = byServer.get(cid);
+        if (!cur || ROLE_RANK[role] > ROLE_RANK[cur]) byServer.set(cid, role);
+      };
+      for (const c of comms as any[]) if ((c.ownerUserId || c.ownerId) === did) add(c.id, 'Owner');
+      for (const a of access as any[]) if (a.discordUserId === did) add(a.communityId, a.source === 'DISCORD_GUILD_OWNER' ? 'Owner' : 'Staff');
+      for (const r of recruiters as any[]) if (r.discordUserId === did || r.userId === u.id) add(r.communityId, 'Staff');
+      for (const a of applications as any[]) if (a.applicantDiscordUserId === did || a.applicantUserId === u.id) add(a.communityId, 'Applicant');
+      for (const m of members as any[]) if (m.discordUserId === did) add(m.communityId, 'Member');
+      for (const cid of u.communitiesUsed || []) add(cid, 'Member');
+      u.communities = [...byServer.entries()].map(([id, role]) => ({ id, name: commName.get(id), role }));
+      u.communitiesUsed = u.communities.map((c: any) => c.id);
     }
 
     let results = Array.from(userMap.values());

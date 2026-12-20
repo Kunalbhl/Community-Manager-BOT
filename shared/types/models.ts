@@ -998,6 +998,13 @@ export interface PlatformServer {
   name: string;
   ownerUserId: string;
   ownerDiscordTag?: string;
+  addedByDiscordId?: string; // who added the bot (Discord audit log)
+  addedByName?: string;
+  addedByCheckedAt?: string;
+  authorizedByUserId?: string; // dashboard user who connected the server
+  authorizedByName?: string;
+  authorizedByDiscordId?: string;
+  authorizedAt?: string;
   installedAt: string;
   lastActivityAt: string;
   memberCount?: number;

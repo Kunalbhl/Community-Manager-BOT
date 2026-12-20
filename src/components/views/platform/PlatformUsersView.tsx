@@ -121,7 +121,7 @@ export const PlatformUsersView: React.FC<PlatformUsersViewProps> = ({ platformKe
                   <th className="px-4 py-3">User</th>
                   <th className="px-4 py-3">Discord ID</th>
                   <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3">Communities</th>
+                  <th className="px-4 py-3">Servers</th>
                   <th className="px-4 py-3">Applications</th>
                   <th className="px-4 py-3">First Seen</th>
                   <th className="px-4 py-3">Last Active</th>
@@ -147,7 +147,15 @@ export const PlatformUsersView: React.FC<PlatformUsersViewProps> = ({ platformKe
                       </span>
                     </td>
                     <td className="px-4 py-3 text-xs text-slate-600">
-                      {u.communitiesUsed ? u.communitiesUsed.length : 0}
+                      {(u as any).communities?.length ? (
+                        <div className="flex max-w-xs flex-wrap gap-1">
+                          {(u as any).communities.map((c: any) => (
+                            <span key={c.id} title={`${c.role} in ${c.name}`} className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-800">
+                              {c.name}<span className="text-[10px] font-normal text-indigo-500">· {c.role}</span>
+                            </span>
+                          ))}
+                        </div>
+                      ) : <span className="text-slate-400">None yet</span>}
                     </td>
                     <td className="px-4 py-3 text-xs text-slate-600">{u.applicationCount || 0}</td>
                     <td className="px-4 py-3 text-xs text-slate-500">
