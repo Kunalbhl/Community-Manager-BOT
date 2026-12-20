@@ -125,7 +125,7 @@ export async function handleToolkitInteraction(interaction: any): Promise<boolea
         if (action === 'no') {
           // Ask for a short reason (optional) before declining.
           await interaction.showModal(new ModalBuilder().setCustomId(`cm:rw:nom:${rest}`.slice(0, 100)).setTitle('Decline this use').addComponents(
-            new ActionRowBuilder<TextInputBuilder>().addComponents(new TextInputBuilder().setCustomId('why').setLabel('Reason (the member and other approvers will see it)').setStyle(TextInputStyle.Short).setMinLength(3).setMaxLength(150).setRequired(true))));
+            new ActionRowBuilder<TextInputBuilder>().addComponents(new TextInputBuilder().setCustomId('why').setLabel('Reason (member and staff will see it)').setStyle(TextInputStyle.Short).setMinLength(3).setMaxLength(150).setRequired(true))));
           return true;
         }
         if (action === 'nom' && interaction.isModalSubmit()) {
