@@ -57,6 +57,13 @@ export function inspect(text: string, cfg: any, key: string): { filter: string; 
   return null;
 }
 
+/** Fills {user} {reason} {server} {points} {total} in the owner's own message. */
+function fill(t: string | undefined, message: any, hit: { why: string }, r?: any): string {
+  return String(t || '').trim()
+    .replace(/\{user\}/gi, `<@${message.author.id}>`).replace(/\{reason\}/gi, hit.why).replace(/\{server\}/gi, message.guild?.name || 'the server')
+    .replace(/\{points\}/gi, String(r?.reason?.points ?? '')).replace(/\{total\}/gi, String(r?.pointsAfter ?? '')).slice(0, 1000);
+}
+
 const LABEL: Record<string, string> = { invites: 'Invite link', links: 'Link', caps: 'Capitals', mentions: 'Mass mentions', spam: 'Fast spam', duplicates: 'Repeated message', emojis: 'Emoji spam', words: 'Blocked word' };
 
 async function report(communityId: string, guild: any, cfg: any, title: string, text: string, fields: { name: string; value: string; inline?: boolean }[]) {
@@ -81,15 +88,17 @@ export const automod = {
     const rule = (cfg.filters as any)[hit.filter] as AutoModFilter;
     await message.delete().catch(() => undefined);
     let did = 'Message deleted';
+    let r0: any = null;
     if (rule.action === 'WARN') {
-      const r = await warningPolicy.warn({ communityId, discordUserId: message.author.id, reasonKey: hit.filter === 'words' ? 'language' : hit.filter === 'links' ? 'scam' : 'spam', note: `Auto-moderation: ${LABEL[hit.filter]}`, moderatorId: 'AUTOMOD' }).catch(() => null);
+      const r = await warningPolicy.warn({ communityId, discordUserId: message.author.id, reasonKey: hit.filter === 'words' ? 'language' : hit.filter === 'links' ? 'scam' : 'spam', note: `Auto-moderation: ${LABEL[hit.filter]}`, moderatorId: 'AUTOMOD', message: fill(rule.message, message, hit) }).catch(() => null);
+      r0 = r;
       did = r ? `Message deleted · warned (+${r.reason.points}, now ${r.pointsAfter} points)${r.actionResult ? ` · ${r.actionResult}` : ''}` : 'Message deleted · warning failed';
     } else if (rule.action === 'TIMEOUT') {
       const ok = await message.member.timeout(rule.timeoutMinutes * 60_000, `Auto-moderation: ${LABEL[hit.filter]}`).then(() => true).catch(() => false);
       did = ok ? `Message deleted · timed out for ${rule.timeoutMinutes} min` : 'Message deleted · could not time out (check the bot’s role is above theirs)';
     }
     if (cfg.tellMember && message.channel?.send) {
-      const m = await message.channel.send({ content: `<@${message.author.id}> ${hit.why}`, allowedMentions: { users: [message.author.id] } }).catch(() => null);
+      const m = await message.channel.send({ content: rule.message?.trim() ? fill(rule.message, message, hit, r0) : `<@${message.author.id}> ${hit.why}`, allowedMentions: { users: [message.author.id] } }).catch(() => null);
       if (m) setTimeout(() => m.delete().catch(() => undefined), 8000);
     }
     await report(communityId, message.guild, cfg, `🛡️ Auto-moderation · ${LABEL[hit.filter]}`, `<@${message.author.id}> in <#${message.channel.id}>\n**${did}**`, [{ name: 'Message', value: (message.content || '—').slice(0, 900) }]);

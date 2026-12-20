@@ -128,7 +128,7 @@ export async function saveToolkitSectionHandler(req: Request, res: Response) {
       patch = { suggestions: { enabled: Boolean(b.enabled), channelId: isSnowflake(b.channelId) ? b.channelId : undefined, allowAnonymous: b.allowAnonymous !== false, voting: b.voting !== false, staffRoleIds: ids(b.staffRoleIds), cooldownMinutes: int(b.cooldownMinutes, 0, 1440, 5), dmAuthor: b.dmAuthor !== false } };
       if (patch.suggestions!.enabled && !patch.suggestions!.channelId) throw new Error('Choose the channel where suggestions and feedback are posted.');
     } else if (section === 'automod') {
-      const filt = (x: any, d: any) => ({ enabled: Boolean(x?.enabled), action: ['DELETE', 'WARN', 'TIMEOUT'].includes(x?.action) ? x.action : d.action, timeoutMinutes: int(x?.timeoutMinutes, 1, 40320, d.timeoutMinutes) });
+      const filt = (x: any, d: any) => ({ enabled: Boolean(x?.enabled), action: ['DELETE', 'WARN', 'TIMEOUT'].includes(x?.action) ? x.action : d.action, timeoutMinutes: int(x?.timeoutMinutes, 1, 40320, d.timeoutMinutes), message: str(x?.message, 300) });
       const D = current.automod.filters; const F = b.filters || {};
       const list = (v: any, n: number) => (Array.isArray(v) ? v : String(v || '').split(/[\n,]/)).map((w: any) => String(w).trim().toLowerCase()).filter(Boolean).slice(0, n);
       const R = b.raid || {};
