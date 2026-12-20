@@ -12,6 +12,7 @@ import {
   Sliders,
 } from 'lucide-react';
 import { PlatformSetting } from '../../../../shared/types/models.js';
+import { AiKeyCard } from './AiKeyCard.js';
 
 interface PlatformSettingsViewProps {
   platformKey: string;
@@ -120,6 +121,8 @@ export const PlatformSettingsView: React.FC<PlatformSettingsViewProps> = ({ plat
           {saving ? 'Saving...' : 'Save Configuration'}
         </button>
       </div>
+
+      <AiKeyCard platformKey={platformKey} />
 
       {successMessage && (
         <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm font-medium text-emerald-800">
