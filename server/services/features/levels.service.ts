@@ -116,7 +116,9 @@ export const levels = {
     for (const ch of guild.channels.cache.values()) {
       if (!(ch.type === 2 || ch.type === 13) || ch.id === guild.afkChannelId) continue;
       const humans = Array.from(ch.members.values()).filter((m: any) => !m.user.bot) as any[];
-      if (cfg.voiceRequireOthers !== false && humans.length < 2) continue;
+      // A conversation needs at least two people who can hear AND talk: muted or deafened people don't count as "someone to talk with".
+      const canTalk = (m: any) => !m.voice.selfDeaf && !m.voice.serverDeaf && !m.voice.selfMute && !m.voice.serverMute;
+      if (cfg.voiceRequireOthers !== false && humans.filter(canTalk).length < 2) continue;
       for (const m of humans) {
         const v = m.voice;
         if (v.selfDeaf || v.serverDeaf) continue;
@@ -149,8 +151,17 @@ export const levels = {
 
     if (cfg.announce === 'OFF') return;
     const text = fill(cfg.message, { user: `<@${message.author.id}>`, username: member?.displayName || message.author.username, level, server: message.guild.name });
-    const payload = { content: text, allowedMentions: { users: [message.author.id] } };
-    if (cfg.announce === 'DM') await message.author.send(text).catch(() => undefined);
+    const payload: any = { content: text, allowedMentions: { users: [message.author.id] } };
+    if (cfg.cardImage !== false) {
+      try {
+        const { renderLevelCard } = await import('./levelCard.service.js');
+        const { AttachmentBuilder } = await import('discord.js');
+        const user = member?.user || message.author;
+        const png = await renderLevelCard({ name: member?.displayName || user?.username || '?', avatarUrl: member?.displayAvatarURL?.({ extension: 'png', size: 256 }) || user?.displayAvatarURL?.({ extension: 'png', size: 256 }), from: Math.max(0, level - 1), to: level });
+        payload.files = [new AttachmentBuilder(png, { name: 'level-up.png' })];
+      } catch (e: any) { logger.warn(`[Levels] level card failed: ${e?.message}`); }
+    }
+    if (cfg.announce === 'DM') await message.author.send(payload.files ? { content: text, files: payload.files } : text).catch(() => undefined);
     else if (cfg.announce === 'CHANNEL' && cfg.channelId) await (message.guild.channels.cache.get(cfg.channelId) as any)?.send(payload).catch(() => undefined);
     else await message.channel.send(payload).catch(() => undefined);
   },

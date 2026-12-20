@@ -117,6 +117,7 @@ function LevelsTab({ api, cfg, res, onSave }: any) {
               </select>
             </Label>
             {c.announce === 'CHANNEL' && <Label t="Channel"><Pick options={res.textChannels} value={c.channelId} onChange={(v) => setC({ ...c, channelId: v })} placeholder="Choose a channel" /></Label>}
+            <label className="flex items-center gap-2 text-sm text-slate-700 md:col-span-3"><input type="checkbox" checked={c.cardImage !== false} onChange={(e) => setC({ ...c, cardImage: e.target.checked })} />Send the level-up as a picture card (avatar, “Level-up!” and the old and new level) under the message</label>
             <div className="md:col-span-3"><Label t="Level-up message ({user}, {username}, {level}, {server})"><input className={input} value={c.message} onChange={(e) => setC({ ...c, message: e.target.value })} /></Label></div>
             <div className="text-sm font-medium text-slate-700 md:col-span-3 lg:col-span-1">No XP in channels<div className="mt-1"><MultiPick options={res.textChannels} value={c.noXpChannelIds} onChange={(v) => setC({ ...c, noXpChannelIds: v })} placeholder="Add a channel" prefix="#" /></div></div>
             <div className="text-sm font-medium text-slate-700 md:col-span-3 lg:col-span-2">No XP for roles<div className="mt-1"><MultiPick options={res.roles} value={c.noXpRoleIds} onChange={(v) => setC({ ...c, noXpRoleIds: v })} placeholder="Add a role" prefix="@" /></div></div>
@@ -126,7 +127,7 @@ function LevelsTab({ api, cfg, res, onSave }: any) {
               <p className="text-xs text-slate-500">Members also earn XP every minute they spend in voice channels. Messages in a voice channel’s text chat already count like normal messages. Discord doesn’t let bots hear who is talking without recording, so “active” means not deafened{c.voiceIgnoreMuted !== false ? ' or muted' : ''}.</p>
               <div className="mt-3 grid gap-3 md:grid-cols-3">
                 <Label t="XP per minute in voice (0 = off)"><input type="number" min={0} max={100} className={input} value={c.voiceXpPerMinute || 0} onChange={(e) => setC({ ...c, voiceXpPerMinute: Number(e.target.value) })} /></Label>
-                <label className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={c.voiceRequireOthers !== false} onChange={(e) => setC({ ...c, voiceRequireOthers: e.target.checked })} />Only when at least 2 people are in the channel</label>
+                <label className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={c.voiceRequireOthers !== false} onChange={(e) => setC({ ...c, voiceRequireOthers: e.target.checked })} />Only when at least 2 people who can talk (not muted or deafened) are in the channel</label>
                 <label className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={c.voiceIgnoreMuted !== false} onChange={(e) => setC({ ...c, voiceIgnoreMuted: e.target.checked })} />No XP while muted</label>
               </div>
               <p className="mt-2 text-xs text-slate-500">The server’s AFK channel and channels in “No XP in channels” never give voice XP.</p>
