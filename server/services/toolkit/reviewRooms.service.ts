@@ -90,7 +90,7 @@ export const reviewRooms = {
     const applicantInServer = cfg.applicantCanSee && isSnowflake(applicantId) && (await guild.members.fetch(applicantId).catch(() => null));
 
     const channel = await guild.channels.create({
-      name: `app-${String(applicantName).toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 20) || 'applicant'}`,
+      name: `application-${String(applicantName).toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 20) || 'applicant'}`,
       type: ChannelType.GuildText,
       parent: categoryId,
       topic: `Application ${applicationId} · ${applicantName}`,
