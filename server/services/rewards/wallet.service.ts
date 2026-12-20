@@ -338,7 +338,7 @@ export const wallet = {
     const lines = items.filter((i) => i.active || bals.some((b) => b.itemId === i.id)).map((i) => {
       const b = bals.find((x) => x.itemId === i.id);
       if (!b) return `${i.emoji} **${i.name}:** 0`;
-      if (rich) return `${i.emoji} **${i.name}: ${b.available} available** · **earned** ${b.earned - b.reversed}${b.adjusted ? ` · **adjusted** ${b.adjusted > 0 ? '+' : ''}${b.adjusted}` : ''} · **used** ${b.used}${b.pending ? ` · **${b.pending} waiting**` : ''}`;
+      if (rich) return `${i.emoji} **${i.name}: ${b.available} available** · earned ${b.earned - b.reversed}${b.adjusted ? ` · adjusted ${b.adjusted > 0 ? '+' : ''}${b.adjusted}` : ''} · used ${b.used}${b.pending ? ` · ${b.pending} waiting` : ''}`;
       return `${i.emoji} **${i.name}: ${b.available} available** · earned ${b.earned - b.reversed}${b.adjusted ? ` · adjusted ${b.adjusted > 0 ? '+' : ''}${b.adjusted}` : ''} · used ${b.used}${b.pending ? ` · ${b.pending} waiting` : ''}`;
     });
     return lines;
