@@ -108,7 +108,7 @@ export const recruiterBoards = {
       const [records, credits, grants, myCodes, balances] = await Promise.all([
         inviteRewards.records(communityId), inviteRewards.credits(communityId), inviteRewards.grants(communityId),
         codes(communityId).then((l) => l.filter((c) => (c.recruiterDiscordId || c.recruiterUserId) === memberId)),
-        wallet.describeBalances(communityId, memberId, true).catch(() => [] as string[]),
+        wallet.describeBalances(communityId, memberId).catch(() => [] as string[]),
       ]);
       const t = inviteRewards.tally(records, credits).get(memberId);
       const mine = grants.filter((g) => g.recruiterId === memberId).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
@@ -120,12 +120,12 @@ export const recruiterBoards = {
         title: `🏆 ${member?.displayName || t?.name || 'Recruiter'}`,
         color: 0x7c8cff,
         thumbnail: member?.user?.displayAvatarURL ? { url: member.user.displayAvatarURL({ size: 128 }) } : undefined,
-        description: `<@${memberId}>${myCodes.length ? `\n🎟️ Recruiter code: ${myCodes.map((c) => `**${c.code}**`).join(', ')}` : ''}`,
+        description: `<@${memberId}>${myCodes.length ? ` · code ${myCodes.map((c) => `**${c.code}**`).join(', ')}` : ''}`,
         fields: [
-          { name: '👥 Invites', value: `**${t?.joined || 0}** in the server${t?.left || t?.bonus ? `\n-# ${[t?.left ? `${t.left} left` : '', t?.bonus ? `${t.bonus > 0 ? '+' : ''}${t.bonus} bonus` : ''].filter(Boolean).join(' · ')}` : ''}`, inline: true },
-          { name: '🏷️ Reward roles', value: roles.length ? roles.map((id) => `<@&${id}>`).join('\n') : '*None yet*', inline: true },
-          { name: '💰 Wallet', value: (balances.length ? balances.join('\n\n') : '*No wallet items yet*').slice(0, 1000) },
-          { name: '🎁 Latest rewards', value: (mine.slice(0, 6).map((g) => `${status(g.status)} ${g.emoji || ''} **${g.ruleName}**\n-# ${ts(g.createdAt)}`).join('\n') || '*None yet*').slice(0, 1000) },
+          { name: '👥 Invites', value: `${t?.joined || 0} in the server${t?.left ? ` · ${t.left} left` : ''}${t?.bonus ? ` · ${t.bonus > 0 ? '+' : ''}${t.bonus} bonus` : ''}`, inline: true },
+          { name: '🏷️ Reward roles', value: roles.length ? roles.map((id) => `<@&${id}>`).join(' ') : 'None yet', inline: true },
+          { name: '💰 Balance', value: (balances.length ? balances.join('\n┈┈┈┈┈┈┈┈┈┈┈┈┈┈\n') : 'No wallet items').slice(0, 1000) },
+          { name: '🎁 Latest rewards', value: (mine.slice(0, 6).map((g) => `${status(g.status)} ${g.emoji || ''} ${g.ruleName} · ${ts(g.createdAt)}`).join('\n') || 'None yet').slice(0, 1000) },
         ],
         timestamp: new Date().toISOString(),
         footer: { text: 'Updated automatically' },
