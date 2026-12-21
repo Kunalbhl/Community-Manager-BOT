@@ -31,12 +31,13 @@ export function ServerSettingsView({ communityId }: { communityId: string }) {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const zones = useMemo(timezoneOptions, []);
   const [askChannels, setAskChannels] = useState(true);
+  const [nameStyle, setNameStyle] = useState<'NICKNAME' | 'DISCORD'>('NICKNAME');
 
   useEffect(() => {
     fetch(`/api/v1/communities/${encodeURIComponent(communityId)}/toolkit`, { credentials: 'include', headers })
       .then((r) => r.json()).then((j) => { setNick(j?.data?.resources?.botNickname || ''); setBotName(j?.data?.resources?.botName || ''); }).catch(() => undefined);
     fetch(`/api/v1/communities/${encodeURIComponent(communityId)}/settings`, { credentials: 'include', headers })
-      .then((r) => r.json()).then((j) => { setTz(j?.data?.general?.timezone || 'UTC'); setServerName(j?.data?.general?.discordGuildName || j?.data?.general?.displayName || ''); }).catch(() => undefined);
+      .then((r) => r.json()).then((j) => { setTz(j?.data?.general?.timezone || 'UTC'); setServerName(j?.data?.general?.discordGuildName || j?.data?.general?.displayName || ''); setNameStyle(j?.data?.general?.nameStyle === 'DISCORD' ? 'DISCORD' : 'NICKNAME'); }).catch(() => undefined);
     fetch(`/api/v1/communities/${encodeURIComponent(communityId)}/setup-prefs`, { credentials: 'include', headers })
       .then((r) => r.json()).then((j) => setAskChannels(j?.data?.askChannels !== false)).catch(() => undefined);
   }, [communityId]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -53,6 +54,13 @@ export function ServerSettingsView({ communityId }: { communityId: string }) {
     const j = await r.json().catch(() => ({}));
     if (r.ok && j.success) flash(true, v ? 'The bot will ask which channel to use when you switch a feature on.' : 'The bot will now set up channels by itself: it reuses a similar channel, or creates one.');
     else { setAskChannels(!v); flash(false, 'Could not save this setting.'); }
+  };
+  const saveNameStyle = async (v: 'NICKNAME' | 'DISCORD') => {
+    const before = nameStyle; setNameStyle(v);
+    const r = await fetch(`/api/v1/communities/${encodeURIComponent(communityId)}/settings`, { method: 'PATCH', credentials: 'include', headers, body: JSON.stringify({ general: { nameStyle: v } }) });
+    const j = await r.json().catch(() => ({}));
+    if (r.ok && j.success !== false) flash(true, v === 'NICKNAME' ? 'People are now shown by their server nickname.' : 'People are now shown by their Discord account name.');
+    else { setNameStyle(before); flash(false, j?.message || 'Could not save this setting.'); }
   };
   const saveTz = async () => {
     const r = await fetch(`/api/v1/communities/${encodeURIComponent(communityId)}/settings`, { method: 'PATCH', credentials: 'include', headers, body: JSON.stringify({ general: { timezone: tz } }) });
@@ -71,6 +79,13 @@ export function ServerSettingsView({ communityId }: { communityId: string }) {
           <button onClick={saveNick} className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-bold text-white hover:bg-indigo-700"><Save className="h-4 w-4" />Save</button>
         </div>
         <p className="mt-2 text-xs text-slate-500">Leave empty to use “{botName || 'Community Manager'}”. Needs the bot’s “Change Nickname” permission.{serverName ? ` Server: ${serverName}.` : ''}</p>
+      </Card>
+      <Card title="How people's names are shown" desc="Choose how every member is named across the bot and this dashboard: pictures, boards, rewards, XP, recruitment, tickets, logs and lists.">
+        <div className="space-y-2 text-sm font-semibold text-slate-700">
+          <label className="flex cursor-pointer items-center gap-3"><input type="radio" name="name-style" checked={nameStyle === 'NICKNAME'} onChange={() => saveNameStyle('NICKNAME')} className="h-4 w-4" />Server nickname <span className="font-normal text-slate-500">(falls back to their Discord name)</span></label>
+          <label className="flex cursor-pointer items-center gap-3"><input type="radio" name="name-style" checked={nameStyle === 'DISCORD'} onChange={() => saveNameStyle('DISCORD')} className="h-4 w-4" />Discord account name <span className="font-normal text-slate-500">(ignores server nicknames)</span></label>
+        </div>
+        <p className="mt-2 text-xs text-slate-500">A @mention inside a Discord message is drawn by each person’s own Discord app, so the bot can’t change that one.</p>
       </Card>
       <Card title="Channels when you switch a feature on" desc="When you switch a feature on, the bot looks in your server for a channel it can use and asks you to confirm it. If there is none, it suggests creating one and lists the permissions it will set.">
         <label className="flex cursor-pointer items-center gap-3 text-sm font-semibold text-slate-700">
