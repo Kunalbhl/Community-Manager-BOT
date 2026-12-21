@@ -1,6 +1,7 @@
 import React from 'react';
 import { Card } from './ServerToolsView.js';
 import { FileImportCard } from '../../common/FileImportCard.js';
+import { fetchPeople } from '../../../lib/memberList.js';
 
 /**
  * Move from another bot: bring each member's current XP / level and reward balance over.
@@ -9,7 +10,8 @@ import { FileImportCard } from '../../common/FileImportCard.js';
  */
 const COLUMNS = [
   { key: 'discordId', title: 'Discord ID', hint: 'The member’s Discord ID (or use the username column)' },
-  { key: 'username', title: 'Username', hint: 'Exact Discord username, if no ID' },
+  { key: 'username', title: 'Discord name', hint: 'Their Discord username (filled in for you)' },
+  { key: 'nickname', title: 'Nickname', hint: 'Their server nickname. Change it and the bot renames them in Discord' },
   { key: 'xp', title: 'XP', hint: 'Their current total XP' },
   { key: 'level', title: 'Level', hint: 'Only if you do not have XP: the XP for that level is filled in' },
   { key: 'rewardItem', title: 'Reward item', hint: 'Name of the reward item, as in Rewards → Wallet' },
@@ -28,17 +30,19 @@ export function MemberImportView({ communityId }: { communityId: string }) {
   const template = async () => {
     const { default: writeXlsxFile } = await import('write-excel-file');
     const header = COLUMNS.map((c) => ({ value: c.title, fontWeight: 'bold' as const }));
-    const sample = ['123456789012345678', '', '4200', '', 'Coins', '150'].map((v) => ({ type: String, value: v }));
-    await writeXlsxFile([header, sample] as any, { fileName: 'member-data-template.xlsx', columns: COLUMNS.map(() => ({ width: 22 })) } as any);
+    const people = await fetchPeople(communityId);
+    const body = people.map((p) => [p.id, p.username, p.nickname, '', '', '', ''].map((v) => ({ type: String, value: v })));
+    await writeXlsxFile([header, ...body] as any, { fileName: 'member-data-template.xlsx', columns: COLUMNS.map(() => ({ width: 22 })) } as any);
   };
   return (
     <div className="space-y-6">
-      <Card title="Move members from another bot" desc="Bring each member’s current XP or level and reward balance, so your server carries on exactly where it was. Download the template, fill one row per member, then upload it. Works with .xlsx or .csv.">
-        <FileImportCard columns={COLUMNS} requiredKey="discordId" onTemplate={template}
+      <Card title="Move members from another bot" desc="Bring each member’s current XP or level, reward balance and nickname, so your server carries on exactly where it was. The template already lists everyone in your server (people only, no bots) with their Discord name, ID and nickname. Fill the columns you need, then upload it. Works with .xlsx or .csv.">
+        <FileImportCard columns={COLUMNS} requiredKey="discordId" fillKeys={['xp', 'level', 'nickname', 'rewardBalance']} onTemplate={template}
           send={send}
-          summarize={(all) => `Import finished: ${all.filter((r) => r.result === 'updated').length} members updated, ${all.filter((r) => r.result === 'error').length} with problems.`} />
+          summarize={(all) => `Import finished: ${all.filter((r) => r.result === 'updated').length} members updated, ${all.filter((r) => r.result === 'skipped').length} unchanged, ${all.filter((r) => r.result === 'error').length} with problems.`} />
         <ul className="mt-4 space-y-1 text-sm text-slate-600">
           <li>• XP goes to <b>Levels</b> and the level roles are given straight away. Balances go to the <b>Rewards wallet</b>.</li>
+          <li>• Rows you leave empty are ignored. A changed <b>Nickname</b> is set in Discord (only for members below the bot’s role).</li>
           <li>• Uploading the same file again changes nothing: the numbers are set, not added.</li>
           <li>• Invites a recruiter made before the bot go in <b>Recruitment → Recruiters &amp; codes → Import</b> (column “Uses so far”).</li>
         </ul>
