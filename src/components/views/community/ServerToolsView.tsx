@@ -861,7 +861,7 @@ export function MembersPick({ communityId, value, onChange }: { communityId: str
 /* Recruitment in Discord                                              */
 /* ------------------------------------------------------------------ */
 function RecruitTab({ api, cfg, rooms, res, onSave, onSaveRooms, goRooms, communityId }: { communityId: string; api: any; cfg: any; rooms: any; res: Resources; onSave: (v: any) => Promise<void>; onSaveRooms: (v: any) => Promise<void>; goRooms: () => void }) {
-  const [sub, setSub] = useState<'start' | 'channels' | 'chat' | 'rules' | 'questions' | 'panel'>('start');
+  const [sub, setSub] = useState<'start' | 'channels' | 'chat' | 'rules' | 'questions' | 'sheets' | 'panel'>('start');
   const [c, setC] = useState(cfg);
   const [threshold, setThreshold] = useState<number | null>(null);
   const [drafting, setDrafting] = useState('');
@@ -880,7 +880,7 @@ function RecruitTab({ api, cfg, rooms, res, onSave, onSaveRooms, goRooms, commun
   return (
     <div className="space-y-6">
       <div role="tablist" className="inline-flex max-w-full flex-wrap gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1">
-        {([['start', 'Start here'], ['channels', 'Channels & messages'], ['chat', 'Private chat & interview'], ['rules', 'Rules & quiz'], ['questions', 'Questions & Sheets'], ['panel', 'Apply panel']] as const).map(([id, label]) => (
+        {([['start', 'Start here'], ['channels', 'Channels & messages'], ['chat', 'Private chat & interview'], ['rules', 'Rules & quiz'], ['questions', 'Application questions'], ['sheets', 'Google Sheets'], ['panel', 'Apply panel']] as const).map(([id, label]) => (
           <button key={id} role="tab" aria-selected={sub === id} onClick={() => setSub(id)} className={`rounded-lg px-3 py-1.5 text-sm font-semibold transition ${sub === id ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}>{label}</button>
         ))}
       </div>
@@ -1017,9 +1017,12 @@ function RecruitTab({ api, cfg, rooms, res, onSave, onSaveRooms, goRooms, commun
       )}
       {sub === 'questions' && (
         <div className="space-y-6">
-      <SheetsCard api={api} res={res} />
-
       <AppQuestions api={api} />
+        </div>
+      )}
+      {sub === 'sheets' && (
+        <div className="space-y-6">
+      <SheetsCard api={api} res={res} />
         </div>
       )}
       {sub === 'panel' && (
