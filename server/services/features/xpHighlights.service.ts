@@ -16,12 +16,12 @@ function fonts() {
   try { GlobalFonts.register(Buffer.from(INTER_BOLD_B64, 'base64'), 'CMBold'); GlobalFonts.register(Buffer.from(INTER_REGULAR_B64, 'base64'), 'CMRegular'); } catch { /* system fonts */ }
 }
 
-export interface HighlightRow { rank: number; name: string; avatarUrl?: string; gained: number; levelGained: number }
+export interface HighlightRow { rank: number; name: string; avatarUrl?: string; gained: number; levelGained: number; levelNow?: number }
 const fit = (ctx: any, text: string, max: number) => { let t = text; while (t.length > 3 && ctx.measureText(t).width > max) t = t.slice(0, -2); return t === text ? t : `${t}…`; };
 const safeUrl = (u?: string) => (u && /^https:\/\/[^\s]+$/i.test(u) ? u : undefined);
 import { roundRect } from './levelCard.service.js';
 
-export async function renderHighlights(title: string, rows: HighlightRow[], subtitle = ''): Promise<Buffer> {
+export async function renderHighlights(title: string, rows: HighlightRow[], subtitle = '', allTime = false): Promise<Buffer> {
   fonts();
   const W = 820, ROW = 64, GAP = 10, TOP = 118, H = TOP + rows.length * (ROW + GAP) + 24;
   const canvas = createCanvas(W, H);
@@ -36,8 +36,8 @@ export async function renderHighlights(title: string, rows: HighlightRow[], subt
 
   ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#ffffff'; ctx.font = '700 40px CMBold, sans-serif'; ctx.fillText(`🏆 ${title}`.replace('🏆 ', ''), 36, 62);
-  ctx.fillStyle = '#9aa3ff'; ctx.font = '700 18px CMBold, sans-serif'; ctx.fillText('TOP MEMBERS BY XP EARNED', 36, 92);
-  if (subtitle) { ctx.textAlign = 'right'; ctx.fillStyle = '#8c90a0'; ctx.font = '400 18px CMRegular, sans-serif'; ctx.fillText(subtitle, W - 36, 62); }
+  ctx.fillStyle = '#9aa3ff'; ctx.font = '700 18px CMBold, sans-serif'; ctx.fillText(allTime ? 'TOP MEMBERS BY TOTAL XP' : 'TOP MEMBERS BY XP EARNED', 36, 92);
+  if (subtitle) { ctx.textAlign = 'right'; ctx.fillStyle = '#8c90a0'; ctx.font = '400 18px CMRegular, sans-serif'; ctx.fillText(subtitle, W - 36, 92); }
 
   const medal: [string, string][] = [['#ffd86b', '#f4a62a'], ['#e3e7ee', '#a4adbd'], ['#e6a56b', '#b8672b']];
   const maxGain = Math.max(1, ...rows.map((r) => r.gained));
@@ -66,14 +66,14 @@ export async function renderHighlights(title: string, rows: HighlightRow[], subt
     ctx.fillText(fit(ctx, r.name, 300), ax + ar * 2 + 16, mid + 1);
     // level chip and XP
     ctx.textAlign = 'right'; ctx.fillStyle = '#ffffff'; ctx.font = '700 24px CMBold, sans-serif';
-    const xpText = `+${r.gained.toLocaleString('en-US')} XP`;
+    const xpText = allTime ? `${r.gained.toLocaleString('en-US')} XP` : `+${r.gained.toLocaleString('en-US')} XP`;
     ctx.fillText(xpText, x + w - 20, mid + 1);
     const xw = ctx.measureText(xpText).width;
-    const chip = `LVL +${r.levelGained}`;
+    const chip = allTime ? `LVL ${r.levelNow ?? 0}` : `LVL +${r.levelGained}`;
     ctx.font = '700 16px CMBold, sans-serif'; const cw = ctx.measureText(chip).width + 22;
     const cxr = x + w - 20 - xw - 18;
-    roundRect(ctx, cxr - cw, mid - 14, cw, 28, 14); ctx.fillStyle = r.levelGained > 0 ? 'rgba(124,230,160,0.2)' : 'rgba(255,255,255,0.08)'; ctx.fill();
-    ctx.fillStyle = r.levelGained > 0 ? '#8df0b0' : '#a0a5b8'; ctx.textAlign = 'center'; ctx.fillText(chip, cxr - cw / 2, mid + 1);
+    roundRect(ctx, cxr - cw, mid - 14, cw, 28, 14); ctx.fillStyle = !allTime && r.levelGained > 0 ? 'rgba(124,230,160,0.2)' : 'rgba(255,255,255,0.08)'; ctx.fill();
+    ctx.fillStyle = !allTime && r.levelGained > 0 ? '#8df0b0' : '#a0a5b8'; ctx.textAlign = 'center'; ctx.fillText(chip, cxr - cw / 2, mid + 1);
   });
   return canvas.toBuffer('image/png');
 }
@@ -90,16 +90,31 @@ export const xpHighlights = {
   async build(communityId: string, guild: any, period: 'week' | 'month') {
     const days = period === 'week' ? 7 : 30;
     const to = dk(new Date(Date.now() - 86_400_000)), from = dk(new Date(Date.now() - days * 86_400_000));
-    const board = await levels.xpBoard(communityId, from, to, 10);
-    if (!board.length) return null;
+    // Daily XP is only recorded from the day this feature went live. Until a full period has been recorded, show total XP instead
+    // (clearly labelled), then switch to real gains by itself. Gains are always ranked across every member in the server.
+    const since = await levels.trackingSince(communityId);
+    const complete = !!since && since <= from;
     const rows: HighlightRow[] = [];
-    for (const b of board) {
-      const m: any = await guild.members.fetch(b.userId).catch(() => null);
-      rows.push({ rank: b.rank, name: m ? nameOf(communityId, m) : b.username || b.userId, avatarUrl: m?.displayAvatarURL?.({ extension: 'png', size: 128 }), gained: b.gained, levelGained: b.levelGained });
-    }
     const fmt = (d: string) => new Date(d + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
-    const png = await renderHighlights(period === 'week' ? 'Weekly XP Highlights' : 'Monthly XP Highlights', rows, `${fmt(from)} – ${fmt(to)}`);
-    return { png, rows };
+    if (complete) {
+      const board = await levels.xpBoard(communityId, from, to, 10);
+      if (!board.length) return null;
+      for (const b of board) {
+        const m: any = await guild.members.fetch(b.userId).catch(() => null);
+        rows.push({ rank: b.rank, name: m ? nameOf(communityId, m) : b.username || b.userId, avatarUrl: m?.displayAvatarURL?.({ extension: 'png', size: 128 }), gained: b.gained, levelGained: b.levelGained });
+      }
+      const png = await renderHighlights(period === 'week' ? 'Weekly XP Highlights' : 'Monthly XP Highlights', rows, `${fmt(from)} – ${fmt(to)}`);
+      return { png, rows, allTime: false };
+    }
+    const top = await levels.leaderboard(communityId, 10);
+    if (!top.length) return null;
+    for (const t of top) {
+      const m: any = await guild.members.fetch(t.userId).catch(() => null);
+      rows.push({ rank: t.rank, name: m ? nameOf(communityId, m) : t.username || t.userId, avatarUrl: m?.displayAvatarURL?.({ extension: 'png', size: 128 }), gained: t.xp, levelGained: 0, levelNow: t.level });
+    }
+    const note = since ? `weekly gains start ${fmt(new Date(Date.parse(since + 'T00:00:00Z') + days * 86_400_000).toISOString().slice(0, 10))}` : 'weekly gains start soon';
+    const png = await renderHighlights(period === 'week' ? 'Weekly XP Highlights' : 'Monthly XP Highlights', rows, `All-time XP for now · ${note}`, true);
+    return { png, rows, allTime: true };
   },
 
   async post(communityId: string, guild: any, channel: any, period: 'week' | 'month') {
