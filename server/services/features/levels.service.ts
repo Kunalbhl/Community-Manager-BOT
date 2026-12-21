@@ -178,6 +178,14 @@ export const levels = {
   },
 
   /** XP gained in a period, with the exact numbers: week = last 7 days, month = last 30 days. */
+  /** The first day any XP was counted per day (the weekly pictures are only complete from 7 days after this). */
+  async trackingSince(communityId: string): Promise<string | null> {
+    const all = await memberLevelsRepository.list({ where: [{ field: 'communityId', operator: '==', value: communityId }] });
+    let first: string | null = null;
+    for (const d of all) for (const k of Object.keys(d.xpDays || {})) if (!first || k < first) first = k;
+    return first;
+  },
+
   async xpBoard(communityId: string, from: string, to: string, limit = 10) {
     const all = await memberLevelsRepository.list({ where: [{ field: 'communityId', operator: '==', value: communityId }] });
     return all
