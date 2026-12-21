@@ -1,4 +1,5 @@
 import { EmojiField } from '../../common/EmojiField.js';
+import { SubTabs } from '../../common/SubTabs.js';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Award, Wallet, CheckCircle2, Clock, Gift, Pencil, Plus, RefreshCw, Trash2, Trophy, Undo2, X, XCircle } from 'lucide-react';
 import { ChannelSelect, MemberName, MemberSelect, RoleSelect, useDiscordResources } from '../../common/DiscordPickers.js';
@@ -97,14 +98,9 @@ export function RewardsView({ communityId }: { communityId: string }) {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center gap-2">
-        {tabs.map((t) => (
-          <button key={t.id} onClick={() => setSub(t.id)} className={`${btn} ${sub === t.id ? 'bg-indigo-600 text-white' : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}>
-            <t.icon className="h-4 w-4" />{t.label}{t.n ? <span className={`rounded-full px-1.5 text-xs ${sub === t.id ? 'bg-white/20' : t.id === 'queue' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100'}`}>{t.n}</span> : null}
-          </button>
-        ))}
+      <SubTabs value={sub} onChange={(v) => setSub(v as Sub)} tabs={tabs.map((t) => ({ id: t.id, label: t.label, icon: t.icon, n: t.n, warn: t.id === 'queue' }))} right={
         <button className={`${ghost} ml-auto`} onClick={async () => { try { const r = await api('/rewards/evaluate', 'POST'); flash(true, `${r.credited ? `${r.credited} missed recruit${r.credited === 1 ? '' : 's'} credited. ` : ''}${r.granted ? `${r.granted} new reward${r.granted === 1 ? '' : 's'} given.` : r.credited ? '' : 'Everyone is up to date.'}`); load(); } catch (e: any) { flash(false, e.message); } }}><RefreshCw className="h-4 w-4" />Check now</button>
-      </div>
+      } />
       {msg && <p className={`flex items-center gap-2 text-sm font-semibold ${msg.ok ? 'text-emerald-700' : 'text-rose-700'}`}>{msg.ok ? <CheckCircle2 className="h-4 w-4" /> : <XCircle className="h-4 w-4" />}{msg.text}</p>}
 
       {sub === 'rules' && (
