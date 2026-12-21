@@ -87,3 +87,14 @@ export async function saveFeatures(communityId: string, patch: Partial<FeaturesC
 export function fill(template: string, vars: Record<string, string | number>): string {
   return template.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m));
 }
+
+/** The one time zone for every scheduled post (Settings -> Server -> Server time zone). */
+export async function serverTimezone(communityId: string): Promise<string> {
+  try {
+    const { communitiesRepository } = await import('../../repositories/index.js');
+    const c: any = await communitiesRepository.getById(communityId);
+    const tz = String(c?.timezone || '').trim();
+    if (tz) { Intl.DateTimeFormat('en-US', { timeZone: tz }); return tz; }
+  } catch { /* fall through */ }
+  return 'Asia/Kolkata';
+}

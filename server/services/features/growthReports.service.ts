@@ -7,6 +7,7 @@ import { FirestoreRepository } from '../../repositories/firestore.repository.js'
 import { allMembers } from '../../integrations/discord/memberFetch.js';
 import { guildFor, isSnowflake, communityForGuild } from '../toolkit/toolkitConfig.js';
 import { logger } from '../../logging/logger.js';
+import { serverTimezone } from './featuresConfig.js';
 
 const flowRepository = new FirestoreRepository<any>('memberFlow');
 const settingsRepository = new FirestoreRepository<any>('growthReportSettings');
@@ -162,10 +163,10 @@ export const growthReports = {
       if (!s.enabled) continue;
       const days = PERIOD_DAYS[s.frequency] || 7;
       if (s.lastSentAt && Date.now() - Date.parse(s.lastSentAt) < (days - 0.5) * DAY) continue;
-      const z = zoned(s.timezone);
+      const communityId = raw.communityId || raw.id;
+      const z = zoned(await serverTimezone(communityId));
       const dayOk = s.frequency === 'MONTHLY' ? z.day === s.monthDay : z.weekday === s.weekday;
       if (!dayOk || z.hour !== s.hour) continue;
-      const communityId = raw.communityId || raw.id;
       await settingsRepository.update(raw.id, { lastSentAt: new Date().toISOString() } as any).catch(() => undefined);
       const r = await this.send(communityId).catch((e: any) => ({ result: `failed: ${e?.message}` }));
       await settingsRepository.update(raw.id, { lastResult: r.result } as any).catch(() => undefined);
