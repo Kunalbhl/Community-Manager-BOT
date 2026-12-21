@@ -56,6 +56,10 @@ export function attachFeatureHandlers(client: Client) {
     const { growthReports } = await import('../../services/features/growthReports.service.js');
     await growthReports.track(member.guild.id, member.id, 'LEAVE', !!member.user?.bot);
   }));
+  client.on(Events.GuildMemberAdd, (member: any) => safe('welcome join', async () => {
+    const { welcomeOnboardingService } = await import('../../services/welcomeOnboarding.service.js');
+    await welcomeOnboardingService.welcomeOnJoin(await communityOf(member.guild.id), member);
+  }));
   client.on(Events.GuildMemberAdd, (member: any) => safe('raid protection', async () => {
     const { automod } = await import('../../services/toolkit/automod.service.js');
     await automod.onJoin(await communityOf(member.guild.id), member);

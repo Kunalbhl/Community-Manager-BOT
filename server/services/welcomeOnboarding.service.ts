@@ -414,7 +414,8 @@ export class WelcomeOnboardingService {
           const comm2: any = await communitiesRepository.getById(communityId);
           const g2: any = discordService.getGuild(comm2?.discordGuildId || comm2?.guildId);
           const m2: any = g2 ? await g2.members.fetch(applicantDiscordUserId).catch(() => null) : null;
-          const v = { memberName: m2?.displayName || applicantUsername, memberCount, communityName };
+          const { nameOf: _n, pictureName: _p } = await import('./displayName.service.js');
+          const v = { memberName: _p(m2 ? _n(communityId, m2) : applicantUsername, m2?.user?.globalName, m2?.user?.username, applicantUsername), memberCount, communityName };
           files = [{ name: 'welcome.png', data: await renderWelcomeCard({ name: v.memberName, avatarUrl: m2?.displayAvatarURL?.({ extension: 'png', size: 256 }), title: fillCard(card.title || DEFAULT_CARD.title, v), subtitle: fillCard(card.subtitle ?? DEFAULT_CARD.subtitle, v), bgColor: card.bgColor, accentColor: card.accentColor, textColor: card.textColor, backgroundUrl: card.backgroundUrl }) }];
         } catch { /* the text welcome still goes out */ }
       }
@@ -478,6 +479,60 @@ export class WelcomeOnboardingService {
    * - If interviewMode === 'NO_INTERVIEW', interview setup is not required.
    * - If optional Google Sheets is disabled, does not block 100% setup completion.
    */
+  /**
+   * Someone just joined the server: post the server welcome (with the picture, if switched on) in the welcome channel.
+   * Recorded like any other welcome, so the approval flow does not post a second one for the same person.
+   */
+  async welcomeOnJoin(communityId: string, member: any) {
+    if (!member || member.user?.bot) return 'skipped';
+    const config: any = await this.getWelcomeConfig(communityId);
+    if (!config.enableServerWelcome || !config.welcomeChannelId) return 'not-configured';
+    const prev = await welcomeAuditRecordsRepository.list({
+      where: [
+        { field: 'communityId', operator: '==', value: communityId },
+        { field: 'memberDiscordUserId', operator: '==', value: member.id },
+        { field: 'messageType', operator: '==', value: 'SERVER_WELCOME' },
+        { field: 'status', operator: '==', value: 'SENT' },
+      ],
+      limit: 1,
+    });
+    if (prev.length > 0) return 'already';
+    const comm: any = await communitiesRepository.getById(communityId).catch(() => null);
+    const { nameOf, pictureName } = await import('./displayName.service.js');
+    const memberName = nameOf(communityId, member);
+    const communityName = comm?.name || member.guild?.name || 'the community';
+    const vars = { memberName, communityName, recruiterName: '', recruiterCode: '', memberId: member.id, memberCount: member.guild?.memberCount };
+    let text = this.resolveTemplate(config.serverWelcomeMessage, vars);
+    try {
+      const g: any = member.guild;
+      const chans = Array.from(g.channels.cache.values()).filter((c: any) => c.name).sort((a: any, b: any) => b.name.length - a.name.length) as any[];
+      for (const c of chans) text = text.split(`#${c.name}`).join(`<#${c.id}>`);
+      const roles = Array.from(g.roles.cache.values()).filter((r: any) => r.name && r.name !== '@everyone').sort((a: any, b: any) => b.name.length - a.name.length) as any[];
+      for (const r of roles) text = text.split(`@${r.name}`).join(`<@&${r.id}>`);
+    } catch { /* keep plain text */ }
+    let files: { name: string; data: Buffer }[] | undefined;
+    const card = config.welcomeCard;
+    if (card?.enabled) {
+      try {
+        const { renderWelcomeCard, fillCard, DEFAULT_CARD } = await import('./welcomeCard.service.js');
+        const v = { memberName: pictureName(memberName, member.user?.globalName, member.user?.username), memberCount: member.guild?.memberCount, communityName };
+        files = [{ name: 'welcome.png', data: await renderWelcomeCard({ name: v.memberName, avatarUrl: member.displayAvatarURL?.({ extension: 'png', size: 256 }), title: fillCard(card.title || DEFAULT_CARD.title, v), subtitle: fillCard(card.subtitle ?? DEFAULT_CARD.subtitle, v), bgColor: card.bgColor, accentColor: card.accentColor, textColor: card.textColor, backgroundUrl: card.backgroundUrl } as any) }];
+      } catch { /* the text welcome still goes out */ }
+    }
+    const res: any = await discordService.sendChannelMessage(config.welcomeChannelId, text, files ? { files } : undefined);
+    await welcomeAuditRecordsRepository.create({
+      welcomeEventId: `we_join_${Date.now()}`,
+      communityId,
+      memberDiscordUserId: member.id,
+      channelId: config.welcomeChannelId,
+      messageType: 'SERVER_WELCOME',
+      status: res?.success ? 'SENT' : 'FAILED',
+      failureReason: res?.success ? undefined : res?.failureReason,
+      createdAt: new Date().toISOString(),
+    } as any);
+    return res?.success ? 'sent' : 'failed';
+  }
+
   async calculateSetupCompletion(communityId: string): Promise<{
     completionPercentage: number;
     completedSteps: string[];
