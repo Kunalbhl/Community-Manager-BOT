@@ -8,7 +8,7 @@ import { requestEnable } from '../../common/ChannelPromptHost.js';
 import { SubTabs } from '../../common/SubTabs.js';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ClipboardList, Ticket, ShieldAlert, UserCheck, Mic, Layers, Plus, Trash2, Save, RefreshCw, Send, X, CheckCircle2, AlertTriangle, ArrowUp,
+  ClipboardList, Ticket, ShieldAlert, UserCheck, Mic, Layers, Plus, Trash2, Save, RefreshCw, Send, X, CheckCircle2, AlertTriangle, ArrowUp, MessageSquareText, Shield, TerminalSquare,
 } from 'lucide-react';
 
 /* ------------------------------------------------------------------ */
@@ -267,6 +267,7 @@ function GateRoles({ api, res, g, onSaved }: any) {
 function TicketsTab({ communityId, api, cfg, res, onSave }: { communityId: string; api: any; cfg: any; res: Resources; onSave: (v: any) => Promise<void> }) {
   const [c, setC] = useState(cfg);
   const [openType, setOpenType] = useState<number | null>(null);
+  const [sub, setSub] = useState('panel');
   const [tickets, setTickets] = useState<any[] | null>(null);
   const roles = res.roles.map((r) => ({ ...r }));
 
@@ -277,11 +278,11 @@ function TicketsTab({ communityId, api, cfg, res, onSave }: { communityId: strin
 
   return (
     <div className="space-y-6">
-      <Card title="Ticket panel" desc="What members see in Discord: dropdown or buttons, your own embed with images and colours, and who gets notified. The preview updates as you type.">
+      <SubTabs value={sub} onChange={setSub} tabs={[{ id: 'panel', label: 'Panel', icon: Ticket }, { id: 'settings', label: 'Settings & modmail', icon: Shield }, { id: 'types', label: 'Ticket types', icon: Layers, n: c.types.length }, { id: 'recent', label: 'Recent tickets', icon: ClipboardList }]} />
+      {sub === 'panel' && <Card title="Ticket panel" desc="What members see in Discord: dropdown or buttons, your own embed with images and colours, and who gets notified. The preview updates as you type.">
         <TicketPanelDesigner communityId={communityId} c={c} setC={setC} api={api} />
-      </Card>
-    <div className="grid gap-6 2xl:grid-cols-[1.3fr_1fr]">
-      <div className="space-y-6">
+      </Card>}
+      {sub === 'settings' && <>
         <Card title="Ticket settings" right={<Toggle module="tickets" moduleLabel="Tickets" on={c.enabled} onChange={(v) => setC({ ...c, enabled: v })} label={c.enabled ? 'On' : 'Off'} />}>
           <div className="grid gap-4 md:grid-cols-2">
             <label className="text-sm font-medium text-slate-700">Category for ticket channels<div className="mt-1"><Pick options={res.categories} value={c.categoryId} onChange={(v) => setC({ ...c, categoryId: v })} placeholder="Create “Tickets” automatically" /></div></label>
@@ -295,7 +296,8 @@ function TicketsTab({ communityId, api, cfg, res, onSave }: { communityId: strin
           <p className="text-sm text-slate-600">Staff reply by writing in the ticket channel, and the member gets it in their DMs. Start a message with <b>//</b> to leave a note only staff see. Closing the ticket ends the chat. Needs the Tickets switch above to be on, and the bot must be allowed to DM the member.</p>
         </Card>
 
-        <Card title="Ticket types" desc="Members pick one of these. Each type can add its own team on top of the staff roles."
+        </>}
+        {sub === 'types' && <Card title="Ticket types" desc="Members pick one of these. Each type can add its own team on top of the staff roles."
           right={<button className={ghost} onClick={() => setC({ ...c, types: [...c.types, { key: '', label: 'New type', emoji: '🎫', description: '', staffRoleIds: [] }] })}><Plus className="h-4 w-4" /> Add type</button>}>
           <div className="space-y-3">
             {c.types.map((t: any, i: number) => (
@@ -311,13 +313,10 @@ function TicketsTab({ communityId, api, cfg, res, onSave }: { communityId: strin
               </div>
             ))}
           </div>
-          <div className="mt-5"><SaveBar onSave={() => onSave(c)} /></div>
-        </Card>
+        </Card>}
+        {sub !== 'recent' && <SaveBar onSave={() => onSave(c)} />}
 
-
-      </div>
-
-      <Card title="Recent tickets" right={<button className={ghost} onClick={loadTickets}><RefreshCw className="h-4 w-4" /> Refresh</button>}>
+      {sub === 'recent' && <Card title="Recent tickets" right={<button className={ghost} onClick={loadTickets}><RefreshCw className="h-4 w-4" /> Refresh</button>}>
         {!tickets ? <div className="h-40 animate-pulse rounded-xl bg-slate-100" /> : !tickets.length ? <p className="text-sm text-slate-500">No tickets yet.</p> : (
           <ul className="divide-y divide-slate-100">
             {tickets.slice(0, 40).map((t) => (
@@ -334,8 +333,7 @@ function TicketsTab({ communityId, api, cfg, res, onSave }: { communityId: strin
             ))}
           </ul>
         )}
-      </Card>
-    </div>
+      </Card>}
     </div>
   );
 }
@@ -967,7 +965,9 @@ function RecruitTab({ api, cfg, rooms, res, onSave, onSaveRooms, goRooms, commun
       )}
       {sub === 'rules' && (
         <div className="space-y-6">
-      <RulesCard api={api} res={res} />
+      <Card title="Your rules list" desc="One list for the whole bot: the apply flow, this quiz and the /rules command all read it.">
+        <p className="text-sm text-slate-600">Add, change or import your rules, and pick the rules channels, in <b>Members → Welcome &amp; rules → Rules</b>. The quiz below is drafted from that same list.</p>
+      </Card>
 
       <Card title={`Rules quiz (${sc.questions.length})`} desc="Each question has 4 answers; mark the correct one. The explanation is shown to applicants who get it wrong."
         right={<div className="flex gap-2">
@@ -977,7 +977,7 @@ function RecruitTab({ api, cfg, rooms, res, onSave, onSaveRooms, goRooms, commun
           }}>🧠 Draft from my rules</button>
           <button className={ghost} onClick={() => setSc({ questions: [...sc.questions, { id: '', question: '', options: ['', '', '', ''], correct: 0, explain: '' }] })}><Plus className="h-4 w-4" /> Add question</button>
         </div>}>
-        {drafting && <p className="mb-4 text-sm text-slate-600">{drafting}{/server rules/i.test(drafting) && <> <button type="button" className="font-semibold text-indigo-600 hover:underline" onClick={() => document.getElementById('server-rules')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>Go to Server rules ↑</button></>}</p>}
+        {drafting && <p className="mb-4 text-sm text-slate-600">{drafting}{/server rules/i.test(drafting) && <> Add them in Members → Welcome &amp; rules → Rules.</>}</p>}
         {!sc.questions.length && <p className="text-sm text-slate-500">No rules questions yet. Without them, the applicant goes straight from consent to the interview.</p>}
         <div className="space-y-4">
           {sc.questions.map((q: any, i: number) => (
@@ -1431,12 +1431,20 @@ const FILTERS: { key: string; title: string; desc: string }[] = [
 
 function AutoModTab({ cfg, res, onSave }: { cfg: any; res: Resources; onSave: (v: any) => Promise<void> }) {
   const [c, setC] = useState<any>(cfg);
+  const [sub, setSub] = useState('rules');
   const setF = (k: string, p: any) => setC({ ...c, filters: { ...c.filters, [k]: { ...c.filters[k], ...p } } });
   const setRaid = (p: any) => setC({ ...c, raid: { ...c.raid, ...p } });
   const num = (v: string) => Number(v) || 0;
   const raid = c.raid;
   return (
     <div className="space-y-6">
+      <SubTabs value={sub} onChange={setSub} tabs={[
+        { id: 'rules', label: 'Message rules', icon: MessageSquareText },
+        { id: 'accounts', label: 'Scams & fake accounts', icon: ShieldAlert },
+        { id: 'raids', label: 'Raids & anti-nuke', icon: Shield },
+        { id: 'commands', label: 'Moderator commands', icon: TerminalSquare },
+      ]} />
+      {sub === 'rules' && <>
       <Card title="Auto-moderation" desc="The bot reads every message. If it breaks one of the rules you switch on below, the message is removed straight away. Everyone is checked, staff too, except the channels and roles you list below."
         right={<Toggle module="automod" moduleLabel="Auto-moderation" on={c.enabled} onChange={(v) => setC({ ...c, enabled: v })} label={c.enabled ? 'On' : 'Off'} />}>
         <div className="grid gap-4 md:grid-cols-2">
@@ -1474,6 +1482,8 @@ function AutoModTab({ cfg, res, onSave }: { cfg: any; res: Resources; onSave: (v
         </div>
       </Card>
 
+      </>}
+      {sub === 'accounts' && <>
       <Card title="Scam and phishing shield" desc="Removes links to known scam sites, fake Nitro and gift pages, and look-alikes of Discord and Steam. The list of scam sites updates every day. Hijacked staff accounts are caught too."
         right={<Toggle on={Boolean(c.scam?.enabled)} onChange={(v) => setC({ ...c, scam: { ...c.scam, enabled: v } })} label={c.scam?.enabled ? 'On' : 'Off'} />}>
         {c.scam?.enabled && <div className="space-y-3 text-sm text-slate-700">
@@ -1483,18 +1493,6 @@ function AutoModTab({ cfg, res, onSave }: { cfg: any; res: Resources; onSave: (v
           </div>
           <label className="block">Websites you trust, never removed (one per line)<textarea className={`${input} mt-1 min-h-16`} value={(c.scam.allowedDomains || []).join('\n')} onChange={(e) => setC({ ...c, scam: { ...c.scam, allowedDomains: e.target.value.split(/[\n,]/).map((x: string) => x.trim()).filter(Boolean) } })} placeholder="mygame.top" /></label>
           <p className="text-xs text-slate-500">A time-out or removal works for members only. For staff the message is removed and the staff get an alert.</p>
-        </div>}
-      </Card>
-      <Card title="Anti-nuke (rogue admin protection)" desc="Stops a hacked or untrustworthy admin from wrecking the server. If one person deletes or bans too much too fast, the bot takes away their powerful roles and tells the staff. The owner is never touched."
-        right={<Toggle on={Boolean(c.antiNuke?.enabled)} onChange={(v) => setC({ ...c, antiNuke: { ...c.antiNuke, enabled: v } })} label={c.antiNuke?.enabled ? 'On' : 'Off'} />}>
-        {c.antiNuke?.enabled && <div className="space-y-3 text-sm text-slate-700">
-          <div className="flex flex-wrap gap-4">
-            {([['channels', 'Deleting channels'], ['roles', 'Deleting roles'], ['bans', 'Banning members'], ['kicks', 'Kicking members'], ['webhooks', 'Creating or deleting webhooks'], ['escalations', 'Giving powerful permissions or adding bots']] as const).map(([k, l]) => <label key={k} className="flex items-center gap-2"><input type="checkbox" checked={c.antiNuke[k] !== false} onChange={(e) => setC({ ...c, antiNuke: { ...c.antiNuke, [k]: e.target.checked } })} />{l}</label>)}
-          </div>
-          <div className="flex flex-wrap items-center gap-2">If one person does <input type="number" min={2} className={`${input} !w-20`} value={c.antiNuke.limit} onChange={(e) => setC({ ...c, antiNuke: { ...c.antiNuke, limit: num(e.target.value) } })} /> of the same thing within <input type="number" min={5} className={`${input} !w-20`} value={c.antiNuke.seconds} onChange={(e) => setC({ ...c, antiNuke: { ...c.antiNuke, seconds: num(e.target.value) } })} /> seconds, then
-            <select className={`${input} !w-auto`} value={c.antiNuke.action} onChange={(e) => setC({ ...c, antiNuke: { ...c.antiNuke, action: e.target.value } })}><option value="ALERT">only warn the staff (log message)</option><option value="STRIP">take away their powerful roles</option><option value="BAN">ban them</option></select></div>
-          <label className="block">Trusted people (Discord user IDs, comma separated). They are never stopped.<input className={`${input} mt-1`} value={(c.antiNuke.trustedUserIds || []).join(', ')} onChange={(e) => setC({ ...c, antiNuke: { ...c.antiNuke, trustedUserIds: e.target.value.split(/[\s,]+/).filter(Boolean) } })} placeholder="e.g. 123456789012345678" /></label>
-          <p className="text-xs text-slate-500">The bot needs “View Audit Log” and its role must be above theirs. Cleaning up many channels yourself? Switch this off for a moment.</p>
         </div>}
       </Card>
       <Card title="Alt and fake-account guard" desc="Checks every new member for signs of a throwaway or fake account and reacts for you. It only looks at the account itself, never at messages."
@@ -1511,6 +1509,20 @@ function AutoModTab({ cfg, res, onSave }: { cfg: any; res: Resources; onSave: (v
           </div>
         </div>}
       </Card>
+      </>}
+      {sub === 'raids' && <>
+      <Card title="Anti-nuke (rogue admin protection)" desc="Stops a hacked or untrustworthy admin from wrecking the server. If one person deletes or bans too much too fast, the bot takes away their powerful roles and tells the staff. The owner is never touched."
+        right={<Toggle on={Boolean(c.antiNuke?.enabled)} onChange={(v) => setC({ ...c, antiNuke: { ...c.antiNuke, enabled: v } })} label={c.antiNuke?.enabled ? 'On' : 'Off'} />}>
+        {c.antiNuke?.enabled && <div className="space-y-3 text-sm text-slate-700">
+          <div className="flex flex-wrap gap-4">
+            {([['channels', 'Deleting channels'], ['roles', 'Deleting roles'], ['bans', 'Banning members'], ['kicks', 'Kicking members'], ['webhooks', 'Creating or deleting webhooks'], ['escalations', 'Giving powerful permissions or adding bots']] as const).map(([k, l]) => <label key={k} className="flex items-center gap-2"><input type="checkbox" checked={c.antiNuke[k] !== false} onChange={(e) => setC({ ...c, antiNuke: { ...c.antiNuke, [k]: e.target.checked } })} />{l}</label>)}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">If one person does <input type="number" min={2} className={`${input} !w-20`} value={c.antiNuke.limit} onChange={(e) => setC({ ...c, antiNuke: { ...c.antiNuke, limit: num(e.target.value) } })} /> of the same thing within <input type="number" min={5} className={`${input} !w-20`} value={c.antiNuke.seconds} onChange={(e) => setC({ ...c, antiNuke: { ...c.antiNuke, seconds: num(e.target.value) } })} /> seconds, then
+            <select className={`${input} !w-auto`} value={c.antiNuke.action} onChange={(e) => setC({ ...c, antiNuke: { ...c.antiNuke, action: e.target.value } })}><option value="ALERT">only warn the staff (log message)</option><option value="STRIP">take away their powerful roles</option><option value="BAN">ban them</option></select></div>
+          <label className="block">Trusted people (Discord user IDs, comma separated). They are never stopped.<input className={`${input} mt-1`} value={(c.antiNuke.trustedUserIds || []).join(', ')} onChange={(e) => setC({ ...c, antiNuke: { ...c.antiNuke, trustedUserIds: e.target.value.split(/[\s,]+/).filter(Boolean) } })} placeholder="e.g. 123456789012345678" /></label>
+          <p className="text-xs text-slate-500">The bot needs “View Audit Log” and its role must be above theirs. Cleaning up many channels yourself? Switch this off for a moment.</p>
+        </div>}
+      </Card>
       <Card title="Raid protection" desc="A raid is many accounts joining at once to spam or break the server. The bot watches joins and reacts for you."
         right={<Toggle on={raid.enabled} onChange={(v) => setRaid({ enabled: v })} label={raid.enabled ? 'On' : 'Off'} />}>
         {raid.enabled && <div className="space-y-4">
@@ -1524,11 +1536,14 @@ function AutoModTab({ cfg, res, onSave }: { cfg: any; res: Resources; onSave: (v
         </div>}
       </Card>
 
+      </>}
+      {sub === 'commands' && <>
       <Card title="Moderator commands" desc="Always available to staff who have the matching Discord permission. Nothing to set up.">
         <div className="grid gap-2 text-sm text-slate-700 md:grid-cols-2">
           {[['/timeout /untimeout', 'Mute a member for minutes or days'], ['/kick', 'Remove a member (they can come back)'], ['/ban · /unban', 'Ban for ever or for N days, unban by ID'], ['/purge', 'Delete the latest messages, or one member’s'], ['/slowmode', 'Limit how often people can post'], ['/lockdown · /unlock', 'Lock this channel or the whole server'], ['/warn · /warnings', 'Warning points with automatic actions']].map(([a, b]) => <div key={a} className="rounded-lg bg-slate-50 px-3 py-2"><code className="font-semibold text-indigo-700">{a}</code> <span className="text-slate-500">· {b}</span></div>)}
         </div>
       </Card>
+      </>}
       <SaveBar onSave={() => onSave(c)} />
     </div>
   );

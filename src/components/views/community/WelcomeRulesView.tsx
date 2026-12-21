@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { CheckCircle2, Save } from 'lucide-react';
+import { CheckCircle2, Save, HandHeart, ScrollText, Bot } from 'lucide-react';
+import { SubTabs } from '../../common/SubTabs.js';
 import { ChannelSelect, RoleSelect, useDiscordResources } from '../../common/DiscordPickers.js';
 import { TemplateField } from '../../common/TemplateField.js';
 import { RulesCard, useApi, Card } from './ServerToolsView.js';
@@ -48,6 +49,7 @@ export function WelcomeRulesView({ communityId }: { communityId: string }) {
   const res: any = useDiscordResources(communityId);
   const [cfg, setCfg] = useState<any>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [sub, setSub] = useState('welcome');
   const url = `/api/v1/community/welcome-config?communityId=${encodeURIComponent(communityId)}`;
 
   const load = useCallback(() => fetch(url, { credentials: 'include', headers: { 'x-community-id': communityId } })
@@ -65,7 +67,8 @@ export function WelcomeRulesView({ communityId }: { communityId: string }) {
   if (!cfg) return <div className="h-64 animate-pulse rounded-2xl bg-slate-200/60" />;
   return (
     <div className="space-y-6">
-      <Card title="Welcome and goodbye" desc="Welcome runs when an approved applicant joins; goodbye runs when someone leaves. Use variables and mentions; the preview shows what they will see."
+      <SubTabs value={sub} onChange={setSub} tabs={[{ id: 'welcome', label: 'Welcome & goodbye', icon: HandHeart }, { id: 'rules', label: 'Rules', icon: ScrollText }, { id: 'bots', label: 'New bots', icon: Bot }]} />
+      {sub === 'welcome' && <Card title="Welcome and goodbye" desc="Welcome runs when an approved applicant joins; goodbye runs when someone leaves. Use variables and mentions; the preview shows what they will see."
         right={<button onClick={save} className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-bold text-white hover:bg-indigo-700"><Save className="h-4 w-4" />Save</button>}>
         {msg && <p className={`mb-3 flex items-center gap-2 text-sm font-semibold ${msg.ok ? 'text-emerald-700' : 'text-rose-700'}`}>{msg.ok && <CheckCircle2 className="h-4 w-4" />}{msg.text}</p>}
         <div className="space-y-3">
@@ -94,9 +97,11 @@ export function WelcomeRulesView({ communityId }: { communityId: string }) {
               <div className="mt-1"><RoleSelect communityId={communityId} value={cfg.newMemberRoleId || ''} onChange={(id) => set({ newMemberRoleId: id, newMemberRoleNameSnapshot: res?.roles?.find((r: any) => r.id === id)?.name })} /></div>
             </label>
           </Row>
-          <div className="rounded-xl border border-slate-200 p-4">
-            <div className="font-bold text-slate-900">Rules channels</div>
-            <p className="text-sm text-slate-500">Channels that hold your rules or server guide. The bot links these instead of a web page. The first one is your main rules channel.</p>
+        </div>
+      </Card>}
+      {sub === 'rules' && <>
+      <Card title="Rules channels" desc="Channels that hold your rules or server guide. The bot links these instead of a web page. The first one is your main rules channel."
+        right={<button onClick={save} className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-bold text-white hover:bg-indigo-700"><Save className="h-4 w-4" />Save</button>}>
             {(() => {
               const list: string[] = cfg.rulesChannelIds?.length ? cfg.rulesChannelIds : cfg.rulesChannelId ? [cfg.rulesChannelId] : [];
               const setList = (l: string[]) => set({ rulesChannelIds: l, rulesChannelId: l[0] || '' });
@@ -108,11 +113,10 @@ export function WelcomeRulesView({ communityId }: { communityId: string }) {
                 <div className="mt-2 max-w-md"><ChannelSelect communityId={communityId} value="" exclude={list} onChange={(id) => id && setList([...list, id])} placeholder="Add a rules or guide channel" /></div>
               </>;
             })()}
-          </div>
-        </div>
       </Card>
-      <BotRoleCard communityId={communityId} />
       {res && <RulesCard api={toolkitApi} res={res} />}
+      </>}
+      {sub === 'bots' && <BotRoleCard communityId={communityId} />}
     </div>
   );
 }
