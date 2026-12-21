@@ -766,6 +766,25 @@ async function nextSeriesCode(communityId: string, name = '', discordId?: string
  * Give a newly approved member their own recruiter code (once), using the naming series, and DM it.
  * Called when an application is approved and the member is in the server.
  */
+/** After approval: the in-game name they wrote in the application becomes their server nickname (if this is switched on). */
+export async function applyApplicationNickname(communityId: string, discordId: string): Promise<string | null> {
+  const tk: any = await getToolkit(communityId);
+  const qid = tk?.recruitment?.nicknameQuestionId;
+  if (!qid) return null;
+  const { apps } = await codeRepos();
+  const list: any[] = await apps.list({ where: [{ field: 'communityId', operator: '==', value: communityId }, { field: 'applicantDiscordUserId', operator: '==', value: discordId }] } as any).catch(() => []);
+  const app = list.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0];
+  const raw = String((app?.answers || []).find((x: any) => x.questionId === qid)?.answerText || '');
+  const name = raw.replace(/<[@#&!]+\d+>/g, '').replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 32);
+  if (!name) return null;
+  const guild = await guildFor(communityId);
+  const member: any = await guild?.members?.fetch(discordId).catch(() => null);
+  if (!member || member.nickname === name) return name;
+  if (!member.manageable) return null; // the bot's role is below theirs, or they own the server
+  await member.setNickname(name, 'In-game name from their application').catch(() => undefined);
+  return name;
+}
+
 export async function issueMemberCode(communityId: string, discordId: string, name: string): Promise<string | null> {
   const t: any = await getToolkit(communityId);
   if (!t.recruitment.codeForNewMembers) return null;
@@ -1202,13 +1221,14 @@ export async function appQuestionsHandler(req: Request, res: Response) {
       for (let i = 0; i < ids.length; i++) await repo.update(ids[i], { order: i + 1 } as any).catch(() => undefined);
       const patch: any = {};
       if ('codeNameQuestionId' in b) patch.codeNameQuestionId = String(b.codeNameQuestionId || '');
+      if ('nicknameQuestionId' in b) patch.nicknameQuestionId = String(b.nicknameQuestionId || '');
       if ('sourceQuestionId' in b) patch.sourceQuestionId = String(b.sourceQuestionId || '');
       if (Object.keys(patch).length) await saveToolkit(communityId, { recruitment: { ...t.recruitment, ...patch } as any });
     }
     const t2: any = await getToolkit(communityId);
     const qs = await list();
     const { sourceQuestionId } = await import('../services/recruitment/discordRecruitment.service.js');
-    ok(res, { questions: qs, codeNameQuestionId: t2.recruitment.codeNameQuestionId || '', sourceQuestionId: t2.recruitment.sourceQuestionId || '', autoSourceQuestionId: sourceQuestionId(t2.recruitment, qs.filter((q: any) => q.enabled !== false)), sourcesOn: !!t2.recruitment.askSource });
+    ok(res, { questions: qs, codeNameQuestionId: t2.recruitment.codeNameQuestionId || '', nicknameQuestionId: (t2.recruitment as any).nicknameQuestionId || '', sourceQuestionId: t2.recruitment.sourceQuestionId || '', autoSourceQuestionId: sourceQuestionId(t2.recruitment, qs.filter((q: any) => q.enabled !== false)), sourcesOn: !!t2.recruitment.askSource });
   } catch (err) { fail(res, err); }
 }
 

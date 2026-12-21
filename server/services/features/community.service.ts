@@ -154,11 +154,43 @@ export const verification = {
     if (!cfg.roleId) throw new Error('Choose the role verified members get first.');
     await channel.send(this.panel(cfg.message));
   },
+  /** The reasons a member can't be verified yet (empty = all good). Written for the member, in plain words. */
+  async problems(communityId: string, member: any): Promise<string[]> {
+    const cfg = (await getFeatures(communityId)).verification;
+    const k: any = cfg.checks || {};
+    const out: string[] = [];
+    const user = member.user || {};
+    if (user.bot) out.push('Bots can’t be verified.');
+    if (k.minAccountAgeDays > 0) {
+      const ageDays = (Date.now() - (user.createdTimestamp || Date.now())) / 86_400_000;
+      if (ageDays < k.minAccountAgeDays) out.push(`Your Discord account is too new. It must be at least ${k.minAccountAgeDays} day${k.minAccountAgeDays === 1 ? '' : 's'} old (yours is ${Math.floor(ageDays)}).`);
+    }
+    if (k.requireAvatar && !user.avatar) out.push('Please set a profile picture on your Discord account.');
+    if (k.requireNickname && !member.nickname) out.push('Please set your server nickname first (right-click yourself, then Edit Server Profile). Use your in-game name.');
+    if (Array.isArray(k.requiredRoleIds) && k.requiredRoleIds.length) {
+      const missing = k.requiredRoleIds.filter((id: string) => !member.roles.cache.has(id));
+      if (missing.length) out.push(`You are missing a required role: ${missing.map((id: string) => `**${member.guild.roles.cache.get(id)?.name || 'role'}**`).join(', ')}.`);
+    }
+    if (k.blockSuspicious !== false) {
+      let flagged = false;
+      try { flagged = !!user.flags?.has?.('Spammer') || !!user.flags?.has?.('Quarantined'); } catch { /* flags unavailable */ }
+      if (flagged) out.push('Discord has marked your account as suspicious, so it can’t be verified automatically. Please contact the staff.');
+      if (member.communicationDisabledUntilTimestamp && member.communicationDisabledUntilTimestamp > Date.now()) out.push('You are currently timed out, so you can’t be verified right now.');
+      try {
+        const { findMatches } = await import('../blacklist/blacklistGuard.service.js');
+        const hits = await findMatches(communityId, { userId: member.id, names: [user.username, user.globalName, member.displayName] });
+        if (hits.length) out.push('Your account needs a manual check by the staff. Please contact them.');
+      } catch { /* blacklist is optional */ }
+    }
+    return out;
+  },
   /** Returns a modal for MATH mode, or null when the member is verified directly. */
   async start(communityId: string, member: any): Promise<{ modal?: any; text?: string }> {
     const cfg = (await getFeatures(communityId)).verification;
     if (!cfg.enabled || !cfg.roleId) return { text: '⚠️ Verification is not set up on this server yet.' };
     if (member.roles.cache.has(cfg.roleId)) return { text: '✅ You are already verified.' };
+    const issues = await this.problems(communityId, member);
+    if (issues.length) return { text: `❌ You can’t be verified yet:\n${issues.map((x) => `• ${x}`).join('\n')}\n\nFix this, then press **Verify** again.` };
     if (cfg.mode === 'MATH') {
       const a = 2 + Math.floor(Math.random() * 9);
       const b = 2 + Math.floor(Math.random() * 9);
@@ -181,6 +213,8 @@ export const verification = {
   },
   async grant(communityId: string, member: any): Promise<string> {
     const cfg = (await getFeatures(communityId)).verification;
+    const issues = await this.problems(communityId, member);
+    if (issues.length) return `❌ You can’t be verified yet:\n${issues.map((x) => `• ${x}`).join('\n')}`;
     try {
       await member.roles.add(cfg.roleId, 'Verified');
       if (cfg.removeRoleId) await member.roles.remove(cfg.removeRoleId, 'Verified').catch(() => undefined);

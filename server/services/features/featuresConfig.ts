@@ -4,6 +4,8 @@
  */
 import { FirestoreRepository } from '../../repositories/firestore.repository.js';
 
+/** What a member must pass before Verify gives them the role. */
+export interface VerifyChecks { minAccountAgeDays: number; requireAvatar: boolean; requireNickname: boolean; requiredRoleIds: string[]; blockSuspicious: boolean }
 export interface LevelReward { level: number; roleId: string }
 export interface CustomCommand { name: string; response: string; embed: boolean; deleteTrigger: boolean }
 
@@ -23,7 +25,7 @@ export interface FeaturesConfig {
   };
   starboard: { enabled: boolean; channelId?: string; emoji: string; threshold: number; allowSelfStar: boolean };
   birthdays: { enabled: boolean; channelId?: string; roleId?: string; message: string; hour: number; timezone: string; lastRunDate?: string; askOnJoin?: boolean };
-  verification: { enabled: boolean; roleId?: string; removeRoleId?: string; mode: 'BUTTON' | 'MATH'; message: string };
+  verification: { enabled: boolean; roleId?: string; removeRoleId?: string; mode: 'BUTTON' | 'MATH'; message: string; checks?: VerifyChecks };
   customCommands: { enabled: boolean; prefix: string; commands: CustomCommand[] };
   updatedAt: string;
 }
@@ -45,7 +47,7 @@ export function defaultFeatures(communityId: string): FeaturesConfig {
     },
     starboard: { enabled: false, emoji: '⭐', threshold: 3, allowSelfStar: false },
     birthdays: { enabled: false, message: '🎂 Happy birthday {user}! Have a great day!', hour: 9, timezone: 'Asia/Kolkata' },
-    verification: { enabled: false, mode: 'BUTTON', message: 'Welcome! Press **Verify** to unlock the server.' },
+    verification: { enabled: false, mode: 'BUTTON', message: 'Welcome! Press **Verify** to unlock the server.', checks: { minAccountAgeDays: 0, requireAvatar: false, requireNickname: false, requiredRoleIds: [], blockSuspicious: true } },
     customCommands: { enabled: false, prefix: '!', commands: [] },
     updatedAt: new Date().toISOString(),
   };
@@ -64,7 +66,7 @@ export async function getFeatures(communityId: string, fresh = false): Promise<F
     logs: { ...d.logs, ...(saved.logs || {}), events: { ...d.logs.events, ...(saved.logs?.events || {}) } },
     starboard: { ...d.starboard, ...(saved.starboard || {}) },
     birthdays: { ...d.birthdays, ...(saved.birthdays || {}) },
-    verification: { ...d.verification, ...(saved.verification || {}) },
+    verification: { ...d.verification, ...(saved.verification || {}), checks: { ...d.verification.checks!, ...((saved.verification as any)?.checks || {}) } },
     customCommands: { ...d.customCommands, ...(saved.customCommands || {}) },
   } : d;
   cache.set(communityId, { at: Date.now(), cfg });

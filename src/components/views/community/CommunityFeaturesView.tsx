@@ -342,6 +342,17 @@ function VerificationTab({ api, cfg, res, onSave }: any) {
         <Label t="Role removed when verified (optional)"><Pick options={res.roles} value={c.removeRoleId} onChange={(v) => setC({ ...c, removeRoleId: v })} placeholder="None" /></Label>
         <Label t="Check"><select className={input} value={c.mode} onChange={(e) => setC({ ...c, mode: e.target.value })}><option value="BUTTON">Press a button</option><option value="MATH">Solve a quick sum (stops simple bots)</option></select></Label>
         <div className="md:col-span-3"><Label t="Panel message"><textarea rows={3} className={input} value={c.message} onChange={(e) => setC({ ...c, message: e.target.value })} /></Label></div>
+        <div className="rounded-xl border border-slate-200 p-4 md:col-span-3">
+          <div className="font-semibold text-slate-900">Checks before someone is verified</div>
+          <p className="text-xs text-slate-500">Press Verify only works when everything switched on here passes. If something fails, the member sees exactly what to fix.</p>
+          <div className="mt-3 grid gap-3 md:grid-cols-3">
+            <Label t="Discord account at least (days old, 0 = no limit)"><input type="number" min={0} max={365} className={input} value={c.checks?.minAccountAgeDays ?? 0} onChange={(e) => setC({ ...c, checks: { ...c.checks, minAccountAgeDays: Number(e.target.value) || 0 } })} /></Label>
+            <label className="flex items-center gap-2 pt-6 text-sm text-slate-700"><input type="checkbox" checked={!!c.checks?.requireAvatar} onChange={(e) => setC({ ...c, checks: { ...c.checks, requireAvatar: e.target.checked } })} /> Must have a profile picture</label>
+            <label className="flex items-center gap-2 pt-6 text-sm text-slate-700"><input type="checkbox" checked={!!c.checks?.requireNickname} onChange={(e) => setC({ ...c, checks: { ...c.checks, requireNickname: e.target.checked } })} /> Must have set a server nickname (their in-game name)</label>
+            <label className="flex items-center gap-2 text-sm text-slate-700 md:col-span-3"><input type="checkbox" checked={c.checks?.blockSuspicious !== false} onChange={(e) => setC({ ...c, checks: { ...c.checks, blockSuspicious: e.target.checked } })} /> Block suspicious accounts (marked by Discord, timed out, or on your blacklist)</label>
+            <div className="text-sm font-medium text-slate-700 md:col-span-3">Must already have these roles<div className="mt-1"><MultiPick options={res.roles} value={c.checks?.requiredRoleIds || []} onChange={(v: string[]) => setC({ ...c, checks: { ...c.checks, requiredRoleIds: v } })} placeholder="No required roles" /></div></div>
+          </div>
+        </div>
       </div>
       <div className="mt-5"><SaveBar onSave={() => onSave(c)} /></div>
       <div className="mt-6 flex flex-wrap gap-3 border-t border-slate-100 pt-5">

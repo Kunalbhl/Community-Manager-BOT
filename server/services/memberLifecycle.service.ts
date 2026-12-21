@@ -285,6 +285,7 @@ export class MemberLifecycleService {
       let welcomeStatus: MemberHandoffDocument['welcomeStatus'] = 'SKIPPED';
       try {
         try { const { issueMemberCode } = await import('../controllers/toolkit.controller.js'); await issueMemberCode(communityId, discordUserId, applicantName); } catch { /* optional */ }
+        try { const { applyApplicationNickname } = await import('../controllers/toolkit.controller.js'); await applyApplicationNickname(communityId, discordUserId); } catch { /* optional */ }
         const welcomeResult = await welcomeOnboardingService.executeWelcomeAndOnboarding({
           communityId,
           applicantDiscordUserId: discordUserId,
