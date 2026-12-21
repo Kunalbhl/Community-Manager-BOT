@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Plus, Download, Upload, Search, Pencil, Trash2, History, Send, X, CheckCircle2, AlertTriangle, Hash } from 'lucide-react';
 import { MemberSelect, MemberName, RoleSelect, ChannelSelect, useDiscordResources } from '../../common/DiscordPickers.js';
 import { Card, useApi } from './ServerToolsView.js';
+import { SubTabs } from '../../common/SubTabs.js';
+import { FileImportCard } from '../../common/FileImportCard.js';
 import { TemplateField } from '../../common/TemplateField.js';
 import { RECORD_VARS } from './RecruitmentSettingsView.js';
 import { buildCode, nameWords } from '../../../../shared/utils/nameWords.js';
@@ -33,6 +35,7 @@ const owner = (c: Code) => c.recruiterName || c.recruiterDiscordId || c.recruite
 export function RecruiterCodesManager({ communityId }: { communityId: string }) {
   const api = useApi(communityId);
   const [data, setData] = useState<{ codes: Code[]; series: any; dmOnCreate: boolean } | null>(null);
+  const [sub, setSub] = useState<'codes' | 'naming' | 'import'>('codes');
   const [q, setQ] = useState('');
   const [status, setStatus] = useState<'ALL' | 'ACTIVE' | 'INACTIVE'>('ALL');
   const [editing, setEditing] = useState<Code | 'new' | null>(null);
@@ -58,11 +61,17 @@ export function RecruiterCodesManager({ communityId }: { communityId: string }) 
     <div className="space-y-6">
       {toast && <p role="status" className={`flex items-center gap-2 rounded-xl border px-4 py-3 text-sm font-semibold ${toast.ok ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-rose-200 bg-rose-50 text-rose-800'}`}>{toast.ok ? <CheckCircle2 className="h-4 w-4" /> : <AlertTriangle className="h-4 w-4" />}{toast.text}</p>}
 
-      {data && <SeriesCard communityId={communityId} api={api} rules={(data as any).rules || []} series={data.series} dmOnCreate={data.dmOnCreate} codeForNewMembers={(data as any).codeForNewMembers} codeNameQuestionId={(data as any).codeNameQuestionId || ''} codeChannelId={(data as any).codeChannelId || ''} rewardBoardChannelId={(data as any).rewardBoardChannelId || ''} onSaved={(t) => { flash(true, t); load(); }} onError={(t) => flash(false, t)} />}
+      <SubTabs value={sub} onChange={(v) => setSub(v as any)} tabs={[
+        { id: 'codes', label: 'Codes', icon: Hash, n: data?.codes.length },
+        { id: 'naming', label: 'Naming & delivery', icon: Pencil },
+        { id: 'import', label: 'Import', icon: Upload },
+      ]} />
 
-      <ImportCard api={api} onDone={(t) => { flash(true, t); load(); }} onTemplate={() => exportFile(true)} />
+      {sub === 'naming' && data && <SeriesCard communityId={communityId} api={api} rules={(data as any).rules || []} series={data.series} dmOnCreate={data.dmOnCreate} codeForNewMembers={(data as any).codeForNewMembers} codeNameQuestionId={(data as any).codeNameQuestionId || ''} codeChannelId={(data as any).codeChannelId || ''} rewardBoardChannelId={(data as any).rewardBoardChannelId || ''} onSaved={(t) => { flash(true, t); load(); }} onError={(t) => flash(false, t)} />
 
-      <Card title={`Codes (${data?.codes.length ?? 0})`} desc="Applicants enter a code when they apply, and the recruiter who owns it gets the credit."
+      {sub === 'import' && <ImportCard api={api} onDone={(t) => { flash(true, t); load(); }} onTemplate={() => exportFile(true)} />}
+
+      {sub === 'codes' && <Card title={`Codes (${data?.codes.length ?? 0})`} desc="Applicants enter a code when they apply, and the recruiter who owns it gets the credit."
         right={<div className="flex flex-wrap gap-2">
           <button className={btn} onClick={() => exportFile(false)} disabled={!data?.codes.length}><Download className="h-4 w-4" />Export</button>
           <button className={primary} onClick={() => setEditing('new')}><Plus className="h-4 w-4" />New code</button>
@@ -107,7 +116,7 @@ export function RecruiterCodesManager({ communityId }: { communityId: string }) 
             </table>
           </div>
         )}
-      </Card>
+      </Card>}
 
       {editing && <EditDialog api={api} communityId={communityId} code={editing === 'new' ? null : editing} series={data?.series} dmDefault={!!data?.dmOnCreate}
         onClose={() => setEditing(null)} onSaved={(t) => { setEditing(null); flash(true, t); load(); }} />}
@@ -279,73 +288,11 @@ function SeriesEditor({ s, setS }: { s: any; setS: (v: any) => void }) {
 }
 
 function ImportCard({ api, onDone, onTemplate }: { api: any; onDone: (t: string) => void; onTemplate: () => void }) {
-  const fileRef = useRef<HTMLInputElement>(null);
-  const [mode, setMode] = useState<'skip' | 'update'>('skip');
-  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
-  const [results, setResults] = useState<any[] | null>(null);
-  const [err, setErr] = useState('');
-
-  const run = async (file: File) => {
-    setErr(''); setResults(null);
-    try {
-      let rows: any[];
-      if (/\.csv$/i.test(file.name)) {
-        const text = await file.text();
-        const lines = text.split(/\r?\n/).filter((l) => l.trim());
-        rows = lines.map((l) => l.split(',').map((x) => x.replace(/^"|"$/g, '').trim()));
-      } else {
-        const { default: readXlsxFile } = await import('read-excel-file');
-        rows = (await readXlsxFile(file)).map((r: any[]) => r.map((v) => (v instanceof Date ? v.toISOString().slice(0, 10) : v == null ? '' : String(v).trim())));
-      }
-      const head = (rows[0] || []).map((h: string) => String(h).toLowerCase());
-      const idx = COLUMNS.map((c) => head.findIndex((h: string) => h === c.title.toLowerCase() || h === c.key.toLowerCase()));
-      if (idx[0] < 0) throw new Error('The first row must have the column titles. Download the template to see them.');
-      const objs = rows.slice(1).map((r: any[], i: number) => {
-        const o: any = { __row: i + 2 };
-        COLUMNS.forEach((c, j) => { if (idx[j] >= 0) o[c.key] = r[idx[j]]; });
-        return o;
-      }).filter((o: any) => o.code);
-      if (!objs.length) throw new Error('No rows with a code found.');
-      const all: any[] = [];
-      setProgress({ done: 0, total: objs.length });
-      for (let i = 0; i < objs.length; i += 50) {
-        const part = await api('/codes/import', 'POST', { rows: objs.slice(i, i + 50), mode });
-        all.push(...part);
-        setProgress({ done: Math.min(objs.length, i + 50), total: objs.length });
-      }
-      setResults(all);
-      const n = (k: string) => all.filter((r) => r.result === k).length;
-      onDone(`Import finished: ${n('created')} created, ${n('updated')} updated, ${n('skipped')} skipped, ${n('error')} with problems.`);
-    } catch (e: any) { setErr(e.message); }
-    finally { setTimeout(() => setProgress(null), 1500); if (fileRef.current) fileRef.current.value = ''; }
-  };
-
-  const bad = (results || []).filter((r) => r.result === 'error');
   return (
-    <Card title="Import existing codes" desc="Already have codes? Download the template, fill one row per code, then upload it. Works with .xlsx or .csv.">
-      <div className="flex flex-wrap items-center gap-3">
-        <button className={btn} onClick={onTemplate}><Download className="h-4 w-4" />Download template</button>
-        <label className={`${primary} cursor-pointer`}><Upload className="h-4 w-4" />Upload file<input ref={fileRef} type="file" accept=".xlsx,.csv" className="hidden" onChange={(e) => e.target.files?.[0] && run(e.target.files[0])} /></label>
-        <label className="flex items-center gap-2 text-sm text-slate-700">If a code already exists
-          <select value={mode} onChange={(e) => setMode(e.target.value as any)} className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm"><option value="skip">skip it</option><option value="update">update it</option></select>
-        </label>
-      </div>
-      <details className="mt-3 text-sm text-slate-600"><summary className="cursor-pointer font-semibold text-indigo-600">Columns in the file</summary>
-        <ul className="mt-2 grid gap-1 sm:grid-cols-2">{COLUMNS.map((c) => <li key={c.key}><b>{c.title}</b> · {c.hint}</li>)}</ul>
-      </details>
-      {progress && (
-        <div className="mt-4" aria-live="polite">
-          <div className="mb-1 flex justify-between text-xs font-semibold text-slate-600"><span>Importing…</span><span>{progress.done} / {progress.total}</span></div>
-          <div className="h-2.5 overflow-hidden rounded-full bg-slate-200"><div className="h-full rounded-full bg-indigo-600 transition-all" style={{ width: `${Math.round((progress.done / progress.total) * 100)}%` }} /></div>
-        </div>
-      )}
-      {err && <p className="mt-3 text-sm font-semibold text-rose-700">{err}</p>}
-      {!!bad.length && (
-        <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm">
-          <div className="font-bold text-amber-800">{bad.length} row{bad.length > 1 ? 's' : ''} need attention</div>
-          <ul className="mt-1 max-h-40 space-y-0.5 overflow-y-auto text-amber-900">{bad.map((r) => <li key={r.row}>Row {r.row}{r.code ? ` (${r.code})` : ''}: {r.message}</li>)}</ul>
-        </div>
-      )}
+    <Card title="Import existing codes" desc="Already have codes? Download the template, fill one row per code, then upload it. Works with .xlsx or .csv. “Uses so far” is how many people each recruiter brought in before the bot; the count carries on from there and counts towards invite rewards.">
+      <FileImportCard columns={COLUMNS} requiredKey="code" onTemplate={onTemplate} modeLabel="If a code already exists"
+        send={async (rows, mode) => (await api('/codes/import', 'POST', { rows, mode })).map((r: any) => ({ ...r, label: r.code }))}
+        summarize={(all) => { const n = (k: string) => all.filter((r) => r.result === k).length; const t = `Import finished: ${n('created')} created, ${n('updated')} updated, ${n('skipped')} skipped, ${n('error')} with problems.`; onDone(t); return t; }} />
     </Card>
   );
 }

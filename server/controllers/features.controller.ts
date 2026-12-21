@@ -272,3 +272,59 @@ export async function growthReportHandler(req: Request, res: Response) {
     ok(res, { settings: s, preview });
   } catch (err) { fail(res, err); }
 }
+
+/**
+ * Bring a member's current XP / level and reward balance over from another bot.
+ * Each value goes to its own place (XP -> Levels, balance -> Rewards wallet); running the same file twice changes nothing.
+ */
+export async function importMembersHandler(req: Request, res: Response) {
+  try {
+    const communityId = req.params.communityId;
+    const rows: any[] = Array.isArray(req.body?.rows) ? req.body.rows.slice(0, 100) : [];
+    const guild: any = await guildFor(communityId);
+    const { wallet } = await import('../services/rewards/wallet.service.js');
+    const results: { row: number; label: string; result: string; message?: string }[] = [];
+    const xpForLevel = (lv: number) => { let t = 0; for (let l = 0; l < lv; l++) t += 5 * l * l + 50 * l + 100; return t; };
+    for (const [i, r] of rows.entries()) {
+      const row = Number(r.__row) || i + 2;
+      let label = String(r.discordId || r.username || '').trim();
+      try {
+        let id = String(r.discordId || '').trim();
+        let name = String(r.username || '').trim().replace(/^@/, '');
+        if (!isSnowflake(id) && name && guild) {
+          const q = name.toLowerCase();
+          const f = (await guild.members.fetch({ query: q, limit: 5 }).catch(() => null))?.find((m: any) => m.user.username.toLowerCase() === q || m.displayName.toLowerCase() === q);
+          if (f) id = f.id;
+        }
+        if (!isSnowflake(id)) throw new Error('Member not found: add their Discord ID or exact username.');
+        const member: any = guild ? await guild.members.fetch(id).catch(() => null) : null;
+        name = member?.user?.username || name || id; label = name;
+        const did: string[] = [];
+        const hasXp = String(r.xp ?? '').trim() !== '', hasLevel = String(r.level ?? '').trim() !== '';
+        if (hasXp || hasLevel) {
+          const xp = hasXp ? Number(r.xp) : xpForLevel(Number(r.level));
+          if (!Number.isFinite(xp) || xp < 0) throw new Error('XP / Level must be a number.');
+          const out: any = await levels.setXp(communityId, id, name, Math.min(10_000_000, Math.round(xp)), true);
+          if (member) await levels.syncLevelRoles(communityId, member, out.level ?? 0).catch(() => undefined);
+          did.push(`XP ${Math.round(xp)}`);
+        }
+        const bal = String(r.rewardBalance ?? '').trim();
+        if (bal !== '') {
+          const target = Math.round(Number(bal));
+          if (!Number.isFinite(target) || target < 0) throw new Error('Reward balance must be a number.');
+          const items = await wallet.items(communityId, true);
+          const nm = String(r.rewardItem || '').trim();
+          const item = nm ? items.find((x) => x.name.toLowerCase() === nm.toLowerCase()) : items.length === 1 ? items[0] : null;
+          if (!item) throw new Error(nm ? `Reward item “${nm}” not found. Create it in Rewards → Wallet first.` : 'Write the reward item name (you have more than one).');
+          const cur = await wallet.balance(communityId, id, item.id);
+          const delta = target - cur.available;
+          if (delta) await wallet.adjust(communityId, { itemId: item.id, memberId: id, memberName: name, amount: delta, note: 'Balance carried over from the old bot', by: 'import', silent: true });
+          did.push(`${item.name} ${target}`);
+        }
+        if (!did.length) throw new Error('Nothing to import: fill XP, Level or Reward balance.');
+        results.push({ row, label, result: 'updated', message: did.join(', ') });
+      } catch (e: any) { results.push({ row, label, result: 'error', message: e.message }); }
+    }
+    ok(res, results);
+  } catch (err) { fail(res, err); }
+}
