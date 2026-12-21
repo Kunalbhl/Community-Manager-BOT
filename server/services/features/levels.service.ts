@@ -186,6 +186,26 @@ export const levels = {
     return first;
   },
 
+  /** Adds estimated per-day XP for days that were never recorded (only days with no value yet; never more than the member's real total XP). */
+  async applyBackfill(communityId: string, perUser: Map<string, Record<string, number>>, username: (id: string) => string) {
+    let changed = 0;
+    for (const [userId, add] of perUser) {
+      const key = `${communityId}_${userId}`;
+      const doc: any = await memberLevelsRepository.getById(key).catch(() => null);
+      if (!doc) continue;
+      const days: Record<string, number> = { ...(doc.xpDays || {}) };
+      const have = Object.values(days).reduce((n: number, v: any) => n + (v as number), 0);
+      let room = Math.max(0, (doc.xp || 0) - have);
+      for (const d of Object.keys(add).sort()) {
+        if (days[d] || room <= 0) continue;
+        const v = Math.min(add[d], room); if (v <= 0) continue;
+        days[d] = v; room -= v; changed++;
+      }
+      await memberLevelsRepository.update(key, { xpDays: days, updatedAt: new Date().toISOString() } as any);
+    }
+    return changed;
+  },
+
   async xpBoard(communityId: string, from: string, to: string, limit = 10) {
     const all = await memberLevelsRepository.list({ where: [{ field: 'communityId', operator: '==', value: communityId }] });
     return all
