@@ -86,15 +86,16 @@ export const xpHighlights = {
     if (!backfilled.has(gk)) { backfilled.add(gk); lastStat.set(communityId, await this.backfill(communityId, guild, days).catch((e: any) => { logger.warn(`[XP highlights] backfill failed: ${e?.message}`); return { error: String(e?.message || e) }; })); }
     const since = await levels.trackingSince(communityId);
     const fmt = (d: string) => new Date(d + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
-    const board = await levels.xpBoard(communityId, from, to, 10);
+    const partial = !!since && since > from;
+    const board = await levels.xpBoard(communityId, from, to, 10, partial);
     if (!board.length) return null;
     const rows: HighlightRow[] = [];
     for (const b of board) {
       const m: any = await guild.members.fetch(b.userId).catch(() => null);
       rows.push({ rank: b.rank, name: pictureName(m ? nameOf(communityId, m) : b.username, m?.user?.globalName, m?.user?.username, b.username), avatarUrl: m?.displayAvatarURL?.({ extension: 'png', size: 128 }), gained: b.gained, levelGained: b.levelGained });
     }
-    const partial = !!since && since > from;
-    const png = await renderHighlights(period === 'week' ? 'Weekly XP Highlights' : 'Monthly XP Highlights', rows, partial ? `Counting since ${fmt(since!)}` : `${fmt(from)} – ${fmt(to)}`);
+    const png = await renderHighlights(period === 'week' ? 'Weekly XP Highlights' : 'Monthly XP Highlights', rows, `${fmt(from)} – ${fmt(to)}`);
+    lastStat.set(communityId, { ...(lastStat.get(communityId) || {}), rows: rows.length, partial });
     return { png, rows, allTime: false };
   },
 

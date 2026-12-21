@@ -206,12 +206,14 @@ export const levels = {
     return changed;
   },
 
-  async xpBoard(communityId: string, from: string, to: string, limit = 10) {
+  async xpBoard(communityId: string, from: string, to: string, limit = 10, includeUndated = false) {
     const all = await memberLevelsRepository.list({ where: [{ field: 'communityId', operator: '==', value: communityId }] });
     return all
       .map((d) => {
         const gained = Object.entries(d.xpDays || {}).filter(([k]) => k >= from && k <= to).reduce((n, [, v]) => n + (v as number), 0);
-        return { userId: d.userId, username: d.username, gained, levelNow: levelFromXp(d.xp).level, levelGained: levelFromXp(d.xp).level - levelFromXp(Math.max(0, d.xp - gained)).level };
+        // Before daily tracking began, XP has no date. Until a full period is tracked, it counts as gained in this period.
+        const undated = includeUndated ? Math.max(0, (d.xp || 0) - Object.values(d.xpDays || {}).reduce((n: number, v: any) => n + (v as number), 0)) : 0;
+        return { userId: d.userId, username: d.username, gained: gained + undated, levelNow: levelFromXp(d.xp).level, levelGained: levelFromXp(d.xp).level - levelFromXp(Math.max(0, d.xp - gained - undated)).level };
       })
       .filter((d) => d.gained > 0).sort((a, b) => b.gained - a.gained).slice(0, limit).map((d, i) => ({ rank: i + 1, ...d }));
   },
