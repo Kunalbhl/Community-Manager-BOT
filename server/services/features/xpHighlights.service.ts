@@ -72,6 +72,7 @@ const zoned = (tz: string) => {
 };
 
 const backfilled = new Set<string>();
+export const lastStat = new Map<string, any>();
 export const xpHighlights = {
   /** The picture for a period. week = the last 7 days, month = the last 30 days (both end yesterday). */
   async build(communityId: string, guild: any, period: 'week' | 'month') {
@@ -80,7 +81,7 @@ export const xpHighlights = {
     // Always ranked by XP GAINED in the period, across every member of the server. Daily XP is only recorded from the day this
     // feature went live, so in the first days the picture says "counting since <date>" instead of pretending to cover the whole period.
     const gk = `${communityId}_${period}_${dk(new Date())}`;
-    if (!backfilled.has(gk)) { backfilled.add(gk); await this.backfill(communityId, guild, days).catch((e: any) => logger.warn(`[XP highlights] backfill failed: ${e?.message}`)); }
+    if (!backfilled.has(gk)) { backfilled.add(gk); lastStat.set(communityId, await this.backfill(communityId, guild, days).catch((e: any) => { logger.warn(`[XP highlights] backfill failed: ${e?.message}`); return { error: String(e?.message || e) }; })); }
     const since = await levels.trackingSince(communityId);
     const fmt = (d: string) => new Date(d + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
     const board = await levels.xpBoard(communityId, from, to, 10);
@@ -104,22 +105,25 @@ export const xpHighlights = {
     const since = (await levels.trackingSince(communityId)) || dk(new Date());
     const fromMs = Date.now() - (days - 1) * 86_400_000;
     const fromDay = dk(new Date(fromMs));
-    if (since <= fromDay) return 0;
+    const stat: any = { since, fromDay, channelsSeen: 0, channelsRead: 0, channelsNoAccess: 0, messages: 0, users: 0, changed: 0 };
+    if (since <= fromDay) return stat;
     const startMs = Date.parse(fromDay + 'T00:00:00Z');
     const me = guild.members.me;
     const times = new Map<string, number[]>(); const names = new Map<string, string>();
     const deadline = Date.now() + 90_000;
     for (const ch of Array.from(guild.channels.cache.values()) as any[]) {
       if (![0, 5].includes(ch.type) || cfg.noXpChannelIds.includes(ch.id) || cfg.noXpChannelIds.includes(ch.parentId)) continue;
+      stat.channelsSeen++;
       const perm = ch.permissionsFor?.(me);
-      if (!perm?.has?.('ViewChannel') || !perm?.has?.('ReadMessageHistory')) continue;
+      if (!perm?.has?.('ViewChannel') || !perm?.has?.('ReadMessageHistory')) { stat.channelsNoAccess++; continue; }
+      stat.channelsRead++;
       let before: string | undefined;
       for (let page = 0; page < 40 && Date.now() < deadline; page++) {
         const batch: any = await ch.messages.fetch({ limit: 100, ...(before ? { before } : {}) }).catch(() => null);
         if (!batch || !batch.size) break;
         let oldest = Infinity;
         for (const m of batch.values() as any) {
-          oldest = Math.min(oldest, m.createdTimestamp); before = m.id;
+          oldest = Math.min(oldest, m.createdTimestamp); before = m.id; stat.messages++;
           if (m.createdTimestamp < startMs || m.author?.bot || m.webhookId) continue;
           if (cfg.noXpRoleIds.some((r: string) => m.member?.roles?.cache?.has(r))) continue;
           (times.get(m.author.id) || times.set(m.author.id, []).get(m.author.id)!).push(m.createdTimestamp);
@@ -142,11 +146,14 @@ export const xpHighlights = {
       }
       if (Object.keys(d).length) out.set(uid, d);
     }
-    return levels.applyBackfill(communityId, out, (id) => names.get(id) || id);
+    stat.users = out.size;
+    stat.changed = await levels.applyBackfill(communityId, out, (id) => names.get(id) || id);
+    return stat;
   },
 
   /** Replaces the newest highlight picture the bot posted in the channel (or posts a new one if none is found). */
   async refreshLatest(communityId: string, guild: any, channel: any, period: 'week' | 'month') {
+    backfilled.delete(`${communityId}_${period}_${dk(new Date())}`);
     const out = await this.build(communityId, guild, period);
     if (!out) return 'empty' as const;
     const { AttachmentBuilder } = await import('discord.js');

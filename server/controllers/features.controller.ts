@@ -104,9 +104,9 @@ export async function refreshHighlightsHandler(req: Request, res: Response) {
     const guild = await guildFor(communityId);
     const ch: any = guild?.channels?.cache?.get(chId);
     if (!ch?.send) throw new Error('The bot cannot reach that channel.');
-    const { xpHighlights } = await import('../services/features/xpHighlights.service.js');
+    const { xpHighlights, lastStat } = await import('../services/features/xpHighlights.service.js');
     const result = await xpHighlights.refreshLatest(communityId, guild, ch, req.body?.period === 'month' ? 'month' : 'week');
-    ok(res, { result });
+    ok(res, { result, backfill: lastStat.get(communityId) || null });
   } catch (err) { fail(res, err); }
 }
 
