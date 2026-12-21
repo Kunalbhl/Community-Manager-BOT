@@ -89,7 +89,7 @@ export const xpHighlights = {
   /** The picture for a period. week = the last 7 days, month = the last 30 days (both end yesterday). */
   async build(communityId: string, guild: any, period: 'week' | 'month') {
     const days = period === 'week' ? 7 : 30;
-    const to = dk(new Date(Date.now() - 86_400_000)), from = dk(new Date(Date.now() - days * 86_400_000));
+    const to = dk(new Date()), from = dk(new Date(Date.now() - (days - 1) * 86_400_000)); // includes today
     // Always ranked by XP GAINED in the period, across every member of the server. Daily XP is only recorded from the day this
     // feature went live, so in the first days the picture says "counting since <date>" instead of pretending to cover the whole period.
     const since = await levels.trackingSince(communityId);
