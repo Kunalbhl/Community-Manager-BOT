@@ -111,12 +111,12 @@ export const xpHighlights = {
     const out = await this.build(communityId, guild, period);
     if (!out) return 'empty' as const;
     const { AttachmentBuilder } = await import('discord.js');
-    const file = new AttachmentBuilder(out.png, { name: `xp-${period}.png` });
+    const file = new AttachmentBuilder(out.png, { name: `xp-${period}-${Date.now().toString(36)}.png` });
     const me = guild.client?.user?.id;
     const recent: any = await channel.messages.fetch({ limit: 50 }).catch(() => null);
-    const old = recent && Array.from(recent.values() as any[]).find((m: any) => m.author?.id === me && m.attachments?.some?.((a: any) => /^xp-(week|month)\.png$/.test(a.name || '')));
-    if (old) { await old.edit({ files: [file], attachments: [], allowedMentions: { parse: [] } }); return 'edited' as const; }
+    const old = recent && Array.from(recent.values() as any[]).find((m: any) => m.author?.id === me && m.attachments?.some?.((a: any) => /^xp-(week|month)(-[a-z0-9]+)?\.png$/.test(a.name || '')));
     await channel.send({ files: [file], allowedMentions: { parse: [] } });
+    if (old) { await old.delete().catch(() => {}); return 'edited' as const; }
     return 'posted' as const;
   },
 
