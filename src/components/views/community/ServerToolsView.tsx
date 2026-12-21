@@ -5,6 +5,7 @@ import { MemberName } from '../../common/DiscordPickers.js';
 import { TicketPanelDesigner, TicketTypeExtras } from './TicketPanelDesigner.js';
 import { TemplateField, RECRUIT_VARS } from '../../common/TemplateField.js';
 import { requestEnable } from '../../common/ChannelPromptHost.js';
+import { SubTabs } from '../../common/SubTabs.js';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ClipboardList, Ticket, ShieldAlert, UserCheck, Mic, Layers, Plus, Trash2, Save, RefreshCw, Send, X, CheckCircle2, AlertTriangle, ArrowUp,
@@ -100,14 +101,7 @@ export function ServerToolsView({ communityId, only }: { communityId: string; on
         <p className="mt-1 text-slate-500">Tickets, warnings, recruitment roles, review rooms and bulk actions for your Discord server.</p>
       </div>}
 
-      <div className={`${only ? 'hidden' : 'flex'} gap-2 overflow-x-auto pb-1`}>
-        {TABS.map((t) => (
-          <button key={t.id} onClick={() => setTab(t.id)}
-            className={`flex shrink-0 items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold transition ${tab === t.id ? 'border-indigo-600 bg-indigo-600 text-white shadow-sm' : 'border-slate-200 bg-white text-slate-600 hover:border-indigo-300'}`}>
-            <t.icon className="h-4 w-4" /> {t.label}
-          </button>
-        ))}
-      </div>
+      {!only && <SubTabs value={tab} onChange={(v) => setTab(v as Tab)} tabs={TABS.map((t) => ({ id: t.id, label: t.label, icon: t.icon }))} />}
       {!only && <p className="text-sm text-slate-500">{current.hint}</p>}
 
       {error && <Banner tone="error">{error} <button onClick={load} className="ml-2 underline">Try again</button></Banner>}
@@ -879,11 +873,7 @@ function RecruitTab({ api, cfg, rooms, res, onSave, onSaveRooms, goRooms, commun
   ];
   return (
     <div className="space-y-6">
-      <div role="tablist" className="inline-flex max-w-full flex-wrap gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1">
-        {([['start', 'Start here'], ['channels', 'Channels & messages'], ['chat', 'Private chat & interview'], ['rules', 'Rules & quiz'], ['questions', 'Application questions'], ['sheets', 'Google Sheets'], ['panel', 'Apply panel']] as const).map(([id, label]) => (
-          <button key={id} role="tab" aria-selected={sub === id} onClick={() => setSub(id)} className={`rounded-lg px-3 py-1.5 text-sm font-semibold transition ${sub === id ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}>{label}</button>
-        ))}
-      </div>
+      <SubTabs value={sub} onChange={(v) => setSub(v as typeof sub)} tabs={[{ id: 'start', label: 'Start here' }, { id: 'channels', label: 'Channels & messages' }, { id: 'chat', label: 'Private chat & interview' }, { id: 'rules', label: 'Rules & quiz' }, { id: 'questions', label: 'Application questions' }, { id: 'sheets', label: 'Google Sheets' }, { id: 'panel', label: 'Apply panel' }]} />
       {sub === 'start' && (
         <div className="space-y-6">
       <SecureSetupCard api={api} res={res} />
@@ -1403,13 +1393,6 @@ function AppQuestions({ api }: { api: any }) {
         </div>
       )}
       <div className="mt-5 grid gap-4 border-t border-slate-100 pt-4 md:grid-cols-2">
-        <label className="block text-sm font-medium text-slate-700">Automatic recruiter code is made from
-          <select className={`${input} mt-1`} value={d.codeNameQuestionId || ''} onChange={(e) => run(api('/recruitment/questions', 'PUT', { codeNameQuestionId: e.target.value }), '✓ Saved')}>
-            <option value="">Their Discord name (member name)</option>
-            {qs.map((q) => <option key={q.id} value={q.id}>In-game / other name: {q.questionText}</option>)}
-          </select>
-          <span className="mt-1 block text-xs font-normal text-slate-500">e.g. pick “What is your in-game name?” so codes look like their game name, not their Discord name.</span>
-        </label>
         <label className="block text-sm font-medium text-slate-700">Server nickname is set from
           <select className={`${input} mt-1`} value={d.nicknameQuestionId || ''} onChange={(e) => run(api('/recruitment/questions', 'PUT', { nicknameQuestionId: e.target.value }), '✓ Saved')}>
             <option value="">Don’t change nicknames</option>

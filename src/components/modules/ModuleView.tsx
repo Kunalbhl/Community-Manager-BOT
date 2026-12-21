@@ -9,6 +9,7 @@ const StaffReportView = lazy(() => import('../views/community/StaffReportView.js
 const ServerKitView = lazy(() => import('../views/community/ServerKitView.js').then((m) => ({ default: m.ServerKitView })));
 const TempRolesView = lazy(() => import('../views/community/TempRolesView.js').then((m) => ({ default: m.TempRolesView })));
 const ActivityLogView = lazy(() => import('../views/community/ActivityLogView.js').then((m) => ({ default: m.ActivityLogView })));
+import { SubTabs } from '../common/SubTabs.js';
 import React, { lazy, Suspense, useEffect, useState } from 'react';
 import {
   ClipboardList, Inbox, Mic, MessageSquareText, DoorOpen, Gift, Settings as SettingsIcon, Activity,
@@ -69,14 +70,7 @@ function Switcher({ id, options }: { id: string; options: { id: string; label: s
   const cur = options.find((o) => o.id === sel) || options[0];
   return (
     <div className="space-y-4">
-      <div role="tablist" className="inline-flex flex-wrap gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1">
-        {options.map((o) => (
-          <button key={o.id} role="tab" aria-selected={o.id === cur.id} onClick={() => setSel(o.id)}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold transition ${o.id === cur.id ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}>
-            <o.icon className="h-4 w-4" />{o.label}
-          </button>
-        ))}
-      </div>
+      <SubTabs value={cur.id} onChange={setSel} tabs={options.map((o) => ({ id: o.id, label: o.label, icon: o.icon }))} />
       <div key={cur.id}><Suspense fallback={<div className="p-8 text-sm text-slate-500">Loading…</div>}>{cur.render()}</Suspense></div>
     </div>
   );

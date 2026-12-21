@@ -2,6 +2,7 @@ import { LinksButton } from '../../common/Linked.js';
 import { EventPick, takeEventFor, attachToEvent, EventTag } from '../../common/EventPick.js';
 import { CategoryPicker } from '../../common/CategoryPicker.js';
 import { useRemembered } from '../../common/useRemembered.js';
+import { SubTabs } from '../../common/SubTabs.js';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Megaphone, Repeat, Clock, BarChart3, FileText, Trash2, Pause, Play, Pencil, Copy, Info, Send, CheckCircle2 } from 'lucide-react';
 import { ChannelSelect, RoleSelect, MemberSelect, MultiMemberSelect, useDiscordResources, MemberName } from '../../common/DiscordPickers.js';
@@ -86,13 +87,7 @@ export const EngagementView: React.FC<EngagementViewProps> = ({ communityId, ini
         <p className="mt-1 text-slate-600">Announcements, repeating campaigns, reminders and native Discord polls. Everything is posted by the bot in your server.</p>
       </div>
 
-      <div className={`${only ? 'hidden' : 'flex'} flex-wrap gap-1 border-b border-slate-200`}>
-        {TABS.map((t) => (
-          <button key={t.id} onClick={() => setTab(t.id)} className={`-mb-px inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-semibold transition ${tab === t.id ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-slate-500 hover:text-slate-800'}`}>
-            <t.icon className={`h-4 w-4 ${t.tone}`} />{t.label}
-          </button>
-        ))}
-      </div>
+      {!only && <SubTabs value={tab} onChange={(v) => setTab(v as typeof tab)} tabs={TABS.map((t) => ({ id: t.id, label: t.label, icon: t.icon }))} />}
 
       {toast && (
         <div role="status" className={`rounded-xl border px-4 py-3 text-sm font-semibold ${toast.ok ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-rose-200 bg-rose-50 text-rose-800'}`}>{toast.text}</div>

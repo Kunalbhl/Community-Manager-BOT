@@ -4,6 +4,7 @@ import { EventPick, takeEventFor, attachToEvent, EventTag } from '../../common/E
 import { EmojiField } from '../../common/EmojiField.js';
 import { useRemembered } from '../../common/useRemembered.js';
 import { takeOpenTab } from './SetupGuideView.js';
+import { SubTabs } from '../../common/SubTabs.js';
 import React, { useCallback, useEffect, useState } from 'react';
 import { TrendingUp, Gift, MousePointerClick, BadgeCheck, ScrollText, Star, Cake, TerminalSquare, Plus, Trash2, Send, RefreshCw, Trophy, BarChart3 } from 'lucide-react';
 import { Banner, Card, Toggle, Pick, MultiPick, SaveBar, input, btn, ghost, fmtDate, Resources } from './ServerToolsView.js';
@@ -60,18 +61,7 @@ export function CommunityFeaturesView({ communityId, only }: { communityId: stri
         <h1 className="text-2xl font-bold text-slate-900">Community features</h1>
         <p className="mt-1 text-slate-500">Levels, giveaways, self-roles, verification, logs, starboard, birthdays and custom commands.</p>
       </div>}
-      <div className={`${only ? 'hidden' : 'flex'} gap-2 overflow-x-auto pb-1`}>
-        {TABS.map((t) => {
-          const on = cfg && (t.id === 'custom' ? cfg.customCommands?.enabled : t.id === 'giveaways' || t.id === 'buttonRoles' || t.id === 'stats' ? null : cfg[t.id]?.enabled);
-          return (
-            <button key={t.id} onClick={() => setTab(t.id)}
-              className={`flex shrink-0 items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold transition ${tab === t.id ? 'border-indigo-600 bg-indigo-600 text-white shadow-sm' : 'border-slate-200 bg-white text-slate-600 hover:border-indigo-300'}`}>
-              <t.icon className="h-4 w-4" /> {t.label}
-              {on != null && <span className={`h-2 w-2 rounded-full ${on ? 'bg-emerald-400' : 'bg-slate-300'}`} aria-label={on ? 'on' : 'off'} />}
-            </button>
-          );
-        })}
-      </div>
+      {!only && <SubTabs value={tab} onChange={(v) => setTab(v as Tab)} tabs={TABS.map((t) => ({ id: t.id, label: t.label, icon: t.icon, dot: cfg ? (t.id === 'custom' ? !!cfg.customCommands?.enabled : t.id === 'giveaways' || t.id === 'buttonRoles' || t.id === 'stats' ? null : !!cfg[t.id]?.enabled) : null }))} />}
       {!only && <p className="text-sm text-slate-500">{current.hint}</p>}
       {error && <Banner tone="error">{error} <button onClick={load} className="ml-2 underline">Try again</button></Banner>}
       {res && !res.connected && <Banner tone="warn">The bot is not connected to this server right now, so roles and channels can’t be listed.</Banner>}
