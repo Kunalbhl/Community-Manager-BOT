@@ -43,3 +43,15 @@ export function nameForId(communityId: string | undefined, userId: string): stri
   const u = client?.users?.cache?.get(userId);
   return u ? nameOf(communityId, null, u) : userId;
 }
+
+/**
+ * For names drawn inside pictures: fancy letters (like 𝕸𝖗𝕿𝖊𝖈𝖍) are turned into normal ones, and symbols the picture font
+ * cannot draw (they show as empty boxes) are dropped. Returns '' when nothing readable is left.
+ */
+export function pictureName(...candidates: Array<string | undefined | null>): string {
+  for (const c of candidates) {
+    const t = String(c || '').normalize('NFKC').replace(/[^\u0020-\u007E\u00A0-\u024F]/g, '').replace(/\s+/g, ' ').trim();
+    if (t.length >= 1) return t;
+  }
+  return 'Member';
+}

@@ -1,4 +1,4 @@
-import { nameOf } from '../displayName.service.js';
+import { nameOf, pictureName } from '../displayName.service.js';
 /**
  * Levels and XP. Members earn random XP per message (with a cooldown), level up, and can unlock
  * reward roles. Level curve: XP needed for the next level = 5·L² + 50·L + 100.
@@ -168,7 +168,7 @@ export const levels = {
         const { renderLevelCard } = await import('./levelCard.service.js');
         const { AttachmentBuilder } = await import('discord.js');
         const user = member?.user || message.author;
-        const png = await renderLevelCard({ name: nameOf(communityId, member, user) || '?', avatarUrl: member?.displayAvatarURL?.({ extension: 'png', size: 256 }) || user?.displayAvatarURL?.({ extension: 'png', size: 256 }), from: Math.max(0, level - 1), to: level, ...(await (async () => { const d = await memberLevelsRepository.getById(`${communityId}_${message.author.id}`).catch(() => null); if (!d) return {}; const lf = levelFromXp(d.xp); return { xpInto: lf.into, xpNeeded: lf.needed, totalXp: d.xp }; })()) });
+        const png = await renderLevelCard({ name: pictureName(nameOf(communityId, member, user), user?.globalName, user?.username), avatarUrl: member?.displayAvatarURL?.({ extension: 'png', size: 256 }) || user?.displayAvatarURL?.({ extension: 'png', size: 256 }), from: Math.max(0, level - 1), to: level, ...(await (async () => { const d = await memberLevelsRepository.getById(`${communityId}_${message.author.id}`).catch(() => null); if (!d) return {}; const lf = levelFromXp(d.xp); return { xpInto: lf.into, xpNeeded: lf.needed, totalXp: d.xp }; })()) });
         payload.files = [new AttachmentBuilder(png, { name: 'level-up.png' })];
       } catch (e: any) { logger.warn(`[Levels] level card failed: ${e?.message}`); }
     }
