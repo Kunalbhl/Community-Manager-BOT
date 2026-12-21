@@ -85,6 +85,7 @@ export async function setupGuideHandler(req: Request, res: Response) {
           { label: 'Levels & XP', done: f.levels.enabled, section: 'community-features', tab: 'levels', find: 'Levels' , feature: 'levels' },
           { label: 'Voice time and voice XP', done: Boolean(f.levels.voiceTrack || f.levels.voiceXpPerMinute), section: 'members', tab: 'levels', find: 'voice', feature: 'levels', hint: 'Count time in voice channels and show a voice leaderboard.' },
           { label: 'Reputation score: weights and roles unlocked at a score', done: Boolean((t as any).reputation?.enabled), section: 'members', tab: 'reputation', feature: 'reputation', hint: 'Choose what counts and which role unlocks at which score (for example Trusted at 70).' },
+          { label: 'Moving from another bot? Bring over each member’s XP, level and reward balance', done: false, check: true, section: 'members', tab: 'member-import', hint: 'Download the template, fill one row per member, upload it. Invites made before the bot go in Recruiters & codes → Import (Uses so far).' },
           { label: 'Birthdays', done: f.birthdays.enabled, section: 'community-features', tab: 'birthdays', find: 'Birthdays', feature: 'birthdays' },
           { label: 'Role panels: members pick their own roles' + used(nPanels, 'panels'), done: nPanels > 0, check: true, section: 'members', tab: 'role-panels' },
           { label: 'Temporary roles' + used(nTemp, 'given'), done: nTemp > 0, check: true, section: 'members', tab: 'temp-roles' },
