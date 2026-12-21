@@ -3,6 +3,7 @@ import { Plus, Download, Upload, Search, Pencil, Trash2, History, Send, X, Check
 import { MemberSelect, MemberName, RoleSelect, ChannelSelect, useDiscordResources } from '../../common/DiscordPickers.js';
 import { Card, useApi } from './ServerToolsView.js';
 import { SubTabs } from '../../common/SubTabs.js';
+import { fetchPeople } from '../../../lib/memberList.js';
 import { FileImportCard } from '../../common/FileImportCard.js';
 import { TemplateField } from '../../common/TemplateField.js';
 import { RECORD_VARS } from './RecruitmentSettingsView.js';
@@ -17,8 +18,8 @@ interface Code { id: string; code: string; recruiterDiscordId?: string; recruite
 const COLUMNS = [
   { key: 'code', title: 'Code', hint: 'Required. Letters, numbers, - and _' },
   { key: 'recruiterDiscordId', title: 'Recruiter Discord ID', hint: 'Discord ID or the username column' },
-  { key: 'recruiterUsername', title: 'Recruiter username', hint: 'Exact Discord username, if no ID' },
-  { key: 'recruiterName', title: 'Recruiter name', hint: 'Optional display name' },
+  { key: 'recruiterUsername', title: 'Recruiter username', hint: 'Their Discord name (filled in for you)' },
+  { key: 'recruiterName', title: 'Recruiter name', hint: 'Their nickname or name (filled in for you)' },
   { key: 'status', title: 'Status', hint: 'ACTIVE or INACTIVE' },
   { key: 'maxUses', title: 'Max uses', hint: 'Optional number' },
   { key: 'expiresAt', title: 'Expires on', hint: 'Optional date, YYYY-MM-DD' },
@@ -50,7 +51,8 @@ export function RecruiterCodesManager({ communityId }: { communityId: string }) 
 
   const exportFile = async (template: boolean) => {
     const { default: writeXlsxFile } = await import('write-excel-file');
-    const rows = template ? [{ code: data?.series?.enabled ? `${data.series.prefix || ''}${String(data.series.next || 1).padStart(data.series.padding || 3, '0')}${data.series.suffix || ''}` : 'KTECH-001', recruiterDiscordId: '123456789012345678', recruiterUsername: 'their.username', recruiterName: 'Kunal', status: 'ACTIVE', maxUses: '', expiresAt: '', totalUses: '0', notes: 'Example row, replace it' }]
+    const people = template ? await fetchPeople(communityId) : [];
+    const rows = template ? people.map((p) => ({ code: '', recruiterDiscordId: p.id, recruiterUsername: p.username, recruiterName: p.nickname || p.displayName || p.username, status: '', maxUses: '', expiresAt: '', totalUses: '', notes: '' }))
       : (data?.codes || []).map((c) => ({ code: c.code, recruiterDiscordId: c.recruiterDiscordId || c.recruiterUserId || '', recruiterUsername: '', recruiterName: c.recruiterName || '', status: c.status || (c.isActive === false ? 'INACTIVE' : 'ACTIVE'), maxUses: c.usesRemaining ? String(c.usesRemaining) : '', expiresAt: c.expiresAt ? c.expiresAt.slice(0, 10) : '', totalUses: String(c.totalUses || 0), notes: c.notes || '' }));
     const header = COLUMNS.map((col) => ({ value: col.title, fontWeight: 'bold' as const }));
     const body = rows.map((r: any) => COLUMNS.map((col) => ({ type: String, value: String(r[col.key] ?? '') })));
@@ -289,8 +291,8 @@ function SeriesEditor({ s, setS }: { s: any; setS: (v: any) => void }) {
 
 function ImportCard({ api, onDone, onTemplate }: { api: any; onDone: (t: string) => void; onTemplate: () => void }) {
   return (
-    <Card title="Import existing codes" desc="Already have codes? Download the template, fill one row per code, then upload it. Works with .xlsx or .csv. “Uses so far” is how many people each recruiter brought in before the bot; the count carries on from there and counts towards invite rewards.">
-      <FileImportCard columns={COLUMNS} requiredKey="code" onTemplate={onTemplate} modeLabel="If a code already exists"
+    <Card title="Import existing codes" desc="Already have codes? The template lists everyone in your server (people only, no bots) with their Discord name, ID and nickname. Write the code next to its recruiter, add “Uses so far”, delete or leave the rows you do not need, then upload it. Works with .xlsx or .csv. “Uses so far” is how many people each recruiter brought in before the bot; the count carries on from there and counts towards invite rewards.">
+      <FileImportCard columns={COLUMNS} requiredKey="code" fillKeys={['code']} onTemplate={onTemplate} modeLabel="If a code already exists"
         send={async (rows, mode) => (await api('/codes/import', 'POST', { rows, mode })).map((r: any) => ({ ...r, label: r.code }))}
         summarize={(all) => { const n = (k: string) => all.filter((r) => r.result === k).length; const t = `Import finished: ${n('created')} created, ${n('updated')} updated, ${n('skipped')} skipped, ${n('error')} with problems.`; onDone(t); return t; }} />
     </Card>

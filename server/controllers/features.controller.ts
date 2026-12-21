@@ -288,6 +288,7 @@ export async function importMembersHandler(req: Request, res: Response) {
     for (const [i, r] of rows.entries()) {
       const row = Number(r.__row) || i + 2;
       let label = String(r.discordId || r.username || '').trim();
+      if (['xp', 'level', 'nickname', 'rewardBalance'].every((k) => String(r[k] ?? '').trim() === '')) { results.push({ row, label, result: 'skipped', message: 'Nothing to change' }); continue; }
       try {
         let id = String(r.discordId || '').trim();
         let name = String(r.username || '').trim().replace(/^@/, '');
@@ -308,6 +309,9 @@ export async function importMembersHandler(req: Request, res: Response) {
           if (member) await levels.syncLevelRoles(communityId, member, out.level ?? 0).catch(() => undefined);
           did.push(`XP ${Math.round(xp)}`);
         }
+        const nick = String(r.nickname ?? '').trim().slice(0, 32);
+        if (nick && member && member.manageable && member.nickname !== nick) { await member.setNickname(nick, 'Imported nickname').catch(() => { throw new Error('Could not set the nickname (is the member above the bot?).'); }); did.push(`nickname ${nick}`); }
+        else if (nick && member && !member.manageable) throw new Error('The bot cannot change this member’s nickname (their role is above the bot’s).');
         const bal = String(r.rewardBalance ?? '').trim();
         if (bal !== '') {
           const target = Math.round(Number(bal));
@@ -321,10 +325,24 @@ export async function importMembersHandler(req: Request, res: Response) {
           if (delta) await wallet.adjust(communityId, { itemId: item.id, memberId: id, memberName: name, amount: delta, note: 'Balance carried over from the old bot', by: 'import', silent: true });
           did.push(`${item.name} ${target}`);
         }
-        if (!did.length) throw new Error('Nothing to import: fill XP, Level or Reward balance.');
+        if (!did.length) { results.push({ row, label, result: 'skipped', message: 'Nothing to change' }); continue; }
         results.push({ row, label, result: 'updated', message: did.join(', ') });
       } catch (e: any) { results.push({ row, label, result: 'error', message: e.message }); }
     }
     ok(res, results);
+  } catch (err) { fail(res, err); }
+}
+
+/** Everyone currently in the server (people only, no bots) with their Discord name, ID and nickname, for the import templates. */
+export async function listPeopleHandler(req: Request, res: Response) {
+  try {
+    const guild: any = await guildFor(req.params.communityId);
+    if (!guild) throw new Error('The bot is not connected to this server right now.');
+    const { allMembers } = await import('../integrations/discord/memberFetch.js');
+    const all = await allMembers(guild);
+    const rows = Array.from(all.values()).filter((m: any) => !m.user?.bot).map((m: any) => ({
+      id: m.id, username: m.user?.username || '', displayName: m.user?.globalName || '', nickname: m.nickname || '',
+    })).sort((a, b) => (a.nickname || a.displayName || a.username).localeCompare(b.nickname || b.displayName || b.username));
+    ok(res, rows.slice(0, 20000));
   } catch (err) { fail(res, err); }
 }

@@ -993,6 +993,7 @@ export async function importCodesHandler(req: Request, res: Response) {
     for (const [i, r] of rows.entries()) {
       const rowNo = Number(r.__row) || i + 2;
       const code = String(r.code || '').trim().toUpperCase();
+      if (!code) continue; // a member row from the template with no code filled in
       try {
         if (!CODE_RE.test(code)) throw new Error('Invalid code (letters, numbers, - and _, 2–32 characters).');
         let discordId = String(r.recruiterDiscordId || '').trim();

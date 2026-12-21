@@ -11,8 +11,8 @@ export interface ImportResult { row: number; label?: string; result: string; mes
 const btn = 'inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 hover:border-indigo-400 hover:text-indigo-700 disabled:opacity-50';
 const primary = 'inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-bold text-white hover:bg-indigo-700 disabled:opacity-50';
 
-export function FileImportCard({ columns, requiredKey, onTemplate, send, summarize, modeLabel, children }: {
-  columns: readonly ImportColumn[]; requiredKey: string; onTemplate: () => void;
+export function FileImportCard({ columns, requiredKey, fillKeys, onTemplate, send, summarize, modeLabel, children }: {
+  columns: readonly ImportColumn[]; requiredKey: string; fillKeys?: string[]; onTemplate: () => void | Promise<void>;
   send: (rows: any[], mode: 'skip' | 'update') => Promise<ImportResult[]>;
   summarize: (all: ImportResult[]) => string;
   modeLabel?: string;
@@ -24,6 +24,8 @@ export function FileImportCard({ columns, requiredKey, onTemplate, send, summari
   const [results, setResults] = useState<ImportResult[] | null>(null);
   const [done, setDone] = useState('');
   const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const template = async () => { setErr(''); setBusy(true); try { await onTemplate(); } catch (e: any) { setErr(e.message); } finally { setBusy(false); } };
 
   const run = async (file: File) => {
     setErr(''); setResults(null); setDone('');
@@ -43,7 +45,7 @@ export function FileImportCard({ columns, requiredKey, onTemplate, send, summari
         const o: any = { __row: i + 2 };
         columns.forEach((c, j) => { if (idx[j] >= 0) o[c.key] = r[idx[j]]; });
         return o;
-      }).filter((o: any) => Object.keys(o).some((k) => k !== '__row' && o[k] !== '' && o[k] != null));
+      }).filter((o: any) => (fillKeys || Object.keys(o).filter((k) => k !== '__row')).some((k) => o[k] !== '' && o[k] != null));
       if (!objs.length) throw new Error('The file has no rows to import.');
       const all: ImportResult[] = [];
       setProgress({ done: 0, total: objs.length });
@@ -60,7 +62,7 @@ export function FileImportCard({ columns, requiredKey, onTemplate, send, summari
   return (
     <>
       <div className="flex flex-wrap items-center gap-3">
-        <button className={btn} onClick={onTemplate}><Download className="h-4 w-4" />Download template</button>
+        <button className={btn} onClick={template} disabled={busy}><Download className="h-4 w-4" />{busy ? 'Preparing…' : 'Download template'}</button>
         <label className={`${primary} cursor-pointer`}><Upload className="h-4 w-4" />Upload file<input ref={fileRef} type="file" accept=".xlsx,.csv" className="hidden" onChange={(e) => e.target.files?.[0] && run(e.target.files[0])} /></label>
         {modeLabel && (
           <label className="flex items-center gap-2 text-sm text-slate-700">{modeLabel}
