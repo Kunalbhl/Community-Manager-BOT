@@ -24,8 +24,9 @@ export interface LevelCardOptions { name: string; avatarUrl?: string; from: numb
 export async function renderLevelCard(o: LevelCardOptions): Promise<Buffer> {
   fonts();
   const W = 760, H = 240;
-  const canvas = createCanvas(W, H);
-  const ctx: any = canvas.getContext('2d');
+  const S = 2; // drawn at double size so it stays sharp on phones and big screens
+  const canvas = createCanvas(W * S, H * S);
+  const ctx: any = canvas.getContext('2d'); ctx.scale(S, S);
   // card with a soft diagonal gradient and a thin border
   roundRect(ctx, 0, 0, W, H, 30);
   const bg = ctx.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#1b1d29'); bg.addColorStop(1, '#14151d');

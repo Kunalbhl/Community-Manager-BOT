@@ -25,8 +25,9 @@ export async function renderHighlights(title: string, rows: HighlightRow[], subt
   fonts();
   // Compact list: one line per member (avatar, #rank, @name, LVL, XP), same idea as popular XP bots, in our dark style.
   const W = 760, ROW = 54, GAP = 7, TOP = 92, H = TOP + rows.length * (ROW + GAP) + 14;
-  const canvas = createCanvas(W, H);
-  const ctx: any = canvas.getContext('2d');
+  const S = 2; // drawn at double size so it stays sharp on phones and big screens
+  const canvas = createCanvas(W * S, H * S);
+  const ctx: any = canvas.getContext('2d'); ctx.scale(S, S);
   roundRect(ctx, 0, 0, W, H, 22);
   const bg = ctx.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#1d1f2b'); bg.addColorStop(1, '#14151d');
   ctx.fillStyle = bg; ctx.fill();
@@ -92,7 +93,7 @@ export const xpHighlights = {
     const rows: HighlightRow[] = [];
     for (const b of board) {
       const m: any = await guild.members.fetch(b.userId).catch(() => null);
-      rows.push({ rank: b.rank, name: pictureName(m ? nameOf(communityId, m) : b.username, m?.user?.globalName, m?.user?.username, b.username), avatarUrl: m?.displayAvatarURL?.({ extension: 'png', size: 128 }), gained: b.gained, levelGained: b.levelGained });
+      rows.push({ rank: b.rank, name: pictureName(m ? nameOf(communityId, m) : b.username, m?.user?.globalName, m?.user?.username, b.username), avatarUrl: m?.displayAvatarURL?.({ extension: 'png', size: 256 }), gained: b.gained, levelGained: b.levelGained });
     }
     const png = await renderHighlights(period === 'week' ? 'Weekly XP Highlights' : 'Monthly XP Highlights', rows, `${fmt(from)} – ${fmt(to)}`);
     lastStat.set(communityId, { ...(lastStat.get(communityId) || {}), rows: rows.length, partial });
