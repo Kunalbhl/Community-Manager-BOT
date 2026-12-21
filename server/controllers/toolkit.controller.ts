@@ -303,7 +303,7 @@ export async function postTicketPanelHandler(req: Request, res: Response) {
 }
 
 export async function listTicketsHandler(req: Request, res: Response) {
-  try { ok(res, await ticketService.list(req.params.communityId, req.query.status ? String(req.query.status) : undefined)); }
+  try { const { restyleNames } = await import('../services/displayName.service.js'); ok(res, await restyleNames(req.params.communityId, await ticketService.list(req.params.communityId, req.query.status ? String(req.query.status) : undefined), 'openerId', ['openerName'])); }
   catch (err) { fail(res, err, 500); }
 }
 
