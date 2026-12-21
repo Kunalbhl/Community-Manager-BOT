@@ -90,31 +90,20 @@ export const xpHighlights = {
   async build(communityId: string, guild: any, period: 'week' | 'month') {
     const days = period === 'week' ? 7 : 30;
     const to = dk(new Date(Date.now() - 86_400_000)), from = dk(new Date(Date.now() - days * 86_400_000));
-    // Daily XP is only recorded from the day this feature went live. Until a full period has been recorded, show total XP instead
-    // (clearly labelled), then switch to real gains by itself. Gains are always ranked across every member in the server.
+    // Always ranked by XP GAINED in the period, across every member of the server. Daily XP is only recorded from the day this
+    // feature went live, so in the first days the picture says "counting since <date>" instead of pretending to cover the whole period.
     const since = await levels.trackingSince(communityId);
-    const complete = !!since && since <= from;
-    const rows: HighlightRow[] = [];
     const fmt = (d: string) => new Date(d + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
-    if (complete) {
-      const board = await levels.xpBoard(communityId, from, to, 10);
-      if (!board.length) return null;
-      for (const b of board) {
-        const m: any = await guild.members.fetch(b.userId).catch(() => null);
-        rows.push({ rank: b.rank, name: m ? nameOf(communityId, m) : b.username || b.userId, avatarUrl: m?.displayAvatarURL?.({ extension: 'png', size: 128 }), gained: b.gained, levelGained: b.levelGained });
-      }
-      const png = await renderHighlights(period === 'week' ? 'Weekly XP Highlights' : 'Monthly XP Highlights', rows, `${fmt(from)} – ${fmt(to)}`);
-      return { png, rows, allTime: false };
+    const board = await levels.xpBoard(communityId, from, to, 10);
+    if (!board.length) return null;
+    const rows: HighlightRow[] = [];
+    for (const b of board) {
+      const m: any = await guild.members.fetch(b.userId).catch(() => null);
+      rows.push({ rank: b.rank, name: m ? nameOf(communityId, m) : b.username || b.userId, avatarUrl: m?.displayAvatarURL?.({ extension: 'png', size: 128 }), gained: b.gained, levelGained: b.levelGained });
     }
-    const top = await levels.leaderboard(communityId, 10);
-    if (!top.length) return null;
-    for (const t of top) {
-      const m: any = await guild.members.fetch(t.userId).catch(() => null);
-      rows.push({ rank: t.rank, name: m ? nameOf(communityId, m) : t.username || t.userId, avatarUrl: m?.displayAvatarURL?.({ extension: 'png', size: 128 }), gained: t.xp, levelGained: 0, levelNow: t.level });
-    }
-    const note = since ? `weekly gains start ${fmt(new Date(Date.parse(since + 'T00:00:00Z') + days * 86_400_000).toISOString().slice(0, 10))}` : 'weekly gains start soon';
-    const png = await renderHighlights(period === 'week' ? 'Weekly XP Highlights' : 'Monthly XP Highlights', rows, `All-time XP for now · ${note}`, true);
-    return { png, rows, allTime: true };
+    const partial = !!since && since > from;
+    const png = await renderHighlights(period === 'week' ? 'Weekly XP Highlights' : 'Monthly XP Highlights', rows, partial ? `Counting since ${fmt(since!)}` : `${fmt(from)} – ${fmt(to)}`);
+    return { png, rows, allTime: false };
   },
 
   async post(communityId: string, guild: any, channel: any, period: 'week' | 'month') {
