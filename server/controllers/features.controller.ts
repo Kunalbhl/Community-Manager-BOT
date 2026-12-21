@@ -85,7 +85,8 @@ export async function saveFeatureSectionHandler(req: Request, res: Response) {
 export async function leaderboardHandler(req: Request, res: Response) {
   try {
     if (req.query.type === 'voice') return ok(res, await levels.voiceBoard(req.params.communityId, (['week', 'month'].includes(String(req.query.period)) ? req.query.period : 'all') as any, 100));
-    ok(res, await levels.leaderboard(req.params.communityId, 100));
+    const { restyleNames } = await import('../services/displayName.service.js');
+    ok(res, await restyleNames(req.params.communityId, await levels.leaderboard(req.params.communityId, 100), 'userId', ['username']));
   } catch (err) { fail(res, err, 500); }
 }
 export async function setXpHandler(req: Request, res: Response) {

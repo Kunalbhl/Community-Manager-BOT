@@ -213,7 +213,8 @@ export class CommunityMember360Service {
     const pageItems = filtered.slice(startIndex, startIndex + limit);
 
     // Map items with role info and moderation flag
-    const items = pageItems.map((m) => ({
+    const styledItems = await (await import('./displayName.service.js')).restyleMemberRows(communityId, pageItems as any[]);
+    const items = (styledItems as typeof pageItems).map((m) => ({
       id: m.id,
       communityId: m.communityId,
       discordGuildId: m.discordGuildId,

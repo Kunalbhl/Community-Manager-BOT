@@ -52,6 +52,7 @@ export async function listApplications(req: Request, res: Response, next: NextFu
       applications = applications.filter((app) => app.applicantUserId === user.userId);
     }
 
+    if (targetCommunityId && user.role !== 'APPLICANT') { try { const { restyleNames } = await import('../services/displayName.service.js'); applications = (await restyleNames(targetCommunityId, applications as any[], 'applicantDiscordUserId', ['applicantUsername', 'applicantUsernameSnapshot'])) as any; } catch { /* keep saved names */ } }
     res.json({
       success: true,
       data: applications,

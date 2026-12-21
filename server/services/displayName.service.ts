@@ -3,7 +3,7 @@
  * The choice is a community setting (Settings -> General -> "Show people by"). Names the bot writes itself
  * (pictures, boards, logs, staff names) use this. A @mention is drawn by each person's own Discord app, so the bot cannot change it.
  */
-import { communityConfigurationRepository } from '../repositories/index.js';
+import { communityConfigurationRepository, discordMembersRepository } from '../repositories/index.js';
 import { discordService } from '../integrations/discord/discord.service.js';
 
 export type NameStyle = 'NICKNAME' | 'DISCORD';
@@ -54,4 +54,46 @@ export function pictureName(...candidates: Array<string | undefined | null>): st
     if (t.length >= 1) return t;
   }
   return 'Member';
+}
+
+/* ---------- the dashboard (runs on the website server, which has no Discord cache: it uses the saved member records) ---------- */
+const memberCache = new Map<string, { at: number; map: Map<string, { username: string; display: string; nick: string }> }>();
+async function savedMembers(communityId: string) {
+  const hit = memberCache.get(communityId);
+  if (hit && Date.now() - hit.at < 5 * 60_000) return hit.map;
+  const map = new Map<string, { username: string; display: string; nick: string }>();
+  const docs: any[] = await discordMembersRepository.list({ where: [{ field: 'communityId', operator: '==', value: communityId }] } as any).catch(() => []);
+  for (const m of docs) map.set(m.discordUserId, { username: m.usernameSnapshot || '', display: m.displayNameSnapshot || '', nick: m.nicknameSnapshot || '' });
+  memberCache.set(communityId, { at: Date.now(), map });
+  return map;
+}
+async function styleNow(communityId: string): Promise<NameStyle> {
+  const c: any = await communityConfigurationRepository.getById(communityId).catch(() => null);
+  return c?.generalExtra?.nameStyle === 'DISCORD' ? 'DISCORD' : 'NICKNAME';
+}
+export function styledFromSaved(style: NameStyle, m: { username?: string; display?: string; nick?: string }): string {
+  if (style === 'DISCORD') return (m.nick ? m.username : m.display || m.username) || m.display || '';
+  return m.nick || m.display || m.username || '';
+}
+/** Rewrites the name fields of dashboard rows so they follow the "How people's names are shown" setting. */
+export async function restyleNames<T extends Record<string, any>>(communityId: string, rows: T[], idKey: string, nameKeys: string[]): Promise<T[]> {
+  if (!communityId || !rows?.length) return rows;
+  const [style, map] = await Promise.all([styleNow(communityId), savedMembers(communityId)]);
+  return rows.map((r) => {
+    const m = map.get(String(r?.[idKey] || ''));
+    if (!m) return r;
+    const n = styledFromSaved(style, m);
+    if (!n) return r;
+    const out: any = { ...r };
+    for (const k of nameKeys) if (k in out) out[k] = n;
+    return out;
+  });
+}
+export async function restyleMemberRows<T extends Record<string, any>>(communityId: string, rows: T[]): Promise<T[]> {
+  if (!communityId || !rows?.length) return rows;
+  const style = await styleNow(communityId);
+  return rows.map((r: any) => {
+    const n = styledFromSaved(style, { username: r.usernameSnapshot, display: r.displayNameSnapshot, nick: r.nicknameSnapshot });
+    return n ? { ...r, displayNameSnapshot: n } : r;
+  });
 }
