@@ -104,10 +104,20 @@ export async function refreshHighlightsHandler(req: Request, res: Response) {
     const guild = await guildFor(communityId);
     const ch: any = guild?.channels?.cache?.get(chId);
     if (!ch?.send) throw new Error('The bot cannot reach that channel.');
-    const { xpHighlights, lastStat } = await import('../services/features/xpHighlights.service.js');
-    const result = await xpHighlights.refreshLatest(communityId, guild, ch, req.body?.period === 'month' ? 'month' : 'week');
-    ok(res, { result, backfill: lastStat.get(communityId) || null });
+    const { xpHighlights, jobs } = await import('../services/features/xpHighlights.service.js');
+    const period = req.body?.period === 'month' ? 'month' : 'week';
+    // Rebuilding past days can take a while, so it runs in the background and the answer comes from the status call.
+    if (jobs.get(communityId)?.state !== 'running') {
+      jobs.set(communityId, { state: 'running', startedAt: Date.now() });
+      xpHighlights.refreshLatest(communityId, guild, ch, period)
+        .then((result: any) => jobs.set(communityId, { state: 'done', result, ...(xpHighlights.lastStat.get(communityId) ? { backfill: xpHighlights.lastStat.get(communityId) } : {}) }))
+        .catch((e: any) => jobs.set(communityId, { state: 'error', error: String(e?.message || e) }));
+    }
+    ok(res, { started: true });
   } catch (err) { fail(res, err); }
+}
+export async function highlightsStatusHandler(req: Request, res: Response) {
+  try { const { jobs } = await import('../services/features/xpHighlights.service.js'); ok(res, jobs.get(req.params.communityId) || { state: 'idle' }); } catch (err) { fail(res, err, 500); }
 }
 
 // ---------- verification ----------

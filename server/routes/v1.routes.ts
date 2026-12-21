@@ -392,6 +392,7 @@ router.get('/communities/:communityId/home-summary', ...view, Features.homeSumma
 router.get(`${ft}/leaderboard`, ...view, Features.leaderboardHandler);
 router.post(`${ft}/levels/xp`, ...manage, Features.setXpHandler);
 router.post(`${ft}/levels/highlights/refresh`, ...manage, Features.refreshHighlightsHandler);
+router.post(`${ft}/levels/highlights/status`, ...view, Features.highlightsStatusHandler);
 router.post(`${ft}/verification/panel`, ...manage, Features.postVerifyPanelHandler);
 router.get(`${ft}/birthdays`, ...view, Features.listBirthdaysHandler);
 router.get(`${ft}/button-roles`, ...view, Features.listPanelsHandler);

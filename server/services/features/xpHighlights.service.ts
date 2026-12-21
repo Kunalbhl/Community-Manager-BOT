@@ -73,7 +73,9 @@ const zoned = (tz: string) => {
 
 const backfilled = new Set<string>();
 export const lastStat = new Map<string, any>();
+export const jobs = new Map<string, any>();
 export const xpHighlights = {
+  lastStat,
   /** The picture for a period. week = the last 7 days, month = the last 30 days (both end yesterday). */
   async build(communityId: string, guild: any, period: 'week' | 'month') {
     const days = period === 'week' ? 7 : 30;
