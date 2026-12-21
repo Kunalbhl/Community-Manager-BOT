@@ -232,8 +232,11 @@ export const levels = {
   /** Staff tool: set a member's XP (e.g. migrate from another bot). */
   async setXp(communityId: string, userId: string, username: string, xp: number) {
     const key = `${communityId}_${userId}`;
-    const data = { communityId, userId, username, xp: Math.max(0, Math.round(xp)), level: levelFromXp(xp).level, updatedAt: new Date().toISOString() };
-    const doc = await memberLevelsRepository.getById(key).catch(() => null);
+    const doc: any = await memberLevelsRepository.getById(key).catch(() => null);
+    const target = Math.max(0, Math.round(xp));
+    // XP added by staff counts as gained today in the weekly picture.
+    const data: any = { communityId, userId, username, xp: target, level: levelFromXp(target).level, updatedAt: new Date().toISOString() };
+    if (target > (doc?.xp || 0)) data.xpDays = bumpXpDays(doc, target - (doc?.xp || 0));
     if (doc) return memberLevelsRepository.update(key, data as any);
     return memberLevelsRepository.create(key, { id: key, messages: 0, lastXpAt: 0, ...data } as any);
   },
