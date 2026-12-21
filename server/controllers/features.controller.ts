@@ -95,6 +95,21 @@ export async function setXpHandler(req: Request, res: Response) {
   } catch (err) { fail(res, err); }
 }
 
+export async function refreshHighlightsHandler(req: Request, res: Response) {
+  try {
+    const communityId = req.params.communityId;
+    const f: any = await getFeatures(communityId);
+    const chId = f.levels?.highlights?.channelId;
+    if (!isSnowflake(chId)) throw new Error('Pick the channel for the highlights first and press Save.');
+    const guild = await guildFor(communityId);
+    const ch: any = guild?.channels?.cache?.get(chId);
+    if (!ch?.send) throw new Error('The bot cannot reach that channel.');
+    const { xpHighlights } = await import('../services/features/xpHighlights.service.js');
+    const result = await xpHighlights.refreshLatest(communityId, guild, ch, req.body?.period === 'month' ? 'month' : 'week');
+    ok(res, { result });
+  } catch (err) { fail(res, err); }
+}
+
 // ---------- verification ----------
 export async function postVerifyPanelHandler(req: Request, res: Response) {
   try { await verification.postPanel(req.params.communityId, await channel(req.params.communityId, req.body?.channelId)); ok(res, { posted: true }); }

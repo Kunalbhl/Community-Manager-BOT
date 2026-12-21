@@ -1,4 +1,4 @@
-import { nameOf } from '../displayName.service.js';
+import { nameOf, pictureName } from '../displayName.service.js';
 /**
  * Weekly / monthly XP highlights: a picture with the top members and their exact XP and level gains,
  * posted automatically (and on demand with /leaderboard). Drawn with @napi-rs/canvas, so it costs nothing.
@@ -99,11 +99,25 @@ export const xpHighlights = {
     const rows: HighlightRow[] = [];
     for (const b of board) {
       const m: any = await guild.members.fetch(b.userId).catch(() => null);
-      rows.push({ rank: b.rank, name: m ? nameOf(communityId, m) : b.username || b.userId, avatarUrl: m?.displayAvatarURL?.({ extension: 'png', size: 128 }), gained: b.gained, levelGained: b.levelGained });
+      rows.push({ rank: b.rank, name: pictureName(m ? nameOf(communityId, m) : b.username, m?.user?.globalName, m?.user?.username, b.username), avatarUrl: m?.displayAvatarURL?.({ extension: 'png', size: 128 }), gained: b.gained, levelGained: b.levelGained });
     }
     const partial = !!since && since > from;
     const png = await renderHighlights(period === 'week' ? 'Weekly XP Highlights' : 'Monthly XP Highlights', rows, partial ? `Counting since ${fmt(since!)}` : `${fmt(from)} – ${fmt(to)}`);
     return { png, rows, allTime: false };
+  },
+
+  /** Replaces the newest highlight picture the bot posted in the channel (or posts a new one if none is found). */
+  async refreshLatest(communityId: string, guild: any, channel: any, period: 'week' | 'month') {
+    const out = await this.build(communityId, guild, period);
+    if (!out) return 'empty' as const;
+    const { AttachmentBuilder } = await import('discord.js');
+    const file = new AttachmentBuilder(out.png, { name: `xp-${period}.png` });
+    const me = guild.client?.user?.id;
+    const recent: any = await channel.messages.fetch({ limit: 50 }).catch(() => null);
+    const old = recent && Array.from(recent.values() as any[]).find((m: any) => m.author?.id === me && m.attachments?.some?.((a: any) => /^xp-(week|month)\.png$/.test(a.name || '')));
+    if (old) { await old.edit({ files: [file], attachments: [], allowedMentions: { parse: [] } }); return 'edited' as const; }
+    await channel.send({ files: [file], allowedMentions: { parse: [] } });
+    return 'posted' as const;
   },
 
   async post(communityId: string, guild: any, channel: any, period: 'week' | 'month') {

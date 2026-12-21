@@ -98,6 +98,7 @@ const Label = ({ t, children }: { t: string; children: React.ReactNode }) => <la
 /* ---------------- Levels ---------------- */
 function LevelsTab({ api, cfg, res, onSave }: any) {
   const [c, setC] = useState(cfg);
+  const [note, setNote] = useState('');
   const [board, setBoard] = useState<any[] | null>(null);
   const [kind, setKind] = useState<'xp' | 'week' | 'month' | 'voiceall'>('xp');
   const loadBoard = useCallback(() => api(kind === 'xp' ? '/features/leaderboard' : `/features/leaderboard?type=voice&period=${kind === 'voiceall' ? 'all' : kind}`).then(setBoard).catch(() => setBoard([])), [api, kind]);
@@ -126,6 +127,7 @@ function LevelsTab({ api, cfg, res, onSave }: any) {
                 <label className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={!!c.highlights?.weekly} onChange={(e) => setC({ ...c, highlights: { ...(c.highlights || {}), weekly: e.target.checked } })} />Every Monday (last 7 days)</label>
                 <label className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={!!c.highlights?.monthly} onChange={(e) => setC({ ...c, highlights: { ...(c.highlights || {}), monthly: e.target.checked } })} />On the 1st of each month (last 30 days)</label>
               </div>
+              <div className="mt-3 flex flex-wrap items-center gap-3"><button type="button" className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50" onClick={async () => { setNote(''); try { const r: any = await api('/features/levels/highlights/refresh', 'POST', { period: 'week' }); setNote(r?.result === 'edited' ? 'The latest picture in the channel was updated.' : r?.result === 'posted' ? 'Posted a new picture in the channel.' : 'No XP is recorded for this week yet.'); } catch (e: any) { setNote(e.message); } }}>Update the latest picture now</button><span className="text-xs text-slate-500">Save first. Replaces the newest highlight picture in the channel with the current look, or posts one if there is none.</span>{note && <span className="text-xs font-medium text-indigo-700">{note}</span>}</div>
             </div>
             <div className="md:col-span-3"><Label t="Level-up message ({user}, {username}, {level}, {server})"><input className={input} value={c.message} onChange={(e) => setC({ ...c, message: e.target.value })} /></Label></div>
             <div className="text-sm font-medium text-slate-700 md:col-span-3 lg:col-span-1">No XP in channels<div className="mt-1"><MultiPick options={res.textChannels} value={c.noXpChannelIds} onChange={(v) => setC({ ...c, noXpChannelIds: v })} placeholder="Add a channel" prefix="#" /></div></div>
