@@ -2,6 +2,7 @@ import { SlashCommandBuilder, ChatInputCommandInteraction, PermissionFlagsBits, 
 import { SlashCommandDefinition, CommandContext } from './types.js';
 import { levels } from '../../../services/features/levels.service.js';
 import { birthdays, giveaways } from '../../../services/features/community.service.js';
+import { nameOf } from '../../../services/displayName.service.js';
 import { getFeatures } from '../../../services/features/featuresConfig.js';
 
 const bar = (into: number, needed: number) => {
@@ -76,8 +77,10 @@ export const leaderboardCommand: SlashCommandDefinition = {
       return;
     }
     const medals = ['🥇', '🥈', '🥉'];
+    // Plain names instead of @mentions: a mention shows as "@E…" or an ID for people the viewer's app hasn't cached.
+    const names = await Promise.all(top.map(async (t) => { const m: any = await interaction.guild?.members.fetch(t.userId).catch(() => null); return String((m ? nameOf(context.communityId, m) : t.username) || t.username || 'Member').replace(/([*_`~|>\\])/g, '\\$1'); }));
     await interaction.reply({
-      embeds: [{ title: `🏆 ${interaction.guild?.name} leaderboard`, color: 0xffc46b, description: top.map((t) => `${medals[t.rank - 1] || `**${t.rank}.**`} <@${t.userId}> · level ${t.level} · ${t.xp} XP`).join('\n') }],
+      embeds: [{ title: `🏆 ${interaction.guild?.name} leaderboard`, color: 0xffc46b, description: top.map((t, i) => `${medals[t.rank - 1] || `**${t.rank}.**`} **${names[i]}**\n-# level ${t.level} · ${t.xp.toLocaleString('en-US')} XP`).join('\n') }],
       allowedMentions: { parse: [] },
     });
   },
