@@ -6,7 +6,7 @@ import { nameOf, pictureName } from '../displayName.service.js';
 import { createCanvas, loadImage, GlobalFonts } from '@napi-rs/canvas';
 import { INTER_BOLD_B64, INTER_REGULAR_B64 } from '../../assets/interFonts.js';
 import { logger } from '../../logging/logger.js';
-import { getFeatures, featuresRepository } from './featuresConfig.js';
+import { getFeatures, featuresRepository, serverTimezone } from './featuresConfig.js';
 import { levels } from './levels.service.js';
 
 let fontsReady = false;
@@ -183,7 +183,7 @@ export const xpHighlights = {
     const f = await getFeatures(communityId);
     const h: any = (f.levels as any).highlights;
     if (!f.levels.enabled || !h?.channelId || (!h.weekly && !h.monthly)) return;
-    const z = zoned(h.timezone || 'Asia/Kolkata');
+    const z = zoned(await serverTimezone(communityId));
     if (z.hour !== (Number.isFinite(h.hour) ? h.hour : 9)) return;
     const today = dk(new Date());
     const ch = guild.channels.cache.get(h.channelId);

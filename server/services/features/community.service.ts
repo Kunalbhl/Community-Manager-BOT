@@ -6,7 +6,7 @@ import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ModalBuilder, TextInputBu
 import { boldBlocks } from '../../../shared/utils/discordText.js';
 import { FirestoreRepository } from '../../repositories/firestore.repository.js';
 import { logger } from '../../logging/logger.js';
-import { getFeatures, saveFeatures, fill } from './featuresConfig.js';
+import { getFeatures, saveFeatures, fill, serverTimezone } from './featuresConfig.js';
 import { guildFor, isSnowflake } from '../toolkit/toolkitConfig.js';
 
 const NO_PINGS = { parse: [] as any[] };
@@ -112,7 +112,7 @@ export const birthdays = {
   async tick(communityId: string) {
     const cfg = (await getFeatures(communityId)).birthdays;
     if (!cfg.enabled || !cfg.channelId) return;
-    const now = nowIn(cfg.timezone || 'Asia/Kolkata');
+    const now = nowIn(await serverTimezone(communityId));
     const today = `${now.year}-${now.month}-${now.day}`;
     if (now.hour < cfg.hour || cfg.lastRunDate === today) return;
     await saveFeatures(communityId, { birthdays: { ...cfg, lastRunDate: today } });

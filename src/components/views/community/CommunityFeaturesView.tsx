@@ -402,7 +402,6 @@ function BirthdaysTab({ api, cfg, res, onSave }: any) {
           <Label t="Announcement channel"><Pick options={res.textChannels} value={c.channelId} onChange={(v) => setC({ ...c, channelId: v })} placeholder="Choose a channel" /></Label>
           <Label t="Birthday role for the day (optional)"><Pick options={res.roles} value={c.roleId} onChange={(v) => setC({ ...c, roleId: v })} placeholder="None" /></Label>
           <Label t="Announce at (hour)"><select className={input} value={c.hour} onChange={(e) => setC({ ...c, hour: Number(e.target.value) })}>{Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, '0')}:00</option>)}</select></Label>
-          <Label t="Time zone"><input className={input} value={c.timezone} onChange={(e) => setC({ ...c, timezone: e.target.value })} placeholder="Asia/Kolkata" /></Label>
           <div className="md:col-span-2"><Label t="Message ({user}, {username}, {server})"><input className={input} value={c.message} onChange={(e) => setC({ ...c, message: e.target.value })} /></Label></div>
           <label className="flex items-start gap-2 rounded-xl border border-slate-200 p-3 text-sm text-slate-700 md:col-span-2"><input type="checkbox" className="mt-0.5" checked={!!c.askOnJoin} onChange={(e) => setC({ ...c, askOnJoin: e.target.checked })} /><span><b>Ask new members for their birthday</b><br /><span className="text-xs text-slate-500">A few seconds after joining, the bot sends a private message with “Share my birthday” and “No thanks”. Sharing is optional; only day and month are saved, and members can change or remove it with /birthday.</span></span></label>
         </div>
@@ -645,7 +644,7 @@ function GrowthReportCard({ api, res, communityId }: any) {
               {s.frequency === 'MONTHLY'
                 ? <Label t="Day of month"><select className={input} value={s.monthDay} onChange={(e) => setS({ ...s, monthDay: Number(e.target.value) })}>{Array.from({ length: 28 }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}</option>)}</select></Label>
                 : <Label t="Day"><select className={input} value={s.weekday} onChange={(e) => setS({ ...s, weekday: Number(e.target.value) })}>{WEEKDAYS.map((d, i) => <option key={d} value={i}>{d}</option>)}</select></Label>}
-              <Label t="Time"><select className={input} value={s.hour} onChange={(e) => setS({ ...s, hour: Number(e.target.value) })}>{Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{`${((h + 11) % 12) + 1}:00 ${h < 12 ? 'AM' : 'PM'}`}</option>)}</select><span className="text-xs text-slate-500">{s.timezone}</span></Label>
+              <Label t="Time"><select className={input} value={s.hour} onChange={(e) => setS({ ...s, hour: Number(e.target.value) })}>{Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{`${((h + 11) % 12) + 1}:00 ${h < 12 ? 'AM' : 'PM'}`}</option>)}</select><span className="text-xs text-slate-500">Server time zone (Settings → Server)</span></Label>
             </div>
             <div className="grid gap-4 md:grid-cols-2">
               <Label t="Post in channel"><Pick options={res.textChannels} value={s.channelId} onChange={(v) => setS({ ...s, channelId: v })} placeholder="Don't post in a channel" /></Label>
