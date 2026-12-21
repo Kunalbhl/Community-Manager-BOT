@@ -1378,6 +1378,13 @@ function AppQuestions({ api }: { api: any }) {
           </select>
           <span className="mt-1 block text-xs font-normal text-slate-500">e.g. pick “What is your in-game name?” so codes look like their game name, not their Discord name.</span>
         </label>
+        <label className="block text-sm font-medium text-slate-700">Server nickname is set from
+          <select className={`${input} mt-1`} value={d.nicknameQuestionId || ''} onChange={(e) => run(api('/recruitment/questions', 'PUT', { nicknameQuestionId: e.target.value }), '✓ Saved')}>
+            <option value="">Don’t change nicknames</option>
+            {qs.map((q) => <option key={q.id} value={q.id}>{q.questionText}</option>)}
+          </select>
+          <span className="mt-1 block text-xs font-normal text-slate-500">When someone is approved, their answer to this question (e.g. “In-game name”) becomes their nickname in this server. The bot’s role must be above theirs.</span>
+        </label>
         <label className="block text-sm font-medium text-slate-700">“How did you find us?” answers this question
           <select className={`${input} mt-1`} value={d.sourceQuestionId || ''} onChange={(e) => run(api('/recruitment/questions', 'PUT', { sourceQuestionId: e.target.value }), '✓ Saved')}>
             <option value="">Find it automatically{d.autoSourceQuestionId ? ` (now: ${qs.find((q) => q.id === d.autoSourceQuestionId)?.questionText || ''})` : ''}</option>

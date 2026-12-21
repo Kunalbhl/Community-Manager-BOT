@@ -63,7 +63,7 @@ export async function saveFeatureSectionHandler(req: Request, res: Response) {
       try { new Intl.DateTimeFormat('en', { timeZone: tz }); } catch { throw new Error('Unknown time zone.'); }
       patch = { birthdays: { ...cur.birthdays, enabled: bool(b.enabled), channelId: snow(b.channelId), roleId: snow(b.roleId), message: str(b.message, 500) || cur.birthdays.message, hour: int(b.hour, 0, 23, 9), timezone: tz, askOnJoin: bool(b.askOnJoin) } };
     } else if (section === 'verification') {
-      patch = { verification: { enabled: bool(b.enabled), roleId: snow(b.roleId), removeRoleId: snow(b.removeRoleId), mode: b.mode === 'MATH' ? 'MATH' : 'BUTTON', message: str(b.message, 1000) || cur.verification.message } };
+      patch = { verification: { enabled: bool(b.enabled), roleId: snow(b.roleId), removeRoleId: snow(b.removeRoleId), mode: b.mode === 'MATH' ? 'MATH' : 'BUTTON', message: str(b.message, 1000) || cur.verification.message, checks: { minAccountAgeDays: int(b.checks?.minAccountAgeDays, 0, 365, 0), requireAvatar: bool(b.checks?.requireAvatar), requireNickname: bool(b.checks?.requireNickname), requiredRoleIds: (Array.isArray(b.checks?.requiredRoleIds) ? b.checks.requiredRoleIds : []).map((x: any) => snow(x)).filter(Boolean).slice(0, 20) as string[], blockSuspicious: b.checks?.blockSuspicious !== false } } };
     } else if (section === 'customCommands') {
       const seen = new Set<string>();
       const commands = (Array.isArray(b.commands) ? b.commands : []).slice(0, 100).map((c: any) => ({
