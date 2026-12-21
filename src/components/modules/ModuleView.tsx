@@ -1,6 +1,7 @@
 const SuggestionsView = lazy(() => import('../views/community/SuggestionsView.js').then((m) => ({ default: m.SuggestionsView })));
 const EmbedKitView = lazy(() => import('../views/community/EmbedKitView.js').then((m) => ({ default: m.EmbedKitView })));
 const ProtectionView = lazy(() => import('../views/community/ProtectionView.js').then((m) => ({ default: m.ProtectionView })));
+const MemberImportView = lazy(() => import('../views/community/MemberImportView.js').then((m) => ({ default: m.MemberImportView })));
 const RosterView = lazy(() => import('../views/community/RosterView.js').then((m) => ({ default: m.RosterView })));
 const LanguagesView = lazy(() => import('../views/community/LanguagesView.js').then((m) => ({ default: m.LanguagesView })));
 const JourneyView = lazy(() => import('../views/community/JourneyView.js').then((m) => ({ default: m.JourneyView })));
@@ -103,6 +104,7 @@ export const MODULES: Record<string, ModuleDef> = {
       { id: 'server-stats', label: 'Server stats', icon: BarChart3, hint: 'Channels whose names show live numbers: members, a role’s members, online, boosts and more.', render: (c) => <CommunityFeaturesView communityId={c.communityId} only="stats" /> },
       { id: 'languages', label: 'Languages', icon: Mic, hint: 'Let members choose a language for the bot’s private messages, and translate text with /translate.', render: (c) => <LanguagesView communityId={c.communityId} /> },
       { id: 'journey', label: 'Journey', icon: TrendingUp, hint: 'Follows each member from application to regular, nudges them at the right time, matches a buddy, and shows which recruiter and buddy keep people.', render: (c) => <JourneyView communityId={c.communityId} /> },
+      { id: 'member-import', label: 'Move from another bot', icon: Archive, hint: 'Bring each member’s current XP, level and reward balance from your old bot, so nothing starts from zero.', render: (c) => <MemberImportView communityId={c.communityId} /> },
       { id: 'directory', label: 'Member list & roster', icon: Users, hint: 'Everyone in the server with their roles and details, and the roster of who plays which role.', render: (c) => <Switcher id="directory" options={[{ id: 'list', label: 'Member list', icon: Users, render: () => <MemberListView communityId={c.communityId} /> }, { id: 'roster', label: 'Roster & open spots', icon: ClipboardList, render: () => <RosterView communityId={c.communityId} /> }]} /> },
     ],
   },

@@ -391,6 +391,7 @@ router.put(`${ft}/settings/:section`, ...manage, Features.saveFeatureSectionHand
 router.get('/communities/:communityId/home-summary', ...view, Features.homeSummaryHandler);
 router.get(`${ft}/leaderboard`, ...view, Features.leaderboardHandler);
 router.post(`${ft}/levels/xp`, ...manage, Features.setXpHandler);
+router.post(`${ft}/members/import`, ...manage, Features.importMembersHandler);
 router.post(`${ft}/levels/highlights/refresh`, ...manage, Features.refreshHighlightsHandler);
 router.post(`${ft}/levels/highlights/status`, ...view, Features.highlightsStatusHandler);
 router.post(`${ft}/verification/panel`, ...manage, Features.postVerifyPanelHandler);

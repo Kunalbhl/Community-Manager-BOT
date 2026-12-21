@@ -150,6 +150,15 @@ export const levels = {
       .filter((d) => d.minutes > 0).sort((a, b) => b.minutes - a.minutes).slice(0, limit).map((d, i) => ({ rank: i + 1, ...d }));
   },
 
+  /** Gives the level reward roles a member has earned (used after XP is imported); no announcement. */
+  async syncLevelRoles(communityId: string, member: any, level: number) {
+    const cfg = (await getFeatures(communityId)).levels;
+    if (!member?.roles) return;
+    const earned = cfg.rewards.filter((r) => r.level <= level).sort((a, b) => a.level - b.level);
+    const keep = cfg.keepOldRewards ? earned : earned.slice(-1).filter((r) => r.level === Math.max(...earned.map((x) => x.level)));
+    for (const r of keep) if (!member.roles.cache?.has(r.roleId)) await member.roles.add(r.roleId, `Level ${level} reward (imported)`).catch(() => undefined);
+  },
+
   async onLevelUp(communityId: string, message: any, level: number) {
     const cfg = (await getFeatures(communityId)).levels;
     const member = message.member;
@@ -232,13 +241,13 @@ export const levels = {
   },
 
   /** Staff tool: set a member's XP (e.g. migrate from another bot). */
-  async setXp(communityId: string, userId: string, username: string, xp: number) {
+  async setXp(communityId: string, userId: string, username: string, xp: number, imported = false) {
     const key = `${communityId}_${userId}`;
     const doc: any = await memberLevelsRepository.getById(key).catch(() => null);
     const target = Math.max(0, Math.round(xp));
     // XP added by staff counts as gained today in the weekly picture.
     const data: any = { communityId, userId, username, xp: target, level: levelFromXp(target).level, updatedAt: new Date().toISOString() };
-    if (target > (doc?.xp || 0)) data.xpDays = bumpXpDays(doc, target - (doc?.xp || 0));
+    if (!imported && target > (doc?.xp || 0)) data.xpDays = bumpXpDays(doc, target - (doc?.xp || 0));
     if (doc) return memberLevelsRepository.update(key, data as any);
     return memberLevelsRepository.create(key, { id: key, messages: 0, lastXpAt: 0, ...data } as any);
   },
