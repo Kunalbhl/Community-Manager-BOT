@@ -861,6 +861,7 @@ export function MembersPick({ communityId, value, onChange }: { communityId: str
 /* Recruitment in Discord                                              */
 /* ------------------------------------------------------------------ */
 function RecruitTab({ api, cfg, rooms, res, onSave, onSaveRooms, goRooms, communityId }: { communityId: string; api: any; cfg: any; rooms: any; res: Resources; onSave: (v: any) => Promise<void>; onSaveRooms: (v: any) => Promise<void>; goRooms: () => void }) {
+  const [sub, setSub] = useState<'start' | 'channels' | 'chat' | 'rules' | 'questions' | 'panel'>('start');
   const [c, setC] = useState(cfg);
   const [threshold, setThreshold] = useState<number | null>(null);
   const [drafting, setDrafting] = useState('');
@@ -878,13 +879,61 @@ function RecruitTab({ api, cfg, rooms, res, onSave, onSaveRooms, goRooms, commun
   ];
   return (
     <div className="space-y-6">
+      <div role="tablist" className="inline-flex max-w-full flex-wrap gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1">
+        {([['start', 'Start here'], ['channels', 'Channels & messages'], ['chat', 'Private chat & interview'], ['rules', 'Rules & quiz'], ['questions', 'Questions & Sheets'], ['panel', 'Apply panel']] as const).map(([id, label]) => (
+          <button key={id} role="tab" aria-selected={sub === id} onClick={() => setSub(id)} className={`rounded-lg px-3 py-1.5 text-sm font-semibold transition ${sub === id ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}>{label}</button>
+        ))}
+      </div>
+      {sub === 'start' && (
+        <div className="space-y-6">
       <SecureSetupCard api={api} res={res} />
       <ol className="grid gap-3 md:grid-cols-3">
         {steps.map(([t, d], i) => (
           <li key={t} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><div className="text-2xl font-extrabold text-indigo-600">{i + 1}</div><div className="mt-1 font-bold text-slate-900">{t}</div><div className="text-sm text-slate-500">{d}</div></li>
         ))}
       </ol>
+        </div>
+      )}
+      {sub === 'channels' && (
+        <div className="space-y-6">
+      <div className="grid gap-6 2xl:grid-cols-2">
+        <Card title="Where things happen">
+          <div className="space-y-4">
+            <div className="flex flex-wrap gap-6">
+              <Toggle on={c.applyEnabled} onChange={(v) => setC({ ...c, applyEnabled: v })} label="Applications open" />
+              <Toggle on={c.askRecruiterCode} onChange={(v) => setC({ ...c, askRecruiterCode: v })} label="Ask for a recruiter code" />
+              <Toggle on={c.dmOnReceived} onChange={(v) => setC({ ...c, dmOnReceived: v })} label="DM applicant when received" />
+            </div>
+            {(!c.reviewChannelId || !c.logChannelId) && (
+              <div className="rounded-xl border border-indigo-200 bg-indigo-50 p-3 text-sm text-indigo-900">
+                <p className="font-semibold">Missing a channel? Let the bot create it.</p>
+                <p className="mt-0.5 text-xs">It reuses a channel that already exists, otherwise it creates the Applications, Recruitment log and Apply to join channels under the Community Manager category with the right permissions. Needs the bot to have <b>Manage Channels</b> and <b>Manage Roles</b>.</p>
+                <button type="button" className="mt-2 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-indigo-700" onClick={async () => { setMsg(''); try { const r: any = await api('/provision', 'POST', { kind: 'recruitment' }); setMsg(r.errors?.length ? r.errors[0] : `Done. ${r.made?.length ? 'Created: ' + r.made.join(', ') + '.' : 'Everything already exists.'} Reload to see the new channels.`); } catch (e: any) { setMsg(e.message); } }}>Create it for me</button>
+              </div>
+            )}
+            <label className="block text-sm font-medium text-slate-700">Staff review channel<div className="mt-1"><Pick options={res.textChannels} value={c.reviewChannelId} onChange={(v) => setC({ ...c, reviewChannelId: v })} placeholder="Choose a staff-only channel" /></div></label>
+            <div className="text-sm font-medium text-slate-700">Ping these roles for each new application<div className="mt-1"><MultiPick options={res.roles} value={c.pingRoleIds} onChange={(v) => setC({ ...c, pingRoleIds: v })} placeholder="Add a role" prefix="@" /></div></div>
+            <div className="text-sm font-medium text-slate-700">Roles allowed to Approve / Reject in Discord<div className="mt-1"><MultiPick options={res.roles} value={c.reviewerRoleIds} onChange={(v) => setC({ ...c, reviewerRoleIds: v })} placeholder="Add a role" prefix="@" /></div><p className="mt-1 text-xs font-normal text-slate-500">Members with Manage Server can always decide.</p></div>
+            <label className="block text-sm font-medium text-slate-700">Recruitment log channel (every application, score, decision and recruiter credit)<div className="mt-1"><Pick options={res.textChannels} value={c.logChannelId} onChange={(v) => setC({ ...c, logChannelId: v })} placeholder="Choose a staff channel" /></div></label>
+            <Toggle on={c.notifyRecruiter !== false} onChange={(v) => setC({ ...c, notifyRecruiter: v })} label="DM the recruiter when their code is used and when it is decided" />
+            <label className="block text-sm font-medium text-slate-700">Approval announcement channel (optional)<div className="mt-1"><Pick options={res.textChannels} value={c.announceChannelId} onChange={(v) => setC({ ...c, announceChannelId: v })} placeholder="Don’t announce" /></div>
+              <p className="mt-1 text-xs font-normal text-slate-500">Where the bot welcomes someone once their application is approved. The welcome for every new member who joins is separate: set it in Members → Welcome &amp; rules.</p></label>
+          </div>
+        </Card>
 
+        <Card title="Your messages" desc="Click a variable to insert it. The preview shows exactly what applicants receive.">
+          <div className="space-y-4">
+            {[['received', 'Application received (DM)'], ['approved', 'Approved (DM)'], ['rejected', 'Rejected (DM)'], ['announce', 'Approval announcement (public)']].map(([k, l]) => (
+              <TemplateField key={k} label={l} value={c.messages[k]} onChange={(v) => setM(k, v)} vars={RECRUIT_VARS.filter((v) => k === 'rejected' || v.token !== 'reason')} />
+            ))}
+          </div>
+        </Card>
+      </div>
+      <Card title="Save your changes" desc="Applies the settings on this page. Nothing here changes in Discord until you save."><SaveBar onSave={() => onSave(c)} /></Card>
+        </div>
+      )}
+      {sub === 'chat' && (
+        <div className="space-y-6">
       <Card title="Private application chat" desc="Each applicant gets their own private chat with the bot and your authority roles. Inside it, a private staff thread (the applicant can’t see it) holds scores, summaries, escalations and staff discussion."
         right={<Toggle on={rooms.enabled} onChange={(v) => onSaveRooms({ ...rooms, enabled: v })} label={rooms.enabled ? 'On' : 'Off'} />}>
         <div className="grid gap-4 lg:grid-cols-3">
@@ -923,7 +972,11 @@ function RecruitTab({ api, cfg, rooms, res, onSave, onSaveRooms, goRooms, commun
         </div>
         <label className="mt-5 block text-sm font-medium text-slate-700">Consent message (shown above your rules and guide)<textarea rows={2} className={`${input} mt-1`} value={sc.consentText} onChange={(e) => setSc({ consentText: e.target.value })} /></label>
       </Card>
-
+      <Card title="Save your changes" desc="Applies the settings on this page. Nothing here changes in Discord until you save."><SaveBar onSave={() => onSave(c)} /></Card>
+        </div>
+      )}
+      {sub === 'rules' && (
+        <div className="space-y-6">
       <RulesCard api={api} res={res} />
 
       <Card title={`Rules quiz (${sc.questions.length})`} desc="Each question has 4 answers; mark the correct one. The explanation is shown to applicants who get it wrong."
@@ -959,44 +1012,18 @@ function RecruitTab({ api, cfg, rooms, res, onSave, onSaveRooms, goRooms, commun
         </div>
         <div className="mt-5"><SaveBar onSave={() => onSave(c)} /></div>
       </Card>
-
-      <div className="grid gap-6 2xl:grid-cols-2">
-        <Card title="Where things happen">
-          <div className="space-y-4">
-            <div className="flex flex-wrap gap-6">
-              <Toggle on={c.applyEnabled} onChange={(v) => setC({ ...c, applyEnabled: v })} label="Applications open" />
-              <Toggle on={c.askRecruiterCode} onChange={(v) => setC({ ...c, askRecruiterCode: v })} label="Ask for a recruiter code" />
-              <Toggle on={c.dmOnReceived} onChange={(v) => setC({ ...c, dmOnReceived: v })} label="DM applicant when received" />
-            </div>
-            {(!c.reviewChannelId || !c.logChannelId) && (
-              <div className="rounded-xl border border-indigo-200 bg-indigo-50 p-3 text-sm text-indigo-900">
-                <p className="font-semibold">Missing a channel? Let the bot create it.</p>
-                <p className="mt-0.5 text-xs">It reuses a channel that already exists, otherwise it creates the Applications, Recruitment log and Apply to join channels under the Community Manager category with the right permissions. Needs the bot to have <b>Manage Channels</b> and <b>Manage Roles</b>.</p>
-                <button type="button" className="mt-2 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-indigo-700" onClick={async () => { setMsg(''); try { const r: any = await api('/provision', 'POST', { kind: 'recruitment' }); setMsg(r.errors?.length ? r.errors[0] : `Done. ${r.made?.length ? 'Created: ' + r.made.join(', ') + '.' : 'Everything already exists.'} Reload to see the new channels.`); } catch (e: any) { setMsg(e.message); } }}>Create it for me</button>
-              </div>
-            )}
-            <label className="block text-sm font-medium text-slate-700">Staff review channel<div className="mt-1"><Pick options={res.textChannels} value={c.reviewChannelId} onChange={(v) => setC({ ...c, reviewChannelId: v })} placeholder="Choose a staff-only channel" /></div></label>
-            <div className="text-sm font-medium text-slate-700">Ping these roles for each new application<div className="mt-1"><MultiPick options={res.roles} value={c.pingRoleIds} onChange={(v) => setC({ ...c, pingRoleIds: v })} placeholder="Add a role" prefix="@" /></div></div>
-            <div className="text-sm font-medium text-slate-700">Roles allowed to Approve / Reject in Discord<div className="mt-1"><MultiPick options={res.roles} value={c.reviewerRoleIds} onChange={(v) => setC({ ...c, reviewerRoleIds: v })} placeholder="Add a role" prefix="@" /></div><p className="mt-1 text-xs font-normal text-slate-500">Members with Manage Server can always decide.</p></div>
-            <label className="block text-sm font-medium text-slate-700">Recruitment log channel (every application, score, decision and recruiter credit)<div className="mt-1"><Pick options={res.textChannels} value={c.logChannelId} onChange={(v) => setC({ ...c, logChannelId: v })} placeholder="Choose a staff channel" /></div></label>
-            <Toggle on={c.notifyRecruiter !== false} onChange={(v) => setC({ ...c, notifyRecruiter: v })} label="DM the recruiter when their code is used and when it is decided" />
-            <label className="block text-sm font-medium text-slate-700">Approval announcement channel (optional)<div className="mt-1"><Pick options={res.textChannels} value={c.announceChannelId} onChange={(v) => setC({ ...c, announceChannelId: v })} placeholder="Don’t announce" /></div>
-              <p className="mt-1 text-xs font-normal text-slate-500">Where the bot welcomes someone once their application is approved. The welcome for every new member who joins is separate: set it in Members → Welcome &amp; rules.</p></label>
-          </div>
-        </Card>
-
-        <Card title="Your messages" desc="Click a variable to insert it. The preview shows exactly what applicants receive.">
-          <div className="space-y-4">
-            {[['received', 'Application received (DM)'], ['approved', 'Approved (DM)'], ['rejected', 'Rejected (DM)'], ['announce', 'Approval announcement (public)']].map(([k, l]) => (
-              <TemplateField key={k} label={l} value={c.messages[k]} onChange={(v) => setM(k, v)} vars={RECRUIT_VARS.filter((v) => k === 'rejected' || v.token !== 'reason')} />
-            ))}
-          </div>
-        </Card>
-      </div>
-
+      <Card title="Save your changes" desc="Applies the settings on this page. Nothing here changes in Discord until you save."><SaveBar onSave={() => onSave(c)} /></Card>
+        </div>
+      )}
+      {sub === 'questions' && (
+        <div className="space-y-6">
       <SheetsCard api={api} res={res} />
 
       <AppQuestions api={api} />
+        </div>
+      )}
+      {sub === 'panel' && (
+        <div className="space-y-6">
       <div className="grid gap-6 2xl:grid-cols-2">
         <Card title="Apply panel" desc="Post it in a public channel like #apply or #join-us.">
           <div className="space-y-4">
@@ -1022,6 +1049,8 @@ function RecruitTab({ api, cfg, rooms, res, onSave, onSaveRooms, goRooms, commun
           <p className="mt-4 text-xs text-slate-500">Questions come from Recruitment → Questions. Role rules (Server tools → Role rules) decide which roles approved applicants get.</p>
         </Card>
       </div>
+        </div>
+      )}
     </div>
   );
 }
