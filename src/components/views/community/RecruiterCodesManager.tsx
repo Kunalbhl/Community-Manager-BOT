@@ -67,7 +67,7 @@ export function RecruiterCodesManager({ communityId }: { communityId: string }) 
         { id: 'import', label: 'Import', icon: Upload },
       ]} />
 
-      {sub === 'naming' && data && <SeriesCard communityId={communityId} api={api} rules={(data as any).rules || []} series={data.series} dmOnCreate={data.dmOnCreate} codeForNewMembers={(data as any).codeForNewMembers} codeNameQuestionId={(data as any).codeNameQuestionId || ''} codeChannelId={(data as any).codeChannelId || ''} rewardBoardChannelId={(data as any).rewardBoardChannelId || ''} onSaved={(t) => { flash(true, t); load(); }} onError={(t) => flash(false, t)} />
+      {sub === 'naming' && data && <SeriesCard communityId={communityId} api={api} rules={(data as any).rules || []} series={data.series} dmOnCreate={data.dmOnCreate} codeForNewMembers={(data as any).codeForNewMembers} codeNameQuestionId={(data as any).codeNameQuestionId || ''} codeChannelId={(data as any).codeChannelId || ''} rewardBoardChannelId={(data as any).rewardBoardChannelId || ''} onSaved={(t) => { flash(true, t); load(); }} onError={(t) => flash(false, t)} />}
 
       {sub === 'import' && <ImportCard api={api} onDone={(t) => { flash(true, t); load(); }} onTemplate={() => exportFile(true)} />}
 
