@@ -71,6 +71,7 @@ const zoned = (tz: string) => {
   return { hour: Number(g('hour')), day: Number(g('day')), weekday: g('weekday') };
 };
 
+const backfilled = new Set<string>();
 export const xpHighlights = {
   /** The picture for a period. week = the last 7 days, month = the last 30 days (both end yesterday). */
   async build(communityId: string, guild: any, period: 'week' | 'month') {
@@ -78,6 +79,8 @@ export const xpHighlights = {
     const to = dk(new Date()), from = dk(new Date(Date.now() - (days - 1) * 86_400_000)); // includes today
     // Always ranked by XP GAINED in the period, across every member of the server. Daily XP is only recorded from the day this
     // feature went live, so in the first days the picture says "counting since <date>" instead of pretending to cover the whole period.
+    const gk = `${communityId}_${period}_${dk(new Date())}`;
+    if (!backfilled.has(gk)) { backfilled.add(gk); await this.backfill(communityId, guild, days).catch((e: any) => logger.warn(`[XP highlights] backfill failed: ${e?.message}`)); }
     const since = await levels.trackingSince(communityId);
     const fmt = (d: string) => new Date(d + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
     const board = await levels.xpBoard(communityId, from, to, 10);
@@ -90,6 +93,56 @@ export const xpHighlights = {
     const partial = !!since && since > from;
     const png = await renderHighlights(period === 'week' ? 'Weekly XP Highlights' : 'Monthly XP Highlights', rows, partial ? `Counting since ${fmt(since!)}` : `${fmt(from)} – ${fmt(to)}`);
     return { png, rows, allTime: false };
+  },
+
+  /**
+   * Daily XP was only stored from the day the feature went live. For the days before that, rebuild an estimate from the messages
+   * people actually sent: the same rules as live XP (cooldown, no-XP channels), at the average XP per message.
+   */
+  async backfill(communityId: string, guild: any, days = 7) {
+    const cfg = (await getFeatures(communityId)).levels;
+    const since = (await levels.trackingSince(communityId)) || dk(new Date());
+    const fromMs = Date.now() - (days - 1) * 86_400_000;
+    const fromDay = dk(new Date(fromMs));
+    if (since <= fromDay) return 0;
+    const startMs = Date.parse(fromDay + 'T00:00:00Z');
+    const me = guild.members.me;
+    const times = new Map<string, number[]>(); const names = new Map<string, string>();
+    const deadline = Date.now() + 90_000;
+    for (const ch of Array.from(guild.channels.cache.values()) as any[]) {
+      if (![0, 5].includes(ch.type) || cfg.noXpChannelIds.includes(ch.id) || cfg.noXpChannelIds.includes(ch.parentId)) continue;
+      const perm = ch.permissionsFor?.(me);
+      if (!perm?.has?.('ViewChannel') || !perm?.has?.('ReadMessageHistory')) continue;
+      let before: string | undefined;
+      for (let page = 0; page < 40 && Date.now() < deadline; page++) {
+        const batch: any = await ch.messages.fetch({ limit: 100, ...(before ? { before } : {}) }).catch(() => null);
+        if (!batch || !batch.size) break;
+        let oldest = Infinity;
+        for (const m of batch.values() as any) {
+          oldest = Math.min(oldest, m.createdTimestamp); before = m.id;
+          if (m.createdTimestamp < startMs || m.author?.bot || m.webhookId) continue;
+          if (cfg.noXpRoleIds.some((r: string) => m.member?.roles?.cache?.has(r))) continue;
+          (times.get(m.author.id) || times.set(m.author.id, []).get(m.author.id)!).push(m.createdTimestamp);
+          names.set(m.author.id, m.author.username);
+        }
+        if (oldest < startMs) break;
+      }
+    }
+    const per = Math.round((Number(cfg.minXp) + Math.max(Number(cfg.maxXp), Number(cfg.minXp))) / 2);
+    const out = new Map<string, Record<string, number>>();
+    for (const [uid, ts] of times) {
+      ts.sort((a, b) => a - b);
+      let last = 0; const d: Record<string, number> = {};
+      for (const t of ts) {
+        if (t - last < cfg.cooldownSeconds * 1000) continue;
+        last = t;
+        const k = dk(new Date(t));
+        if (k >= since) continue; // days that are already counted live
+        d[k] = (d[k] || 0) + per;
+      }
+      if (Object.keys(d).length) out.set(uid, d);
+    }
+    return levels.applyBackfill(communityId, out, (id) => names.get(id) || id);
   },
 
   /** Replaces the newest highlight picture the bot posted in the channel (or posts a new one if none is found). */
