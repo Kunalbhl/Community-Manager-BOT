@@ -1964,6 +1964,9 @@ export interface Event {
   capacity?: number;
   maxParticipants?: number;
   registrationEnabled: boolean;
+  /** Extra XP for people who attend (0 = none), and double XP while the event is on for people who joined it. */
+  xpReward?: number;
+  xpDouble?: boolean;
   status: 'DRAFT' | 'SCHEDULED' | 'LIVE' | 'COMPLETED' | 'CANCELLED' | 'ARCHIVED' | 'FAILED';
   visibility?: 'COMMUNITY' | 'ROLE_RESTRICTED' | 'PRIVATE';
   googleEventId?: string;

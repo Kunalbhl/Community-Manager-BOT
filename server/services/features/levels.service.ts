@@ -93,6 +93,28 @@ const localDay = (tz: string, at = Date.now()) => new Intl.DateTimeFormat('en-CA
 /** Boosters earn a little more from everything. */
 const boosted = (cfg: any, member: any, gain: number) => (cfg.bonuses?.boosters && member?.premiumSince ? Math.round(gain * (1 + BONUS.boosterPercent / 100)) : gain);
 
+/** Double XP for people who joined an event that has it switched on, only while that event is running. Looked up at most once a minute per server. */
+const eventDouble = new Map<string, { at: number; users: Set<string> }>();
+async function inDoubleEvent(communityId: string, userId: string): Promise<boolean> {
+  let hit = eventDouble.get(communityId);
+  if (!hit || Date.now() - hit.at > 60_000) {
+    const users = new Set<string>();
+    try {
+      const { eventsRepository, eventRegistrationsRepository } = await import('../../repositories/index.js');
+      const now = Date.now();
+      const live = ((await eventsRepository.list({ where: [{ field: 'communityId', operator: '==', value: communityId }] })) as any[])
+        .filter((e) => e.xpDouble && e.status !== 'CANCELLED' && e.status !== 'DRAFT' && Date.parse(e.startAt) <= now && now <= Date.parse(e.endAt));
+      if (live.length) {
+        const ids = new Set(live.map((e) => e.id));
+        for (const r of (await eventRegistrationsRepository.listForTenant(communityId)) as any[]) if (ids.has(r.eventId) && (r.status === 'REGISTERED' || r.status === 'ATTENDED')) users.add(r.discordUserId);
+      }
+    } catch { /* no events, no boost */ }
+    hit = { at: Date.now(), users };
+    eventDouble.set(communityId, hit);
+  }
+  return hit.users.has(userId);
+}
+
 export const levels = {
   async onMessage(communityId: string, message: any) {
     const cfg = (await getFeatures(communityId)).levels;
@@ -108,6 +130,7 @@ export const levels = {
     let gain = Math.floor(cfg.minXp + Math.random() * (Math.max(cfg.maxXp, cfg.minXp) - cfg.minXp + 1));
     const doc = await memberLevelsRepository.getById(key).catch(() => null);
     gain = boosted(cfg, message.member, gain);
+    if (await inDoubleEvent(communityId, message.author.id)) gain *= 2;
     // Once a day: the first-message bonus and the active-days-in-a-row bonus. The day and streak are always tracked, so switching them on later starts from the real streak.
     const tz = await serverTimezone(communityId);
     const today = localDay(tz);
@@ -164,7 +187,7 @@ export const levels = {
   async award(communityId: string, userId: string, gain: number, bonus: string, onceKey: string) {
     try {
       const cfg = (await getFeatures(communityId)).levels;
-      if (!cfg.enabled || !(cfg.bonuses as any)?.[bonus] || !/^\d{15,22}$/.test(String(userId))) return false;
+      if (!cfg.enabled || (bonus && !(cfg.bonuses as any)?.[bonus]) || !/^\d{15,22}$/.test(String(userId))) return false;
       const id = `${communityId}_${onceKey}`;
       if (await bonusLogRepository.getById(id).catch(() => null)) return false;
       const { guildFor } = await import('../toolkit/toolkitConfig.js');
@@ -196,7 +219,7 @@ export const levels = {
   async grant(communityId: string, member: any, gain: number, where: any, source: 'message' | 'voice' | 'reaction' | 'bonus') {
     const key = `${communityId}_${member.id}`;
     const doc = await memberLevelsRepository.getById(key).catch(() => null);
-    if (source !== 'message') gain = boosted((await getFeatures(communityId)).levels, member, gain);
+    if (source !== 'message') { gain = boosted((await getFeatures(communityId)).levels, member, gain); if (source !== 'bonus' && (await inDoubleEvent(communityId, member.id))) gain *= 2; }
     const before = doc ? levelFromXp(doc.xp).level : 0;
     const xp = (doc?.xp || 0) + gain;
     const after = levelFromXp(xp).level;
