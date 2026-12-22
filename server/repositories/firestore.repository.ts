@@ -287,6 +287,11 @@ function wrapData<T extends { id: string }>(data: any, id: string): T {
  * Durable Firestore Repository Implementation.
  * Connects directly to Google Cloud Firestore with in-memory fallback.
  */
+/** How many times each collection has been written in this process. The bot's active instance receives every write (the website forwards them), so this is reliable for its own sweeps. */
+const versions = new Map<string, number>();
+export const touchCollection = (name: string) => { versions.set(name, (versions.get(name) || 0) + 1); };
+export const collectionVersion = (name: string) => versions.get(name) || 0;
+
 export class FirestoreRepository<T extends { id: string }> implements IRepository<T> {
   protected collectionName: string;
 
@@ -296,6 +301,27 @@ export class FirestoreRepository<T extends { id: string }> implements IRepositor
 
   getCollectionName(): string {
     return this.collectionName;
+  }
+
+  // Every write goes through these wrappers so background sweeps can tell when a collection changed.
+  async create(itemOrId: string | (Omit<T, 'id'> & { id?: string }), maybeItem?: any): Promise<T> { try { return await this.doCreate(itemOrId, maybeItem); } finally { touchCollection(this.collectionName); } }
+  async update(id: string, updates: Partial<T>): Promise<T> { try { return await this.doUpdate(id, updates); } finally { touchCollection(this.collectionName); } }
+  async upsert(idOrItem: string | (Partial<T> & { id: string }), maybeItem?: Partial<T>): Promise<T> { try { return await this.doUpsert(idOrItem, maybeItem); } finally { touchCollection(this.collectionName); } }
+  async delete(id: string): Promise<boolean> { try { return await this.doDelete(id); } finally { touchCollection(this.collectionName); } }
+
+  /**
+   * For background sweeps: if the last read found nothing and nothing has been written to this collection since,
+   * answer "nothing" without asking the database again (it still re-checks every `maxAgeMs`). Results with rows are never cached.
+   */
+  private emptyAt = new Map<string, { v: number; at: number }>();
+  async listForSweep(options?: QueryOptions, maxAgeMs = 10 * 60_000): Promise<T[]> {
+    const key = JSON.stringify(options || {});
+    const seen = this.emptyAt.get(key);
+    if (seen && seen.v === collectionVersion(this.collectionName) && Date.now() - seen.at < maxAgeMs) return [];
+    const v = collectionVersion(this.collectionName);
+    const rows = await this.list(options);
+    if (rows.length === 0) this.emptyAt.set(key, { v, at: Date.now() }); else this.emptyAt.delete(key);
+    return rows;
   }
 
   async getById(id: string): Promise<T | null> {
@@ -574,7 +600,7 @@ export class FirestoreRepository<T extends { id: string }> implements IRepositor
     return this.list(combinedOptions);
   }
 
-  async create(itemOrId: string | (Omit<T, 'id'> & { id?: string }), maybeItem?: any): Promise<T> {
+  protected async doCreate(itemOrId: string | (Omit<T, 'id'> & { id?: string }), maybeItem?: any): Promise<T> {
     let id: string;
     let data: any;
 
@@ -637,7 +663,7 @@ export class FirestoreRepository<T extends { id: string }> implements IRepositor
     }
   }
 
-  async update(id: string, updates: Partial<T>): Promise<T> {
+  protected async doUpdate(id: string, updates: Partial<T>): Promise<T> {
     const cleanUpdates: any = {};
     for (const [k, v] of Object.entries(updates)) {
       if (v !== undefined) {
@@ -712,7 +738,7 @@ export class FirestoreRepository<T extends { id: string }> implements IRepositor
     }
   }
 
-  async upsert(idOrItem: string | (Partial<T> & { id: string }), maybeItem?: Partial<T>): Promise<T> {
+  protected async doUpsert(idOrItem: string | (Partial<T> & { id: string }), maybeItem?: Partial<T>): Promise<T> {
     const id = typeof idOrItem === 'string' ? idOrItem : idOrItem.id;
     const item = typeof idOrItem === 'string' ? (maybeItem || {}) : idOrItem;
     const data = { ...item, id };
@@ -784,7 +810,7 @@ export class FirestoreRepository<T extends { id: string }> implements IRepositor
     }
   }
 
-  async delete(id: string): Promise<boolean> {
+  protected async doDelete(id: string): Promise<boolean> {
     if (isPostgresEnabled()) return postgresStore.delete(this.collectionName, id);
     if (isRealPersistenceMode()) {
       const db = getFirestoreDb();

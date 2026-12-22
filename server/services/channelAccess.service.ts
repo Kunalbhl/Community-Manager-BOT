@@ -3,6 +3,7 @@ import {
   ChannelPurpose,
   DiscordCapabilityStatus,
 } from '../../shared/types/models.js';
+import { collectionVersion } from '../repositories/firestore.repository.js';
 import { UserRole } from '../../shared/types/rbac.js';
 import { channelAccessRepository } from '../repositories/index.js';
 import { auditService } from './audit.service.js';
@@ -16,6 +17,8 @@ export interface AddChannelParams {
   purpose: ChannelPurpose;
   enabled?: boolean;
 }
+
+const allowCache = new Map<string, { v: number; at: number; res: { allowed: boolean; purpose?: ChannelPurpose; reason?: string } }>();
 
 export class ChannelAccessService {
   /**
@@ -141,6 +144,17 @@ export class ChannelAccessService {
     communityId: string,
     channelId: string
   ): Promise<{ allowed: boolean; purpose?: ChannelPurpose; reason?: string }> {
+    // Asked for every message: remember the answer until this collection changes (or 5 minutes pass).
+    const ck = `${communityId}_${channelId}`;
+    const ver = collectionVersion(channelAccessRepository.getCollectionName());
+    const hit = allowCache.get(ck);
+    if (hit && hit.v === ver && Date.now() - hit.at < 5 * 60_000) return hit.res;
+    const res = await this.lookupChannel(communityId, channelId);
+    allowCache.set(ck, { v: ver, at: Date.now(), res });
+    return res;
+  }
+
+  private async lookupChannel(communityId: string, channelId: string): Promise<{ allowed: boolean; purpose?: ChannelPurpose; reason?: string }> {
     const channels = await channelAccessRepository.list({
       where: [
         { field: 'communityId', operator: '==', value: communityId },

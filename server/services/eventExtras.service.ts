@@ -6,6 +6,7 @@
  */
 import { ChannelType, PermissionFlagsBits } from 'discord.js';
 import { eventsRepository, eventRegistrationsRepository } from '../repositories/index.js';
+import { collectionVersion } from '../repositories/firestore.repository.js';
 import { guildFor } from './toolkit/toolkitConfig.js';
 import { logger } from '../logging/logger.js';
 
@@ -20,6 +21,8 @@ async function staffRoles(communityId: string): Promise<string[]> {
   const { staffRoleIds } = await import('./rewards/inviteRewards.service.js');
   return staffRoleIds(communityId).catch(() => []);
 }
+
+let eventsPass: { v: number; at: number; nextDue: number } | null = null;
 
 export const eventExtras = {
   /* ---------------- Discord's own Events list ---------------- */
@@ -117,7 +120,17 @@ export const eventExtras = {
   /** Every minute: start events at their start time and finish them at their end time. */
   async tick() {
     const now = Date.now();
+    // Skip the database read until something is actually due (an event starts or ends) or the events change.
+    if (eventsPass && eventsPass.v === collectionVersion('events') && now < eventsPass.nextDue && now - eventsPass.at < 10 * 60_000) return;
+    const v = collectionVersion('events');
     const all: any[] = await eventsRepository.list({}).catch(() => []);
+    let nextDue = Infinity;
+    for (const e of all) {
+      if (e.status === 'SCHEDULED') nextDue = Math.min(nextDue, Date.parse(e.startAt) || 0, Date.parse(e.endAt) || Infinity);
+      else if (e.status === 'LIVE') nextDue = Math.min(nextDue, Date.parse(e.endAt) || Infinity);
+      else if ((e.status === 'COMPLETED' || e.status === 'CANCELLED') && e.rosterChannelId) nextDue = 0;
+    }
+    eventsPass = { v: collectionVersion('events') === v ? v : -1, at: now, nextDue };
     const { eventService } = await import('./events.service.js') as any;
     for (const e of all) {
       try {

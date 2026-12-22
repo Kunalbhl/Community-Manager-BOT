@@ -78,7 +78,7 @@ export async function cancelPost(communityId: string, id: string) {
 
 /** Sends due scheduled posts. Called from the one-minute scheduler. */
 export async function sweep() {
-  const due = (await embedPosts.list({ where: [{ field: 'status', operator: '==', value: 'WAITING' }], limit: 200 } as any)).filter((p) => Date.parse(p.at) <= Date.now());
+  const due = (await embedPosts.listForSweep({ where: [{ field: 'status', operator: '==', value: 'WAITING' }], limit: 200 } as any)).filter((p) => Date.parse(p.at) <= Date.now());
   for (const p of due) {
     await embedPosts.update(p.id, { status: 'SENT' } as any).catch(() => undefined); // claim first so two bots never double-send
     try { await sendNow(p.communityId, p.channelId, p.design, Boolean(p.publish)); }

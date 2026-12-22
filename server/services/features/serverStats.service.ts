@@ -259,7 +259,7 @@ export const serverStats = {
 
   /** Called every minute from the scheduler on the active bot. */
   async tick() {
-    const rows = await statCountersRepository.list({}).catch(() => [] as StatCounter[]);
+    const rows = await statCountersRepository.listForSweep({ where: [{ field: 'enabled', operator: '==', value: true }] }).catch(() => [] as StatCounter[]);
     const byCommunity = new Map<string, StatCounter[]>();
     for (const r of rows) if (r.enabled) byCommunity.set(r.communityId, [...(byCommunity.get(r.communityId) || []), r]);
     for (const [communityId, list] of byCommunity) {

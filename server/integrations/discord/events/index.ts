@@ -313,13 +313,9 @@ export function attachGatewayEventHandlers(client: Client): void {
     if (!message.guild) { const { modmail } = await import('../../../services/toolkit/modmail.service.js'); await modmail.onDM(client, message).catch((e: any) => logger.warn(`[Modmail] ${e?.message}`)); return; }
 
     const guildId = message.guild.id;
-    const communities = await communitiesRepository.list({
-      where: [{ field: 'guildId', operator: '==', value: guildId }],
-      limit: 1,
-    });
-
-    if (communities.length === 0) return;
-    const communityId = communities[0].id;
+    const { communityForGuild } = await import('../../../services/toolkit/toolkitConfig.js');
+    const communityId = await communityForGuild(guildId);
+    if (!(await knownCommunity(communityId))) return;
 
     import('../../../services/toolkit/modmail.service.js').then((m) => m.modmail.onStaffMessage(client, message)).catch(() => undefined);
 
@@ -368,6 +364,16 @@ export function attachGatewayEventHandlers(client: Client): void {
 /**
  * Persists or updates real Discord guild registration.
  */
+/** A server counts only once it has been registered. Remembered for a minute so ordinary messages cost no database read. */
+const knownCache = new Map<string, { ok: boolean; at: number }>();
+async function knownCommunity(communityId: string): Promise<boolean> {
+  const hit = knownCache.get(communityId);
+  if (hit && Date.now() - hit.at < 60_000) return hit.ok;
+  const ok = Boolean(await communitiesRepository.getById(communityId).catch(() => null));
+  knownCache.set(communityId, { ok, at: Date.now() });
+  return ok;
+}
+
 async function recordGuildRegistration(guild: Guild, status: 'INSTALLED' | 'INVITED' | 'REMOVED'): Promise<void> {
   const existingComms = await communitiesRepository.list({
     where: [{ field: 'guildId', operator: '==', value: guild.id }],

@@ -209,12 +209,12 @@ export const automod = {
   /** Run every few minutes: ends timed lockdowns and timed bans. */
   async sweep() {
     const now = Date.now();
-    for (const l of await lockdownRepository.list({ limit: 500 } as any).catch(() => [] as LockDoc[])) {
+    for (const l of await lockdownRepository.listForSweep({ limit: 500 } as any).catch(() => [] as LockDoc[])) {
       if (!l.until || Date.parse(l.until) > now) continue;
       const guild = await guildFor(l.communityId).catch(() => null);
       if (guild) await this.unlock(l.communityId, guild, 'Lockdown time ended').catch((e: any) => logger.warn(`[AutoMod] unlock: ${e?.message}`));
     }
-    for (const b of await tempBanRepository.list({ limit: 1000 } as any).catch(() => [] as TempBan[])) {
+    for (const b of await tempBanRepository.listForSweep({ limit: 1000 } as any).catch(() => [] as TempBan[])) {
       if (Date.parse(b.unbanAt) > now) continue;
       const guild = await guildFor(b.communityId).catch(() => null);
       if (guild) await guild.members.unban(b.userId, 'Timed ban ended').catch(() => undefined);
