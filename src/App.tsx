@@ -1,4 +1,5 @@
 import React, { lazy, Suspense, useEffect, useState } from 'react';
+import { DeviceSetupGate } from './components/common/DeviceSetupGate.js';
 import { Header } from './components/layout/Header.js';
 import { Sidebar } from './components/layout/Sidebar.js';
 import { NotificationDrawer } from './components/layout/NotificationDrawer.js';
@@ -743,6 +744,7 @@ function AppShell() {
   return (
     <div className="flex h-screen w-full overflow-hidden bg-slate-50 font-sans text-slate-800 antialiased">
       <UpdateBar />
+      <DeviceSetupGate signedIn={isAuthenticated} />
       {/* Sidebar with Dual Modes & Role Filtering */}
       <Sidebar
         portalMode={portalMode}

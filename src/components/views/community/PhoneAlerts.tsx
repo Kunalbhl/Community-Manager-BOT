@@ -1,13 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { Smartphone } from 'lucide-react';
+import { enablePush, deviceName, b64 } from '../../../lib/pushDevice.js';
 
 const KINDS: { key: string; label: string }[] = [
   { key: 'application', label: 'New applications' },
   { key: 'ticket', label: 'Tickets and modmail' },
   { key: 'alert', label: 'Security alerts (raid, scam, anti-nuke)' },
 ];
-const b64 = (s: string) => { const p = '='.repeat((4 - (s.length % 4)) % 4); const r = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from([...r].map((c) => c.charCodeAt(0))); };
-const deviceName = () => { const u = navigator.userAgent; return /iPhone|iPad/.test(u) ? 'iPhone / iPad' : /Android/.test(u) ? 'Android phone' : /Windows/.test(u) ? 'Windows computer' : /Mac/.test(u) ? 'Mac' : 'This device'; };
 
 /** Lets each staff member switch on phone/desktop push for this device and choose what they get. */
 export function PhoneAlerts() {
@@ -30,16 +29,7 @@ export function PhoneAlerts() {
   const enable = async () => {
     setBusy(true); setMsg(null);
     try {
-      if (Notification.permission === 'denied') throw new Error('Notifications are blocked for this site. Allow them in your browser or phone settings, then try again.');
-      const perm = await Notification.requestPermission();
-      if (perm !== 'granted') throw new Error('You did not allow notifications.');
-      const reg = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
-      await navigator.serviceWorker.ready;
-      const key = (await j('/key'))?.data?.publicKey;
-      if (!key) throw new Error('Push is not available right now.');
-      const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(key) });
-      const r = await j('/subscribe', { method: 'POST', body: JSON.stringify({ subscription: sub.toJSON(), device: deviceName() }) });
-      if (!r.success) throw new Error(r?.error?.message || 'Could not save this device.');
+      await enablePush();
       await j('/test', { method: 'POST' });
       setMsg({ ok: true, text: 'Done. A test alert was sent to this device.' });
       await load();
