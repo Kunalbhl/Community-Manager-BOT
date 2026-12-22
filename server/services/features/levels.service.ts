@@ -28,6 +28,8 @@ export interface MemberLevelDoc {
   updatedAt: string;
 }
 
+const sortedCache = new Map<string, { at: number; rows: any[] }>();
+
 export const memberLevelsRepository = new FirestoreRepository<MemberLevelDoc>('memberLevels');
 
 export const xpForNext = (level: number) => 5 * level * level + 50 * level + 100;
@@ -342,14 +344,23 @@ export const levels = {
       .filter((d) => d.gained > 0).sort((a, b) => b.gained - a.gained).slice(0, limit).map((d, i) => ({ rank: i + 1, ...d }));
   },
 
-  async leaderboard(communityId: string, limit = 25) {
+  /** Everyone's levels, sorted. Kept for 20 seconds so the leaderboard, rank and dashboard share one read. */
+  async sortedLevels(communityId: string) {
+    const hit = sortedCache.get(communityId);
+    if (hit && Date.now() - hit.at < 20_000) return hit.rows;
     const all = await memberLevelsRepository.list({ where: [{ field: 'communityId', operator: '==', value: communityId }] });
-    return all.sort((a, b) => b.xp - a.xp).slice(0, limit).map((d, i) => ({ rank: i + 1, userId: d.userId, username: d.username, xp: d.xp, messages: d.messages, ...levelFromXp(d.xp) }));
+    const rows = all.sort((a, b) => b.xp - a.xp);
+    sortedCache.set(communityId, { at: Date.now(), rows });
+    return rows;
+  },
+
+  async leaderboard(communityId: string, limit = 25) {
+    const all = await levels.sortedLevels(communityId);
+    return all.slice(0, limit).map((d, i) => ({ rank: i + 1, userId: d.userId, username: d.username, xp: d.xp, messages: d.messages, ...levelFromXp(d.xp) }));
   },
 
   async rankOf(communityId: string, userId: string) {
-    const all = await memberLevelsRepository.list({ where: [{ field: 'communityId', operator: '==', value: communityId }] });
-    const sorted = all.sort((a, b) => b.xp - a.xp);
+    const sorted = await levels.sortedLevels(communityId);
     const i = sorted.findIndex((d) => d.userId === userId);
     if (i < 0) return null;
     return { rank: i + 1, total: sorted.length, xp: sorted[i].xp, messages: sorted[i].messages, ...levelFromXp(sorted[i].xp) };
