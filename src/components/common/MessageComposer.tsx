@@ -3,7 +3,7 @@ import { CategoryPicker } from './CategoryPicker.js';
 import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 
 const EmojiPicker = lazy(() => import('emoji-picker-react'));
-import { Smile, AtSign, Hash, Shield, FileText, Save, X, Sparkles, Type, Eye, ChevronDown } from 'lucide-react';
+import { Smile, AtSign, Hash, Shield, FileText, Save, X, Sparkles, Type, Eye, ChevronDown, CalendarClock } from 'lucide-react';
 import { DecorPicker } from './DecorPicker.js';
 import { useDiscordResources, currentCommunityId } from './DiscordPickers.js';
 import { MemberPick } from '../views/community/ServerToolsView.js';
@@ -53,7 +53,7 @@ export function MessageComposer({
   const res: any = useDiscordResources(cid);
   const ownRef = useRef<HTMLTextAreaElement>(null);
   const ref = (textareaRef as React.RefObject<HTMLTextAreaElement>) || ownRef;
-  const [open, setOpen] = useState<null | 'emoji' | 'decor' | 'member' | 'role' | 'channel' | 'template' | 'save'>(null);
+  const [open, setOpen] = useState<null | 'emoji' | 'decor' | 'member' | 'role' | 'channel' | 'time' | 'template' | 'save'>(null);
   const [templates, setTemplates] = useState<Template[]>([]);
   const [tName, setTName] = useState('');
   const [tCat, setTCat] = useState(defaultCategory || 'General');
@@ -91,6 +91,8 @@ export function MessageComposer({
     requestAnimationFrame(() => { if (el) { el.focus(); el.setSelectionRange(start, start + out.length); } });
   };
   const [preview, setPreview] = useState(false);
+  const [stampAt, setStampAt] = useState('');
+  const [stampStyle, setStampStyle] = useState('F');
   const [fmtOpen, setFmtOpen] = useState(false);
   const [pendingT, setPendingT] = useState<Template | null>(null);
   const useTemplate = (t: Template) => { if (value.trim()) setPendingT(t); else { onChange(t.content); } setOpen(null); };
@@ -136,6 +138,7 @@ export function MessageComposer({
         {btn('member', AtSign, 'Member')}
         {btn('role', Shield, 'Role')}
         {btn('channel', Hash, 'Channel')}
+        {btn('time', CalendarClock, 'Date & time')}
         <span className="mx-1 h-4 w-px bg-slate-200" />
         {/* Text formatting: opens on hover or click, hides when the pointer leaves. */}
         <div className="relative" onMouseEnter={() => setFmtOpen(true)} onMouseLeave={() => setFmtOpen(false)}>
@@ -220,6 +223,24 @@ export function MessageComposer({
               </select>
             </div>
           )}
+          {open === 'time' && (
+            <div className="max-w-md space-y-2 pr-6">
+              <p className="text-xs text-slate-500">Pick a date and time (in your own time zone). Every member sees it in their own time zone.</p>
+              <input type="datetime-local" value={stampAt} onChange={(e) => setStampAt(e.target.value)} aria-label="Date and time"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none" />
+              <select value={stampStyle} onChange={(e) => setStampStyle(e.target.value)} aria-label="How it looks"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none">
+                <option value="F">Full: Tuesday, 22 December 2026 8:35 PM</option>
+                <option value="f">Short: 22 December 2026 8:35 PM</option>
+                <option value="D">Date only: 22 December 2026</option>
+                <option value="t">Time only: 8:35 PM</option>
+                <option value="R">Countdown: in 2 hours</option>
+              </select>
+              <button type="button" disabled={!stampAt || isNaN(new Date(stampAt).getTime())}
+                onClick={() => { insert(`<t:${Math.floor(new Date(stampAt).getTime() / 1000)}:${stampStyle}>`); setOpen(null); }}
+                className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50">Add to message</button>
+            </div>
+          )}
           {open === 'template' && (
             <div className="max-h-56 space-y-3 overflow-y-auto pr-6">
               {!templates.length && <p className="text-xs text-slate-500">No saved templates yet. Write a message and use “Save as template”.</p>}
@@ -287,7 +308,13 @@ export function MessageComposer({
 /** Rough preview of Discord markdown (bold, italic, underline, strike, headings, quotes, code, mentions). */
 export function discordPreview(text: string) {
   const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const stamp = (_m: string, n: string, st?: string) => {
+    const d = new Date(Number(n) * 1000);
+    const o: Record<string, Intl.DateTimeFormatOptions> = { F: { dateStyle: 'full', timeStyle: 'short' }, f: { dateStyle: 'long', timeStyle: 'short' }, D: { dateStyle: 'long' }, t: { timeStyle: 'short' }, d: { dateStyle: 'short' }, T: { timeStyle: 'medium' }, R: { dateStyle: 'medium', timeStyle: 'short' } };
+    return `<span style="background:rgba(255,255,255,.1);border-radius:3px;padding:0 3px">${isNaN(d.getTime()) ? '' : d.toLocaleString(undefined, o[st || 'f'] || o.f)}</span>`;
+  };
   const inline = (t: string) => esc(t)
+    .replace(/&lt;t:(\d{1,12})(?::([A-Za-z]))?&gt;/g, stamp)
     .replace(/`([^`]+)`/g, '<code style="background:#2b2d31;padding:0 4px;border-radius:4px">$1</code>')
     .replace(/\*\*\*(.+?)\*\*\*/g, '<b><i>$1</i></b>').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
     .replace(/__(.+?)__/g, '<u>$1</u>').replace(/(^|[^*])\*(?!\s)(.+?)\*/g, '$1<i>$2</i>').replace(/~~(.+?)~~/g, '<s>$1</s>')
