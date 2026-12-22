@@ -360,7 +360,7 @@ function LogsTab({ cfg, res, onSave }: any) {
   const [c, setC] = useState(cfg);
   return (
     <Card title="Server logs" right={<Toggle module="logs" moduleLabel="Server logs" on={c.enabled} onChange={(v) => setC({ ...c, enabled: v })} label={c.enabled ? 'On' : 'Off'} />} desc="Use a channel only staff can see.">
-      <div className="max-w-md"><Label t="Log channel"><Pick options={res.textChannels} value={c.channelId} onChange={(v) => setC({ ...c, channelId: v })} placeholder="Choose a channel" /></Label></div>
+      <p className="text-sm text-slate-600">{c.channelId ? <>Logs go to <b>#{res.textChannels.find((ch) => ch.id === c.channelId)?.name || 'unknown'}</b>.</> : 'No channel chosen yet.'} Change it in <b>Settings → Log channels</b>.</p>
       <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {LOG_EVENTS.map(([k, l]) => (
           <div key={k} className="rounded-xl border border-slate-200 p-3"><Toggle on={c.events[k]} onChange={(v) => setC({ ...c, events: { ...c.events, [k]: v } })} label={l} /></div>

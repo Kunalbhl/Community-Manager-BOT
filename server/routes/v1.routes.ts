@@ -451,6 +451,8 @@ router.post(`${tk}/rewards/wallet/adjust`, requireTenantAccess(), requirePermiss
 router.post(`${tk}/rewards/wallet/use`, requireTenantAccess(), requirePermission('community.manage'), Rewards.useHandler);
 router.post(`${tk}/rewards/wallet/tx/:txId/:action`, requireTenantAccess(), requirePermission('community.manage'), Rewards.decideHandler);
 router.post(`${tk}/rewards/evaluate`, requireTenantAccess(), requirePermission('settings.manage'), Rewards.evaluateHandler);
+router.get(`${tk}/log-channels`, requireTenantAccess(), requirePermission('settings.manage'), Toolkit.logChannelsHandler);
+router.put(`${tk}/log-channels`, requireTenantAccess(), requirePermission('settings.manage'), Toolkit.saveLogChannelsHandler);
 router.put(`${tk}/settings/:section`, requireTenantAccess(), requirePermission('settings.manage'), Toolkit.saveToolkitSectionHandler);
 router.post(`${tk}/tickets/panel`, requireTenantAccess(), requirePermission('settings.manage'), Toolkit.postTicketPanelHandler);
 router.get(`${tk}/tickets`, requireTenantAccess(), requirePermission('community.view'), Toolkit.listTicketsHandler);
