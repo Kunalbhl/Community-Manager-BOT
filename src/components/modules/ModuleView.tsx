@@ -243,7 +243,7 @@ export function ModuleView({ module, ctx }: { module: ModuleDef; ctx: ModuleCtx 
         <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">{module.title}</h1>
         <p className="text-sm text-slate-500">{module.desc}</p>
       </div>
-      <div role="tablist" aria-label={`${module.title} sections`} className="sticky top-0 z-10 -mx-1 flex gap-1 overflow-x-auto border-b border-slate-200 bg-[inherit] px-1 backdrop-blur">
+      <div role="tablist" aria-label={`${module.title} sections`} className="sticky top-0 z-10 -mx-1 flex gap-1 overflow-x-auto overflow-y-hidden border-b pb-px border-slate-200 bg-[inherit] px-1 backdrop-blur">
         {module.tabs.map((t) => (
           <button key={t.id} role="tab" aria-selected={t.id === current.id} onClick={() => setTab(t.id)}
             className={`-mb-px inline-flex shrink-0 items-center gap-2 border-b-2 px-3 py-2 text-sm font-semibold transition ${t.id === current.id ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-slate-500 hover:text-slate-900'}`}>
