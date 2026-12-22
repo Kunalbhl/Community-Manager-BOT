@@ -356,7 +356,7 @@ export const reviewRooms = {
 
   /** Every minute on the active bot: delete empty voice rooms and expired closed rooms. */
   async housekeeping() {
-    const rooms = await reviewRoomsRepository.list({ where: [{ field: 'status', operator: 'in', value: ['OPEN', 'CLOSED'] }] }).catch(() => [] as ReviewRoomDoc[]);
+    const rooms = await reviewRoomsRepository.listForSweep({ where: [{ field: 'status', operator: 'in', value: ['OPEN', 'CLOSED'] }] }).catch(() => [] as ReviewRoomDoc[]);
     for (const room of rooms) {
       try {
         const guild = await guildFor(room.communityId);

@@ -157,7 +157,7 @@ export const growthReports = {
 
   /** Every minute: send reports that are due (once per period, at the chosen day and hour). */
   async tick() {
-    const all = await settingsRepository.list({}).catch(() => [] as any[]);
+    const all = await settingsRepository.listForSweep({ where: [{ field: 'enabled', operator: '==', value: true }] }).catch(() => [] as any[]);
     for (const raw of all as any[]) {
       const s: ReportSettings = { ...DEFAULTS, ...raw };
       if (!s.enabled) continue;

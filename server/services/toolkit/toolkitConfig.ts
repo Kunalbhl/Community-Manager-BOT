@@ -371,9 +371,15 @@ export async function guildFor(communityId: string): Promise<any | null> {
   return client.guilds.cache.get(guildId) || (await client.guilds.fetch(guildId).catch(() => null));
 }
 
+/** Which community a server belongs to. It almost never changes, and this is asked for every message, so it is remembered for 10 minutes. */
+const guildCommunity = new Map<string, { id: string; at: number }>();
 export async function communityForGuild(guildId: string): Promise<string> {
+  const hit = guildCommunity.get(guildId);
+  if (hit && Date.now() - hit.at < 10 * 60_000) return hit.id;
   const list = await communitiesRepository.list({ where: [{ field: 'guildId', operator: '==', value: guildId }], limit: 1 });
-  return list[0]?.id || `comm_${guildId}`;
+  const id = list[0]?.id || `comm_${guildId}`;
+  guildCommunity.set(guildId, { id, at: Date.now() });
+  return id;
 }
 
 export const isSnowflake = (v: unknown): v is string => typeof v === 'string' && /^\d{15,21}$/.test(v);

@@ -240,7 +240,7 @@ export const wallet = {
 
   /** Every few minutes: remind approvers once, and close requests nobody answered in time. */
   async sweepPending() {
-    const pending: any[] = await walletTxRepository.list({ where: [{ field: 'kind', operator: '==', value: 'CLAIM' }, { field: 'status', operator: '==', value: 'PENDING' }] }).catch(() => []);
+    const pending: any[] = await walletTxRepository.listForSweep({ where: [{ field: 'kind', operator: '==', value: 'CLAIM' }, { field: 'status', operator: '==', value: 'PENDING' }] }).catch(() => []);
     const items = new Map<string, RewardItem | null>();
     for (const tx of pending) {
       let item = items.get(tx.itemId);

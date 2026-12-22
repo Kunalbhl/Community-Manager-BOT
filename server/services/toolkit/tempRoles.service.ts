@@ -65,7 +65,8 @@ export const tempRoles = {
   /** Background: end what ran out, delete old history. */
   async sweep() {
     const now = Date.now();
-    const due = await tempRolesRepository.list({ where: [{ field: 'status', operator: '==', value: 'ACTIVE' }, { field: 'expiresAt', operator: '<=', value: new Date(now).toISOString() }], limit: 200 } as any).catch(() => [] as TempRoleDoc[]);
+    // Only "nothing active" is remembered, so a role that becomes due later is never missed: the time check happens here, not in the query.
+    const due = (await tempRolesRepository.listForSweep({ where: [{ field: 'status', operator: '==', value: 'ACTIVE' }], limit: 500 } as any).catch(() => [] as TempRoleDoc[])).filter((r) => Date.parse(r.expiresAt) <= now);
     for (const r of due) {
       await this.end(r.communityId, r.id, 'time ran out').catch((e: any) => logger.warn(`[TempRoles] end failed: ${e?.message}`));
       const g: any = await guildFor(r.communityId).catch(() => null);

@@ -102,7 +102,7 @@ export const reviewReminders = {
   /** DM interviewer and applicant 60 and 10 minutes before each scheduled interview. */
   async sendInterviewReminders() {
     const now = Date.now();
-    const upcoming = await interviewsRepository.list({ where: [{ field: 'status', operator: '==', value: 'SCHEDULED' }] });
+    const upcoming = await interviewsRepository.listForSweep({ where: [{ field: 'status', operator: '==', value: 'SCHEDULED' }] });
     for (const iv of upcoming as any[]) {
       const start = Date.parse(iv.scheduledAt || '');
       if (!start || start < now) continue;

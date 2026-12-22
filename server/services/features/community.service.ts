@@ -468,7 +468,7 @@ export const giveaways = {
 
   /** Ends giveaways whose time is up. Runs every minute on the active bot. */
   async tick() {
-    const running = await giveawaysRepository.list({ where: [{ field: 'status', operator: '==', value: 'RUNNING' }] });
+    const running = await giveawaysRepository.listForSweep({ where: [{ field: 'status', operator: '==', value: 'RUNNING' }] });
     for (const g of running) {
       if (g.endsAt <= Date.now()) await this.end(g.id).catch((err) => logger.warn(`[Giveaways] end ${g.id} failed: ${err?.message}`));
     }
