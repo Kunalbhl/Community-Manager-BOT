@@ -85,8 +85,10 @@ const reactedOn = new Set<string>();
 const reactionDay = new Map<string, { day: string; n: number }>();
 
 /** Fixed bonus amounts: kept out of the dashboard on purpose so the XP stays balanced and easy to manage. */
-const BONUS = { qualityTiers: [[5, 20], [15, 40]] as [number, number][], firstOfDay: 10, streakPerDay: 3, streakMaxDays: 7, boosterPercent: 10 };
+const BONUS = { recruit: 50, helped: 20, verified: 50, birthday: 25, qualityTiers: [[5, 20], [15, 40]] as [number, number][], firstOfDay: 10, streakPerDay: 3, streakMaxDays: 7, boosterPercent: 10 };
 const qualityDone = new Set<string>();
+/** Remembers one-time awards so a bonus is never given twice (a recruit, a ticket, a verification). */
+const bonusLogRepository = new FirestoreRepository<{ id: string }>('xpBonusLog');
 const localDay = (tz: string, at = Date.now()) => new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(at);
 /** Boosters earn a little more from everything. */
 const boosted = (cfg: any, member: any, gain: number) => (cfg.bonuses?.boosters && member?.premiumSince ? Math.round(gain * (1 + BONUS.boosterPercent / 100)) : gain);
@@ -155,6 +157,28 @@ export const levels = {
     await this.grant(communityId, member, per, msg.channel, 'reaction');
   },
 
+  /**
+   * One-time XP outside chat (recruited someone, helped with a ticket, finished a step).
+   * `bonus` is the switch in Levels → Bonus XP; `onceKey` makes sure each thing pays only once. Fails quietly.
+   */
+  async award(communityId: string, userId: string, gain: number, bonus: string, onceKey: string) {
+    try {
+      const cfg = (await getFeatures(communityId)).levels;
+      if (!cfg.enabled || !(cfg.bonuses as any)?.[bonus] || !/^\d{15,22}$/.test(String(userId))) return false;
+      const id = `${communityId}_${onceKey}`;
+      if (await bonusLogRepository.getById(id).catch(() => null)) return false;
+      const { guildFor } = await import('../toolkit/toolkitConfig.js');
+      const guild = await guildFor(communityId);
+      const member = await guild?.members.fetch(userId).catch(() => null);
+      if (!member || member.user.bot || cfg.noXpRoleIds.some((r) => member.roles.cache.has(r))) return false;
+      await bonusLogRepository.create(id, { id } as any);
+      const where = (cfg.channelId && guild.channels.cache.get(cfg.channelId)) || guild.systemChannel || { id: '0', send: async () => undefined };
+      await this.grant(communityId, member, gain, where, 'bonus');
+      return true;
+    } catch (err: any) { logger.warn(`[Levels] bonus XP failed: ${err?.message}`); return false; }
+  },
+  BONUS,
+
   /** A post that gets many reactions earns its author a one-time bonus at each step. */
   async qualityBonus(communityId: string, cfg: any, msg: any) {
     const total = Array.from(msg.reactions?.cache?.values?.() || []).reduce((n: number, r: any) => n + (r.count || 0), 0);
@@ -169,7 +193,7 @@ export const levels = {
   },
 
   /** Adds XP to a member (messages, voice or reactions) and handles level-ups. `where` is the channel to announce in. */
-  async grant(communityId: string, member: any, gain: number, where: any, source: 'message' | 'voice' | 'reaction') {
+  async grant(communityId: string, member: any, gain: number, where: any, source: 'message' | 'voice' | 'reaction' | 'bonus') {
     const key = `${communityId}_${member.id}`;
     const doc = await memberLevelsRepository.getById(key).catch(() => null);
     if (source !== 'message') gain = boosted((await getFeatures(communityId)).levels, member, gain);

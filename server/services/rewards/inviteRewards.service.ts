@@ -216,8 +216,24 @@ export const inviteRewards = {
     return by;
   },
 
+  /** Recruiters earn a little XP for each new recruit (Levels → Bonus XP). Only recent recruits count, and each pays once. */
+  async recruitXp(communityId: string, onlyRecruiter?: string) {
+    try {
+      const { levels } = await import('../features/levels.service.js');
+      const recent = Date.now() - 3 * 86_400_000;
+      for (const r of (await this.records(communityId)) as any[]) {
+        const rid = r.recruiterDiscordUserId;
+        if (!rid || r.leftAt || (onlyRecruiter && rid !== onlyRecruiter)) continue;
+        const at = Date.parse(r.createdAt || r.joinedAt || '') || 0;
+        if (at < recent) continue;
+        await levels.award(communityId, rid, levels.BONUS.recruit, 'recruiting', `recruit_${r.id}`);
+      }
+    } catch { /* never blocks rewards */ }
+  },
+
   /** Checks every rule for one server and gives what is due. Safe to run any time; it never gives twice. */
   async evaluate(communityId: string, onlyRecruiter?: string) {
+    void this.recruitXp(communityId, onlyRecruiter);
     const all = await this.listRules(communityId);
     // Limited-time rewards switch themselves off when their date has passed.
     for (const r of all) if (r.enabled && r.activeUntil && Date.parse(r.activeUntil) <= Date.now()) { r.enabled = false; await rewardRulesRepository.update(r.id, { enabled: false, endedAt: nowIso(), updatedAt: nowIso() } as any).catch(() => undefined); }

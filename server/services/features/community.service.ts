@@ -97,6 +97,7 @@ export const birthdays = {
     if (!(month >= 1 && month <= 12) || !(day >= 1 && day <= MONTH_DAYS[month - 1])) throw new Error('That date does not exist.');
     const id = `${communityId}_${userId}`;
     const exists = await birthdaysRepository.getById(id).catch(() => null);
+    void import('./levels.service.js').then(({ levels }) => levels.award(communityId, userId, levels.BONUS.birthday, 'steps', `birthday_${userId}`));
     if (exists) return birthdaysRepository.update(id, { day, month, username } as any);
     return birthdaysRepository.create(id, { id, communityId, userId, username, day, month } as any);
   },
@@ -219,6 +220,7 @@ export const verification = {
     try {
       await member.roles.add(cfg.roleId, 'Verified');
       if (cfg.removeRoleId) await member.roles.remove(cfg.removeRoleId, 'Verified').catch(() => undefined);
+      void import('./levels.service.js').then(({ levels }) => levels.award(communityId, member.id, levels.BONUS.verified, 'steps', `verify_${member.id}`));
       return '✅ You are verified. Welcome!';
     } catch {
       return '⚠️ I could not give you the role. Please tell the staff (the bot’s role must be above the verified role).';
