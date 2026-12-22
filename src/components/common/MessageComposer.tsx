@@ -230,11 +230,18 @@ export function MessageComposer({
                 className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none" />
               <select value={stampStyle} onChange={(e) => setStampStyle(e.target.value)} aria-label="How it looks"
                 className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none">
-                <option value="F">Full: Tuesday, 22 December 2026 8:35 PM</option>
-                <option value="f">Short: 22 December 2026 8:35 PM</option>
-                <option value="D">Date only: 22 December 2026</option>
-                <option value="t">Time only: 8:35 PM</option>
-                <option value="R">Countdown: in 2 hours</option>
+                {(() => {
+                const d = stampAt ? new Date(stampAt) : new Date();
+                const ok = !isNaN(d.getTime());
+                const L = (o: Intl.DateTimeFormatOptions) => (ok ? d.toLocaleString(undefined, o) : '');
+                return <>
+                  <option value="F">Full: {L({ dateStyle: 'full', timeStyle: 'short' })}</option>
+                  <option value="f">Short: {L({ dateStyle: 'long', timeStyle: 'short' })}</option>
+                  <option value="D">Date only: {L({ dateStyle: 'long' })}</option>
+                  <option value="t">Time only: {L({ timeStyle: 'short' })}</option>
+                  <option value="R">Countdown: “in 2 hours” (live)</option>
+                </>;
+              })()}
               </select>
               <button type="button" disabled={!stampAt || isNaN(new Date(stampAt).getTime())}
                 onClick={() => { insert(`<t:${Math.floor(new Date(stampAt).getTime() / 1000)}:${stampStyle}>`); setOpen(null); }}
@@ -284,6 +291,17 @@ export function MessageComposer({
       )}
       <textarea ref={ref} rows={rows} value={display} placeholder={placeholder}
         onChange={(e) => commit(e.target.value)} className="block w-full resize-y rounded-b-xl border-0 bg-transparent px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-0" />
+      {(() => {
+        const stamps = Array.from(value.matchAll(/<t:(\d{1,12})(?::([A-Za-z]))?>/g));
+        if (!stamps.length) return null;
+        const fmt: Record<string, Intl.DateTimeFormatOptions> = { F: { dateStyle: 'full', timeStyle: 'short' }, f: { dateStyle: 'long', timeStyle: 'short' }, D: { dateStyle: 'long' }, t: { timeStyle: 'short' }, R: { dateStyle: 'medium', timeStyle: 'short' } };
+        return (
+          <div className="space-y-0.5 border-t border-slate-200 bg-indigo-50/60 px-3 py-2 text-xs text-indigo-900">
+            <div className="font-semibold">🕒 Date &amp; time in this message (shown to each member in their own time zone)</div>
+            {stamps.slice(0, 5).map((m, i) => <div key={i}>• In your time zone: {new Date(Number(m[1]) * 1000).toLocaleString(undefined, fmt[m[2] || 'f'] || fmt.f)}{m[2] === 'R' ? ' (members see a live countdown)' : ''}</div>)}
+          </div>
+        );
+      })()}
       {!!vars?.length && (
         <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-200 px-3 py-2">
           <span className="text-xs font-semibold text-slate-500">Insert:</span>
