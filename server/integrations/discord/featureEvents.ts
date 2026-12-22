@@ -183,5 +183,10 @@ export function attachFeatureHandlers(client: Client) {
     await starboard.onReaction(await communityOf(guild.id), reaction, user);
   }));
 
+  client.on(Events.MessageReactionAdd, (reaction: any, user: any) => safe('reaction xp', async () => {
+    if (user.bot || !reaction.message?.guild) return;
+    await levels.onReaction(await communityOf(reaction.message.guild.id), reaction, user);
+  }));
+
   logger.info('[Features] Levels, logs, starboard and custom commands are listening.');
 }

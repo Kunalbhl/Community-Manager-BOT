@@ -133,6 +133,14 @@ function LevelsTab({ api, cfg, res, onSave }: any) {
               </div>
               <p className="mt-2 text-xs text-slate-500">The server’s AFK channel and channels in “No XP in channels” never give voice XP.</p>
             </div>
+            <div className="rounded-xl border border-slate-200 p-4 md:col-span-3">
+              <div className="font-semibold text-slate-900">Reaction XP</div>
+              <p className="text-xs text-slate-500">A small amount of XP when a member reacts with an emoji to someone else’s message, picture or post. Your own messages and bots’ messages don’t count, and each message gives XP only once per person.</p>
+              <div className="mt-3 grid gap-3 md:grid-cols-3">
+                <Label t="XP per reaction (0 = off)"><input type="number" min={0} max={50} className={input} value={c.reactionXp || 0} onChange={(e) => setC({ ...c, reactionXp: Number(e.target.value) })} /></Label>
+                <Label t="Most reactions that count per day"><input type="number" min={1} max={500} className={input} value={c.reactionDailyLimit || 20} onChange={(e) => setC({ ...c, reactionDailyLimit: Number(e.target.value) })} /></Label>
+              </div>
+            </div>
           </div>
         </Card>
         <Card title="Reward roles" desc="Given automatically when a member reaches the level."
