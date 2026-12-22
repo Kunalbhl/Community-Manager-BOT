@@ -15,7 +15,7 @@ export function AiNotice({ communityId, what }: { communityId: string; what: str
   if (!st || st.available) return null;
   return (
     <div className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800" role="status">
-      {what} is on hold: the AI helper is {st.reason === 'no-key' ? 'not set up yet' : 'not available right now'}. Everything else works as normal, and it comes back by itself once the AI helper is available again.
+      {what} is on hold: the AI helper is {({ 'no-key': 'not set up yet', 'out-of-credit': 'out of free quota or credit for now', 'bad-key': 'refusing the saved AI key (it may be wrong or expired)', unreachable: 'not answering right now' } as Record<string, string>)[st.reason] || 'not available right now'}. Everything else works as normal, and it comes back by itself once the AI helper is available again.
     </div>
   );
 }
