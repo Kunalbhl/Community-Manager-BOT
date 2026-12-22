@@ -77,6 +77,10 @@ async function flushVoice(communityId: string) {
   }
 }
 
+/** Reactions already rewarded (per member and message), and each member's rewarded reactions today. Kept in memory; a restart only resets the day's count. */
+const reactedOn = new Set<string>();
+const reactionDay = new Map<string, { day: string; n: number }>();
+
 export const levels = {
   async onMessage(communityId: string, message: any) {
     const cfg = (await getFeatures(communityId)).levels;
@@ -101,8 +105,34 @@ export const levels = {
     if (after > before) await this.onLevelUp(communityId, message, after).catch((err) => logger.warn(`[Levels] level-up failed: ${err?.message}`));
   },
 
-  /** Adds XP to a member (messages or voice) and handles level-ups. `where` is the channel to announce in. */
-  async grant(communityId: string, member: any, gain: number, where: any, source: 'message' | 'voice') {
+  /**
+   * Small XP for reacting with an emoji to someone else's message, picture or post.
+   * Guards against farming: not your own messages or bots', once per message, a daily limit, and the usual No-XP channels and roles.
+   */
+  async onReaction(communityId: string, reaction: any, user: any) {
+    const cfg = (await getFeatures(communityId)).levels;
+    const per = Number(cfg.reactionXp) || 0;
+    if (!cfg.enabled || per <= 0 || user.bot) return;
+    const msg = reaction.message?.partial ? await reaction.message.fetch().catch(() => null) : reaction.message;
+    if (!msg?.guild || !msg.author || msg.author.bot || msg.author.id === user.id) return;
+    if (cfg.noXpChannelIds.includes(msg.channel.id) || cfg.noXpChannelIds.includes(msg.channel.parentId)) return;
+    const seenKey = `${user.id}:${msg.id}`;
+    if (reactedOn.has(seenKey)) return;
+    const day = new Date().toISOString().slice(0, 10);
+    const dk = `${communityId}_${user.id}`;
+    const used = reactionDay.get(dk);
+    const count = used?.day === day ? used.n : 0;
+    if (count >= (Number(cfg.reactionDailyLimit) || 20)) return;
+    const member = await msg.guild.members.fetch(user.id).catch(() => null);
+    if (!member || cfg.noXpRoleIds.some((r) => member.roles.cache.has(r))) return;
+    reactedOn.add(seenKey);
+    if (reactedOn.size > 20000) reactedOn.delete(reactedOn.values().next().value as string);
+    reactionDay.set(dk, { day, n: count + 1 });
+    await this.grant(communityId, member, per, msg.channel, 'reaction');
+  },
+
+  /** Adds XP to a member (messages, voice or reactions) and handles level-ups. `where` is the channel to announce in. */
+  async grant(communityId: string, member: any, gain: number, where: any, source: 'message' | 'voice' | 'reaction') {
     const key = `${communityId}_${member.id}`;
     const doc = await memberLevelsRepository.getById(key).catch(() => null);
     const before = doc ? levelFromXp(doc.xp).level : 0;
