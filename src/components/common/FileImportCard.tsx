@@ -49,11 +49,22 @@ export function FileImportCard({ columns, requiredKey, fillKeys, onTemplate, sen
       if (!objs.length) throw new Error('The file has no rows to import.');
       const all: ImportResult[] = [];
       setProgress({ done: 0, total: objs.length });
-      for (let i = 0; i < objs.length; i += 50) {
-        all.push(...await send(objs.slice(i, i + 50), mode));
-        setProgress({ done: Math.min(objs.length, i + 50), total: objs.length });
+      try {
+        for (let i = 0; i < objs.length; i += 20) {
+          const part = objs.slice(i, i + 20);
+          let got: ImportResult[] | null = null;
+          // A busy server answers with an error but may still finish: asking again is safe (existing rows are skipped or just updated).
+          for (let tryNo = 0; tryNo < 3 && !got; tryNo++) {
+            try { got = await send(part, mode); } catch (e) { if (tryNo === 2) throw e; await new Promise((r) => setTimeout(r, 3000)); }
+          }
+          all.push(...(got || []));
+          setProgress({ done: Math.min(objs.length, i + 20), total: objs.length });
+        }
+        setResults(all); setDone(summarize(all));
+      } catch (e: any) {
+        if (all.length) { setResults(all); setDone(summarize(all)); }
+        throw new Error(`${e.message} ${all.length ? `Stopped after ${all.length} rows. Upload the same file again to carry on: rows already imported are skipped.` : ''}`.trim());
       }
-      setResults(all); setDone(summarize(all));
     } catch (e: any) { setErr(e.message); }
     finally { setTimeout(() => setProgress(null), 1500); if (fileRef.current) fileRef.current.value = ''; }
   };

@@ -990,10 +990,18 @@ export async function importCodesHandler(req: Request, res: Response) {
     const guild: any = await guildFor(communityId);
     const results: { row: number; code: string; result: 'created' | 'updated' | 'skipped' | 'error'; message?: string }[] = [];
     const touched = new Set<string>();
-    for (const [i, r] of rows.entries()) {
+    // Read the "invites before the bot" credits once, not once per row (that made big files time out).
+    const openingSums = new Map<string, number>();
+    if (rows.some((r) => r.totalUses !== undefined && r.totalUses !== '')) {
+      const { inviteCreditsRepository } = await import('../services/rewards/inviteRewards.service.js');
+      for (const c of (await inviteCreditsRepository.list({ where: [{ field: 'communityId', operator: '==', value: communityId }] })) as any[]) {
+        if (c.openingFor) openingSums.set(c.openingFor, (openingSums.get(c.openingFor) || 0) + (c.delta || 0));
+      }
+    }
+    const work = async (r: any, i: number) => {
       const rowNo = Number(r.__row) || i + 2;
       const code = String(r.code || '').trim().toUpperCase();
-      if (!code) continue; // a member row from the template with no code filled in
+      if (!code) return; // a member row from the template with no code filled in
       try {
         if (!CODE_RE.test(code)) throw new Error('Invalid code (letters, numbers, - and _, 2–32 characters).');
         let discordId = String(r.recruiterDiscordId || '').trim();
@@ -1012,11 +1020,11 @@ export async function importCodesHandler(req: Request, res: Response) {
         };
         const existing = byCode.get(code);
         if (existing) {
-          if (mode === 'skip') { results.push({ row: rowNo, code, result: 'skipped', message: 'Already exists' }); continue; }
+          if (mode === 'skip') { results.push({ row: rowNo, code, result: 'skipped', message: 'Already exists' }); return; }
           await codes.update(existing.id, data);
           await codeLog(communityId, existing.id, code, 'IMPORTED', 'import', 'Updated from file');
           if (r.totalUses !== undefined && r.totalUses !== '' && !isNaN(Number(r.totalUses))) {
-            const d = await openingCount(communityId, code, discordId, Math.max(0, Math.round(Number(r.totalUses))), existing.id, existing.totalUses || 0);
+            const d = await openingCount(communityId, code, discordId, Math.max(0, Math.round(Number(r.totalUses))), existing.id, existing.totalUses || 0, false, openingSums);
             if (d) { touched.add(discordId); }
           }
           results.push({ row: rowNo, code, result: 'updated' });
@@ -1024,13 +1032,16 @@ export async function importCodesHandler(req: Request, res: Response) {
           const doc = await codes.create({ communityId, code, totalUses: Math.max(0, Number(r.totalUses) || 0), source: 'IMPORT', createdAt: nowIso(), ...data });
           byCode.set(code, doc);
           await codeLog(communityId, doc.id, code, 'IMPORTED', 'import', 'Created from file');
-          if (Number(r.totalUses) > 0) { await openingCount(communityId, code, discordId, Math.round(Number(r.totalUses)), doc.id, Math.round(Number(r.totalUses)), true); touched.add(discordId); }
+          if (Number(r.totalUses) > 0) { await openingCount(communityId, code, discordId, Math.round(Number(r.totalUses)), doc.id, Math.round(Number(r.totalUses)), true, openingSums); touched.add(discordId); }
           results.push({ row: rowNo, code, result: 'created' });
         }
       } catch (e: any) {
         results.push({ row: rowNo, code, result: 'error', message: e.message });
       }
-    }
+    };
+    // A few rows at a time: each row waits on Discord and the database, so this is much faster than one by one.
+    for (let i = 0; i < rows.length; i += 5) await Promise.all(rows.slice(i, i + 5).map((r, j) => work(r, i + j)));
+    results.sort((a, b) => a.row - b.row);
     // Invites made before the bot count towards invite rewards, so reward roles apply straight away.
     if (touched.size) {
       const { inviteRewards } = await import('../services/rewards/inviteRewards.service.js');
@@ -1041,13 +1052,15 @@ export async function importCodesHandler(req: Request, res: Response) {
 }
 
 /** Keeps one "opening count" credit per code, so earlier invites carry on into the reward count. */
-async function openingCount(communityId: string, code: string, recruiterId: string, total: number, codeId: string, _current: number, created = false): Promise<number> {
+async function openingCount(communityId: string, code: string, recruiterId: string, total: number, codeId: string, _current: number, created = false, sums?: Map<string, number>): Promise<number> {
   const { inviteCreditsRepository } = await import('../services/rewards/inviteRewards.service.js');
   const { codes } = await codeRepos();
-  const mine: any[] = (await inviteCreditsRepository.list({ where: [{ field: 'communityId', operator: '==', value: communityId }] })).filter((c: any) => c.openingFor === code);
-  const have = mine.reduce((n, c) => n + (c.delta || 0), 0);
+  const have = sums
+    ? (sums.get(code) || 0)
+    : (await inviteCreditsRepository.list({ where: [{ field: 'communityId', operator: '==', value: communityId }] })).filter((c: any) => c.openingFor === code).reduce((n: number, c: any) => n + (c.delta || 0), 0);
   const delta = total - have;
   if (!delta) return 0;
+  sums?.set(code, have + delta);
   await inviteCreditsRepository.create({ communityId, recruiterId, delta, note: `Invites before the bot (code ${code})`, by: 'import', openingFor: code, createdAt: nowIso() } as any);
   if (!created) { const cur: any = await codes.getById(codeId).catch(() => null); await codes.update(codeId, { totalUses: Math.max(0, (cur?.totalUses || 0) + delta), updatedAt: nowIso() }); }
   return delta;
