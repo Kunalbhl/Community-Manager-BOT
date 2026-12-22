@@ -1,6 +1,7 @@
 const SuggestionsView = lazy(() => import('../views/community/SuggestionsView.js').then((m) => ({ default: m.SuggestionsView })));
 const EmbedKitView = lazy(() => import('../views/community/EmbedKitView.js').then((m) => ({ default: m.EmbedKitView })));
 const ProtectionView = lazy(() => import('../views/community/ProtectionView.js').then((m) => ({ default: m.ProtectionView })));
+const LogChannelsView = lazy(() => import('../views/community/LogChannelsView.js').then((m) => ({ default: m.LogChannelsView })));
 const MemberImportView = lazy(() => import('../views/community/MemberImportView.js').then((m) => ({ default: m.MemberImportView })));
 const RosterView = lazy(() => import('../views/community/RosterView.js').then((m) => ({ default: m.RosterView })));
 const LanguagesView = lazy(() => import('../views/community/LanguagesView.js').then((m) => ({ default: m.LanguagesView })));
@@ -141,6 +142,7 @@ export const MODULES: Record<string, ModuleDef> = {
       { id: 'health', label: 'System health', icon: Archive, hint: 'See that the bot\'s automatic jobs are running, and what went wrong if one is not.', render: (c) => <HealthView communityId={c.communityId} /> },
       { id: 'serverkit', label: 'Templates & backup', icon: Archive, hint: 'Build a whole server from a template or one sentence, and keep backups you can restore.', render: (c) => <ServerKitView communityId={c.communityId} /> },
       { id: 'member-import', label: 'Move from another bot', icon: Archive, hint: 'Bring each member’s current XP, level and reward balance from your old bot, so nothing starts from zero.', render: (c) => <MemberImportView communityId={c.communityId} /> },
+      { id: 'log-channels', label: 'Log channels', icon: ScrollText, hint: 'Choose where every log and report goes, in one place.', render: (c) => <LogChannelsView communityId={c.communityId} /> },
       { id: 'integrations', label: 'Integrations', icon: Plug, hint: 'Services connected to the bot.', render: (c) => <ConnectionCenterView communityId={c.communityId} /> },
       { id: 'notifications', label: 'Notifications', icon: Bell, hint: 'Where staff alerts are sent.', render: (c) => <CommunitySettingsView communityId={c.communityId} currentRole={c.currentRole} only="notifications" /> },
       { id: 'activity', label: 'Activity log', icon: ScrollText, hint: 'Who changed what on this server, and what the bot did. Kept 30 days.', render: (c) => <ActivityLogView communityId={c.communityId} /> },

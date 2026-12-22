@@ -1491,3 +1491,35 @@ export async function jobHealthHandler(_req: Request, res: Response) {
 export async function aiStatusHandler(_req: Request, res: Response) {
   try { const { aiStatus } = await import('../services/ai/geminiProvider.js'); ok(res, await aiStatus()); } catch (err) { fail(res, err); }
 }
+
+/**
+ * Every log / report channel in one place (Settings -> Log channels). Each value is written to the setting the
+ * feature already reads, and nothing else in that feature's settings is touched.
+ */
+export async function logChannelsHandler(req: Request, res: Response) {
+  try {
+    const { communityId } = req.params;
+    const [t, f] = await Promise.all([getToolkit(communityId), (await import('../services/features/featuresConfig.js')).getFeatures(communityId, true)]);
+    ok(res, { serverLogs: f.logs.channelId || '', serverLogsEnabled: f.logs.enabled, tickets: t.tickets.logChannelId || '', recruitment: t.recruitment.logChannelId || '', automod: t.automod.logChannelId || '' });
+  } catch (err) { fail(res, err); }
+}
+
+export async function saveLogChannelsHandler(req: Request, res: Response) {
+  try {
+    const { communityId } = req.params;
+    const b = req.body || {};
+    const pick = (v: unknown) => (v === '' ? '' : isSnowflake(v) ? String(v) : undefined);
+    const t = await getToolkit(communityId);
+    const patch: any = {};
+    if (pick(b.tickets) !== undefined) patch.tickets = { ...t.tickets, logChannelId: pick(b.tickets) || undefined };
+    if (pick(b.recruitment) !== undefined) patch.recruitment = { ...t.recruitment, logChannelId: pick(b.recruitment) || undefined };
+    if (pick(b.automod) !== undefined) patch.automod = { ...t.automod, logChannelId: pick(b.automod) || undefined };
+    if (Object.keys(patch).length) await saveToolkit(communityId, patch);
+    if (pick(b.serverLogs) !== undefined) {
+      const { getFeatures, saveFeatures } = await import('../services/features/featuresConfig.js');
+      const f = await getFeatures(communityId, true);
+      await saveFeatures(communityId, { logs: { ...f.logs, channelId: pick(b.serverLogs) || undefined } });
+    }
+    await logChannelsHandler(req, res);
+  } catch (err) { fail(res, err); }
+}
