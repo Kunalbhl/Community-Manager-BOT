@@ -72,13 +72,6 @@ export class EventDiscordService {
     if (!guildId) {
       return { status: 'BOT_NOT_CONNECTED' };
     }
-    const botRolePosition = 10; // Mock bot role check
-    const targetRolePosition = 5;
-
-    if (botRolePosition < targetRolePosition) {
-      return { status: 'DISCORD_LIMITATION' };
-    }
-
     try {
       const { eventExtras } = await import('./eventExtras.service.js');
       const discordEventId = await eventExtras.syncDiscordEvent(communityId, event);
