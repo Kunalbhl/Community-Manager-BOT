@@ -67,10 +67,6 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
               <span className="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-semibold text-indigo-700">
                 Commercial Launch Ready
               </span>
-              <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700">
-                <CheckCircle2 className="h-3 w-3" />
-                Zero Fake Data Strict Mode
-              </span>
             </div>
             <h1 className="mt-2 text-xl font-bold tracking-tight text-slate-900">
               Community Manager Overview

@@ -91,7 +91,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
         return {
           iconBg: 'bg-slate-100 text-slate-600',
           badge: 'bg-slate-100 text-slate-700 border-slate-200',
-          badgeText: 'Zero Fake Data Mode',
+          badgeText: 'Not enough data yet',
         };
       case 'no-data':
       default:
