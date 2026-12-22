@@ -161,17 +161,18 @@ export const verification = {
     const out: string[] = [];
     const user = member.user || {};
     if (user.bot) out.push('Bots can’t be verified.');
-    if (k.minAccountAgeDays > 0) {
-      const ageDays = (Date.now() - (user.createdTimestamp || Date.now())) / 86_400_000;
-      if (ageDays < k.minAccountAgeDays) out.push(`Your Discord account is too new. It must be at least ${k.minAccountAgeDays} day${k.minAccountAgeDays === 1 ? '' : 's'} old (yours is ${Math.floor(ageDays)}).`);
-    }
-    if (k.requireAvatar && !user.avatar) out.push('Please set a profile picture on your Discord account.');
     if (k.requireNickname && !member.nickname) out.push('Please set your server nickname first (right-click yourself, then Edit Server Profile). Use your in-game name.');
     if (Array.isArray(k.requiredRoleIds) && k.requiredRoleIds.length) {
       const missing = k.requiredRoleIds.filter((id: string) => !member.roles.cache.has(id));
       if (missing.length) out.push(`You are missing a required role: ${missing.map((id: string) => `**${member.guild.roles.cache.get(id)?.name || 'role'}**`).join(', ')}.`);
     }
     if (k.blockSuspicious !== false) {
+      try { // the same account checks as the Fake-account guard (account age, profile picture, random name): one set of rules
+        const { getToolkit } = await import('../toolkit/toolkitConfig.js');
+        const { automod } = await import('../toolkit/automod.service.js');
+        const alts: any = (await getToolkit(communityId)).automod.alts;
+        if (alts?.enabled) { const signs = automod.altSigns(member, alts); if (signs.length >= alts.minSigns) out.push(`Your account looks new or incomplete (${signs.join('; ').toLowerCase()}). Please fix it or contact the staff.`); }
+      } catch { /* optional */ }
       let flagged = false;
       try { flagged = !!user.flags?.has?.('Spammer') || !!user.flags?.has?.('Quarantined'); } catch { /* flags unavailable */ }
       if (flagged) out.push('Discord has marked your account as suspicious, so it can’t be verified automatically. Please contact the staff.');

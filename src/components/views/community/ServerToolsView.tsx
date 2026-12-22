@@ -885,11 +885,9 @@ function RecruitTab({ api, cfg, rooms, res, onSave, onSaveRooms, goRooms, commun
       {sub === 'channels' && (
         <div className="space-y-6">
       <div className="grid gap-6 2xl:grid-cols-2">
-        <Card title="Where things happen">
+        <Card title="Where things happen" desc="Open or close applications, and ask for a recruiter code, in Recruitment → Settings.">
           <div className="space-y-4">
             <div className="flex flex-wrap gap-6">
-              <Toggle on={c.applyEnabled} onChange={(v) => setC({ ...c, applyEnabled: v })} label="Applications open" />
-              <Toggle on={c.askRecruiterCode} onChange={(v) => setC({ ...c, askRecruiterCode: v })} label="Ask for a recruiter code" />
               <Toggle on={c.dmOnReceived} onChange={(v) => setC({ ...c, dmOnReceived: v })} label="DM applicant when received" />
             </div>
             {(!c.reviewChannelId || !c.logChannelId) && (
@@ -1530,8 +1528,7 @@ function AutoModTab({ cfg, res, onSave }: { cfg: any; res: Resources; onSave: (v
             <select className={`${input} !w-auto`} value={raid.action} onChange={(e) => setRaid({ action: e.target.value })}><option value="ALERT">only warn the staff (log message)</option><option value="KICK_NEW">remove those new members</option><option value="LOCKDOWN">lock the server so nobody can write</option></select>
             {raid.action === 'LOCKDOWN' && <>for <input type="number" min={1} className={`${input} !w-20`} value={raid.lockMinutes} onChange={(e) => setRaid({ lockMinutes: num(e.target.value) })} /> minutes</>}
           </div>
-          <div className="flex flex-wrap items-center gap-2 text-sm text-slate-700">Also, accounts younger than <input type="number" min={0} className={`${input} !w-20`} value={raid.minAccountAgeDays} onChange={(e) => setRaid({ minAccountAgeDays: num(e.target.value) })} /> days (0 = don’t check) get
-            <select className={`${input} !w-auto`} value={raid.youngAction} onChange={(e) => setRaid({ youngAction: e.target.value })}><option value="KICK">removed</option><option value="TIMEOUT">timed out for 1 day</option></select></div>
+          <p className="text-xs text-slate-500">Brand-new or fake-looking accounts are handled by the Fake-account guard (Scams &amp; fake accounts), so the same rule is not set twice.</p>
           <p className="text-xs text-slate-500">A lock is lifted with <b>/unlock</b> or by itself when the time ends. The bot remembers what each channel allowed before, so nothing is lost.</p>
         </div>}
       </Card>

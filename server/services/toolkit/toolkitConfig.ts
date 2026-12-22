@@ -306,7 +306,7 @@ export async function getToolkit(communityId: string): Promise<ToolkitConfig> {
   // Configs saved before features started switched off keep behaving exactly as they did: the old on-by-default
   // values apply to anything they never changed, and recruitment counts as on only if it was actually set up.
   const d = (saved as any).defaultsVersion >= 2 ? fresh : legacyDefaults(fresh, saved);
-  return {
+  const out: any = {
     ...d,
     ...saved,
     tickets: { ...d.tickets, ...(saved.tickets || {}) },
@@ -317,6 +317,14 @@ export async function getToolkit(communityId: string): Promise<ToolkitConfig> {
     reviewRooms: { ...d.reviewRooms, ...(saved.reviewRooms || {}) },
     recruitment: { ...d.recruitment, ...((saved as any).recruitment || {}), messages: (() => { const m = { ...d.recruitment.messages, ...((saved as any).recruitment?.messages || {}) }; if (m.panelText === OLD_PANEL_TEXT) m.panelText = d.recruitment.messages.panelText; return m; })(), screening: { ...d.recruitment.screening, ...((saved as any).recruitment?.screening || {}) }, interview: { ...d.recruitment.interview, ...((saved as any).recruitment?.interview || {}) } },
   };
+  // One place for "is this account fake?": the Fake-account guard. An older "young accounts" rule inside Raid
+  // protection becomes the same rule there, so nothing a server relied on stops working.
+  const am: any = out.automod;
+  if (am?.raid?.minAccountAgeDays > 0 && !am.alts?.enabled) {
+    am.alts = { ...(am.alts || {}), enabled: true, youngDays: am.raid.minAccountAgeDays, minSigns: 1, action: am.raid.youngAction === 'TIMEOUT' ? 'TIMEOUT' : 'KICK', timeoutHours: 24, checkAvatar: false, checkName: false };
+  }
+  if (am?.raid) { am.raid.minAccountAgeDays = 0; }
+  return out as ToolkitConfig;
 }
 
 function legacyDefaults(d: ToolkitConfig, saved: any): ToolkitConfig {
