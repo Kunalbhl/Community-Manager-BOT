@@ -896,6 +896,8 @@ export async function createCodeHandler(req: Request, res: Response) {
     if (!CODE_RE.test(code)) throw new Error('Codes can use letters, numbers, - and _ (2–32 characters).');
     const all = await codes.listForTenant(communityId);
     if (all.some((c: any) => c.code === code)) throw new Error(`The code ${code} already exists.`);
+    const has = all.find((c: any) => (c.recruiterDiscordId || c.recruiterUserId) === b.recruiterDiscordId);
+    if (has) throw new Error(`This recruiter already has the code ${has.code}. Each recruiter gets one code: change that one instead.`);
     const doc = await codes.create({
       communityId, code, recruiterUserId: b.recruiterDiscordId, recruiterDiscordId: b.recruiterDiscordId, recruiterName: String(b.recruiterName || '').slice(0, 64),
       status: 'ACTIVE', isActive: true, totalUses: 0, usesRemaining: b.maxUses ? Math.max(1, Number(b.maxUses)) : undefined,
@@ -984,9 +986,18 @@ export async function importCodesHandler(req: Request, res: Response) {
     const { communityId } = req.params;
     const rows: any[] = Array.isArray(req.body?.rows) ? req.body.rows.slice(0, 200) : [];
     const mode = req.body?.mode === 'update' ? 'update' : 'skip';
+    // One import at a time per server: a retried or repeated upload must not run beside the first one and make a second code.
+    const prev = importLocks.get(communityId) || Promise.resolve();
+    let release!: () => void;
+    importLocks.set(communityId, new Promise<void>((r) => { release = r; }));
+    await prev.catch(() => undefined);
+    try {
     const { codes } = await codeRepos();
     const all: any[] = await codes.listForTenant(communityId);
     const byCode = new Map(all.map((c) => [c.code, c]));
+    // Each recruiter has one code: remember who already has one.
+    const byRecruiter = new Map<string, any>();
+    for (const c of all) { const k = c.recruiterDiscordId || c.recruiterUserId; if (k && !byRecruiter.has(k)) byRecruiter.set(k, c); }
     const guild: any = await guildFor(communityId);
     const results: { row: number; code: string; result: 'created' | 'updated' | 'skipped' | 'error'; message?: string }[] = [];
     const touched = new Set<string>();
@@ -1019,6 +1030,9 @@ export async function importCodesHandler(req: Request, res: Response) {
           notes: String(r.notes || '').slice(0, 300), updatedAt: nowIso(),
         };
         const existing = byCode.get(code);
+        const theirs = byRecruiter.get(discordId);
+        if (!existing && theirs) { results.push({ row: rowNo, code, result: 'skipped', message: `Already has the code ${theirs.code} (one code per recruiter)` }); return; }
+        if (existing && (existing.recruiterDiscordId || existing.recruiterUserId) !== discordId && mode === 'update') { results.push({ row: rowNo, code, result: 'error', message: 'This code belongs to another recruiter.' }); return; }
         if (existing) {
           if (mode === 'skip') { results.push({ row: rowNo, code, result: 'skipped', message: 'Already exists' }); return; }
           await codes.update(existing.id, data);
@@ -1029,7 +1043,8 @@ export async function importCodesHandler(req: Request, res: Response) {
           }
           results.push({ row: rowNo, code, result: 'updated' });
         } else {
-          const doc = await codes.create({ communityId, code, totalUses: Math.max(0, Number(r.totalUses) || 0), source: 'IMPORT', createdAt: nowIso(), ...data });
+          byRecruiter.set(discordId, { code }); // claimed before any waiting, so two rows for one person cannot both create
+          const doc = await codes.create({ communityId, code, totalUses: Math.max(0, Number(r.totalUses) || 0), source: 'IMPORT', createdAt: nowIso(), ...data }).catch((e: any) => { byRecruiter.delete(discordId); throw e; });
           byCode.set(code, doc);
           await codeLog(communityId, doc.id, code, 'IMPORTED', 'import', 'Created from file');
           if (Number(r.totalUses) > 0) { await openingCount(communityId, code, discordId, Math.round(Number(r.totalUses)), doc.id, Math.round(Number(r.totalUses)), true, openingSums); touched.add(discordId); }
@@ -1048,8 +1063,10 @@ export async function importCodesHandler(req: Request, res: Response) {
       for (const id of touched) await inviteRewards.evaluate(communityId, id).catch(() => undefined);
     }
     ok(res, results);
+    } finally { release(); }
   } catch (err) { fail(res, err); }
 }
+const importLocks = new Map<string, Promise<void>>();
 
 /** Keeps one "opening count" credit per code, so earlier invites carry on into the reward count. */
 async function openingCount(communityId: string, code: string, recruiterId: string, total: number, codeId: string, _current: number, created = false, sums?: Map<string, number>): Promise<number> {
