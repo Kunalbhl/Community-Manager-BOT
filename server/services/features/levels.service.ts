@@ -5,7 +5,7 @@ import { nameOf, pictureName } from '../displayName.service.js';
  */
 import { FirestoreRepository } from '../../repositories/firestore.repository.js';
 import { logger } from '../../logging/logger.js';
-import { getFeatures, fill } from './featuresConfig.js';
+import { getFeatures, fill, serverTimezone } from './featuresConfig.js';
 
 export interface MemberLevelDoc {
   id: string; // `${communityId}_${userId}`
@@ -21,6 +21,9 @@ export interface MemberLevelDoc {
   xpDays?: Record<string, number>;
   level: number;
   messages: number;
+  /** Last day (server time zone) this member got the daily bonus, and how many days in a row they were active. */
+  bonusDay?: string;
+  streak?: number;
   lastXpAt: number;
   updatedAt: string;
 }
@@ -81,6 +84,13 @@ async function flushVoice(communityId: string) {
 const reactedOn = new Set<string>();
 const reactionDay = new Map<string, { day: string; n: number }>();
 
+/** Fixed bonus amounts: kept out of the dashboard on purpose so the XP stays balanced and easy to manage. */
+const BONUS = { qualityTiers: [[5, 20], [15, 40]] as [number, number][], firstOfDay: 10, streakPerDay: 3, streakMaxDays: 7, boosterPercent: 10 };
+const qualityDone = new Set<string>();
+const localDay = (tz: string, at = Date.now()) => new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(at);
+/** Boosters earn a little more from everything. */
+const boosted = (cfg: any, member: any, gain: number) => (cfg.bonuses?.boosters && member?.premiumSince ? Math.round(gain * (1 + BONUS.boosterPercent / 100)) : gain);
+
 export const levels = {
   async onMessage(communityId: string, message: any) {
     const cfg = (await getFeatures(communityId)).levels;
@@ -93,12 +103,23 @@ export const levels = {
     if (now - (cooldown.get(key) || 0) < cfg.cooldownSeconds * 1000) return;
     cooldown.set(key, now);
 
-    const gain = Math.floor(cfg.minXp + Math.random() * (Math.max(cfg.maxXp, cfg.minXp) - cfg.minXp + 1));
+    let gain = Math.floor(cfg.minXp + Math.random() * (Math.max(cfg.maxXp, cfg.minXp) - cfg.minXp + 1));
     const doc = await memberLevelsRepository.getById(key).catch(() => null);
+    gain = boosted(cfg, message.member, gain);
+    // Once a day: the first-message bonus and the active-days-in-a-row bonus. The day and streak are always tracked, so switching them on later starts from the real streak.
+    const tz = await serverTimezone(communityId);
+    const today = localDay(tz);
+    let bonusDay = doc?.bonusDay, streak = doc?.streak || 0;
+    if (bonusDay !== today) {
+      streak = bonusDay === localDay(tz, Date.now() - 86_400_000) ? streak + 1 : 1;
+      bonusDay = today;
+      if (cfg.bonuses?.firstOfDay) gain += BONUS.firstOfDay;
+      if (cfg.bonuses?.streak && streak >= 2) gain += Math.min(streak, BONUS.streakMaxDays) * BONUS.streakPerDay;
+    }
     const before = doc ? levelFromXp(doc.xp).level : 0;
     const xp = (doc?.xp || 0) + gain;
     const after = levelFromXp(xp).level;
-    const data = { communityId, userId: message.author.id, username: nameOf(communityId, message.member, message.author), xp, level: after, messages: (doc?.messages || 0) + 1, xpDays: bumpXpDays(doc, gain), lastXpAt: now, updatedAt: new Date().toISOString() };
+    const data = { communityId, userId: message.author.id, username: nameOf(communityId, message.member, message.author), xp, level: after, messages: (doc?.messages || 0) + 1, bonusDay, streak, xpDays: bumpXpDays(doc, gain), lastXpAt: now, updatedAt: new Date().toISOString() };
     if (doc) await memberLevelsRepository.update(key, data as any);
     else await memberLevelsRepository.create(key, { id: key, ...data } as any);
 
@@ -112,10 +133,13 @@ export const levels = {
   async onReaction(communityId: string, reaction: any, user: any) {
     const cfg = (await getFeatures(communityId)).levels;
     const per = Number(cfg.reactionXp) || 0;
-    if (!cfg.enabled || per <= 0 || user.bot) return;
+    if (!cfg.enabled || user.bot) return;
+    if (per <= 0 && !cfg.bonuses?.quality) return;
     const msg = reaction.message?.partial ? await reaction.message.fetch().catch(() => null) : reaction.message;
     if (!msg?.guild || !msg.author || msg.author.bot || msg.author.id === user.id) return;
     if (cfg.noXpChannelIds.includes(msg.channel.id) || cfg.noXpChannelIds.includes(msg.channel.parentId)) return;
+    if (cfg.bonuses?.quality) await this.qualityBonus(communityId, cfg, msg).catch(() => undefined);
+    if (per <= 0) return;
     const seenKey = `${user.id}:${msg.id}`;
     if (reactedOn.has(seenKey)) return;
     const day = new Date().toISOString().slice(0, 10);
@@ -131,10 +155,24 @@ export const levels = {
     await this.grant(communityId, member, per, msg.channel, 'reaction');
   },
 
+  /** A post that gets many reactions earns its author a one-time bonus at each step. */
+  async qualityBonus(communityId: string, cfg: any, msg: any) {
+    const total = Array.from(msg.reactions?.cache?.values?.() || []).reduce((n: number, r: any) => n + (r.count || 0), 0);
+    const tier = BONUS.qualityTiers.find(([n]) => n === total);
+    const k = tier && `${msg.id}:${tier[0]}`;
+    if (!tier || qualityDone.has(k as string)) return;
+    qualityDone.add(k as string);
+    if (qualityDone.size > 5000) qualityDone.delete(qualityDone.values().next().value as string);
+    const author = await msg.guild.members.fetch(msg.author.id).catch(() => null);
+    if (!author || cfg.noXpRoleIds.some((r: string) => author.roles.cache.has(r))) return;
+    await this.grant(communityId, author, tier[1], msg.channel, 'reaction');
+  },
+
   /** Adds XP to a member (messages, voice or reactions) and handles level-ups. `where` is the channel to announce in. */
   async grant(communityId: string, member: any, gain: number, where: any, source: 'message' | 'voice' | 'reaction') {
     const key = `${communityId}_${member.id}`;
     const doc = await memberLevelsRepository.getById(key).catch(() => null);
+    if (source !== 'message') gain = boosted((await getFeatures(communityId)).levels, member, gain);
     const before = doc ? levelFromXp(doc.xp).level : 0;
     const xp = (doc?.xp || 0) + gain;
     const after = levelFromXp(xp).level;

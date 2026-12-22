@@ -9,6 +9,9 @@ export interface VerifyChecks { minAccountAgeDays: number; requireAvatar: boolea
 export interface LevelReward { level: number; roleId: string }
 export interface CustomCommand { name: string; response: string; embed: boolean; deleteTrigger: boolean }
 
+export const BONUS_KEYS = ['quality', 'firstOfDay', 'streak', 'boosters'] as const;
+export type BonusKey = (typeof BONUS_KEYS)[number];
+
 export interface FeaturesConfig {
   id: string;
   communityId: string;
@@ -16,7 +19,7 @@ export interface FeaturesConfig {
     enabled: boolean; minXp: number; maxXp: number; cooldownSeconds: number;
     announce: 'SAME_CHANNEL' | 'CHANNEL' | 'DM' | 'OFF'; channelId?: string; message: string;
     noXpChannelIds: string[]; noXpRoleIds: string[]; rewards: LevelReward[]; keepOldRewards: boolean;
-    /** XP per minute spent in voice (0 = off). */ /** Automatic weekly / monthly XP highlight pictures. */ highlights?: { channelId?: string; weekly?: boolean; monthly?: boolean; hour?: number; timezone?: string; lastWeekly?: string; lastMonthly?: string }; /** Send the level-up as a picture card (default on). */ cardImage?: boolean; /** Count each member's time in voice (needs no XP). */ voiceTrack?: boolean; voiceXpPerMinute?: number; /** XP for reacting to someone else's message (0 = off) and how many reactions per day can earn it. */ reactionXp?: number; reactionDailyLimit?: number; voiceRequireOthers?: boolean; voiceIgnoreMuted?: boolean;
+    /** XP per minute spent in voice (0 = off). */ /** Automatic weekly / monthly XP highlight pictures. */ highlights?: { channelId?: string; weekly?: boolean; monthly?: boolean; hour?: number; timezone?: string; lastWeekly?: string; lastMonthly?: string }; /** Send the level-up as a picture card (default on). */ cardImage?: boolean; /** Count each member's time in voice (needs no XP). */ voiceTrack?: boolean; voiceXpPerMinute?: number; /** XP for reacting to someone else's message (0 = off) and how many reactions per day can earn it. */ /** Extra ways to earn XP. Plain on/off switches; the amounts are fixed in the bot. */ bonuses?: Partial<Record<BonusKey, boolean>>; reactionXp?: number; reactionDailyLimit?: number; voiceRequireOthers?: boolean; voiceIgnoreMuted?: boolean;
   };
   logs: {
     enabled: boolean; channelId?: string;

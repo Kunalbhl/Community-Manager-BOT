@@ -86,6 +86,13 @@ export function CommunityFeaturesView({ communityId, only }: { communityId: stri
 const Label = ({ t, children }: { t: string; children: React.ReactNode }) => <label className="block text-sm font-medium text-slate-700">{t}<div className="mt-1">{children}</div></label>;
 
 /* ---------------- Levels ---------------- */
+const BONUS_OPTIONS: [string, string, string][] = [
+  ['quality', 'Popular posts', 'The author earns a bonus when a message gets 5 and then 15 reactions.'],
+  ['firstOfDay', 'First message of the day', 'A one-time bonus for the first message each day.'],
+  ['streak', 'Daily streak', 'A growing bonus for being active several days in a row, up to 7 days.'],
+  ['boosters', 'Server boosters', 'Boosters earn 10% more XP from everything.'],
+];
+
 function LevelsTab({ api, cfg, res, onSave }: any) {
   const [c, setC] = useState(cfg);
   const [note, setNote] = useState('');
@@ -139,6 +146,18 @@ function LevelsTab({ api, cfg, res, onSave }: any) {
               <div className="mt-3 grid gap-3 md:grid-cols-3">
                 <Label t="XP per reaction (0 = off)"><input type="number" min={0} max={50} className={input} value={c.reactionXp || 0} onChange={(e) => setC({ ...c, reactionXp: Number(e.target.value) })} /></Label>
                 <Label t="Most reactions that count per day"><input type="number" min={1} max={500} className={input} value={c.reactionDailyLimit || 20} onChange={(e) => setC({ ...c, reactionDailyLimit: Number(e.target.value) })} /></Label>
+              </div>
+            </div>
+            <div className="rounded-xl border border-slate-200 p-4 md:col-span-3">
+              <div className="font-semibold text-slate-900">Bonus XP</div>
+              <p className="text-xs text-slate-500">Extra ways to earn XP. Just switch on the ones you like. The amounts are small and fixed so levels stay balanced.</p>
+              <div className="mt-3 grid gap-2 md:grid-cols-2">
+                {BONUS_OPTIONS.map(([k, t, d]) => (
+                  <label key={k} className="flex items-start gap-2 rounded-lg border border-slate-100 p-3 text-sm text-slate-700">
+                    <input type="checkbox" className="mt-1" checked={!!c.bonuses?.[k]} onChange={(e) => setC({ ...c, bonuses: { ...(c.bonuses || {}), [k]: e.target.checked } })} />
+                    <span><span className="font-semibold text-slate-900">{t}</span><span className="block text-xs text-slate-500">{d}</span></span>
+                  </label>
+                ))}
               </div>
             </div>
           </div>
