@@ -39,21 +39,16 @@ async function openAiCompatible(prompt: string, o?: { systemInstruction?: string
 /** Is AI usable right now? Checks once (a tiny request) and remembers the answer for 10 minutes. Never throws. */
 export function resetAiProbe() { lastProbe = null; pausedUntil = 0; }
 
+/**
+ * Is AI usable right now? This never calls the AI service itself (a check every few minutes would use up a small free quota):
+ * it only reports what the last real use showed. No key, or the last real request failed within the last 30 minutes.
+ */
 export async function aiStatus(): Promise<{ available: boolean; reason: AiReason }> {
   await refreshAiKey();
   if (!currentAiKey()) return { available: false, reason: 'no-key' };
   if (Date.now() < pausedUntil) return { available: false, reason: 'out-of-credit' };
-  if (lastProbe && Date.now() - lastProbe.at < 10 * 60_000) return lastProbe.ok ? { available: true, reason: 'ok' } : { available: false, reason: lastProbe.reason || 'unreachable' };
-  try {
-    await new GeminiAIProvider().generateText('Reply with the word ok.', { maxTokens: 5 });
-    lastProbe = { at: Date.now(), ok: true };
-    return { available: true, reason: 'ok' };
-  } catch (err: any) {
-    const reason = whyFailed(String(err?.message || err));
-    logger.warn(`[AI] test call failed (${reason}): ${String(err?.message || err).slice(0, 300)}`);
-    lastProbe = { at: Date.now(), ok: false, reason };
-    return { available: false, reason };
-  }
+  if (lastProbe && !lastProbe.ok && Date.now() - lastProbe.at < 30 * 60_000) return { available: false, reason: lastProbe.reason || 'unreachable' };
+  return { available: true, reason: 'ok' };
 }
 
 export class GeminiAIProvider implements AIProvider {
@@ -98,7 +93,7 @@ export class GeminiAIProvider implements AIProvider {
     if (Date.now() < pausedUntil) throw new Error(AI_BUSY);
     let response: any;
     try {
-      if (process.env.AI_BASE_URL) return { text: await openAiCompatible(prompt, options), modelUsed: process.env.AI_MODEL || 'compatible' };
+      if (process.env.AI_BASE_URL) { const text = await openAiCompatible(prompt, options); lastProbe = { at: Date.now(), ok: true }; return { text, modelUsed: process.env.AI_MODEL || 'compatible' }; }
       response = await client.models.generateContent({
         model: 'gemini-3.6-flash',
         contents: prompt,
@@ -112,10 +107,14 @@ export class GeminiAIProvider implements AIProvider {
       // Never show the provider's raw error (it can contain billing links and JSON) to members or staff.
       const raw = String(err?.message || err);
       logger.error('[AIProvider] generateText failed', undefined, { error: raw.slice(0, 500) });
-      if (/RESOURCE_EXHAUSTED|quota|credits|billing|429|402/i.test(raw)) pausedUntil = Date.now() + 5 * 60_000; // stop retrying for a few minutes
+      const reason = whyFailed(raw);
+      lastProbe = { at: Date.now(), ok: false, reason };
+      // Out of quota: stop calling for a while (a full day's quota stays used up, so wait longer).
+      if (reason === 'out-of-credit') pausedUntil = Date.now() + (/PerDay|per day|daily/i.test(raw) ? 60 : 5) * 60_000;
       throw new Error(AI_BUSY);
     }
 
+    lastProbe = { at: Date.now(), ok: true };
     return {
       text: response.text || '',
       modelUsed: 'community-brain-v1',
