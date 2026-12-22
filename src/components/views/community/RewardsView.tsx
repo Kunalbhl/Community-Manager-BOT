@@ -218,7 +218,7 @@ function Leaderboard({ data, communityId, api, reload, flash }: any) {
                   <div className="min-w-0 flex-1 font-bold text-slate-900"><MemberName id={e.recruiterId} communityId={communityId} fallback={e.name} /></div>
                   <span className="text-sm font-bold text-slate-900">{e.joined + e.bonus} invites</span>
                   {e.left > 0 && <span className="text-xs text-slate-500">{e.left} left</span>}
-                  {e.bonus !== 0 && <span className="text-xs text-indigo-600">{e.bonus > 0 ? '+' : ''}{e.bonus} bonus</span>}
+                  {e.bonus - (e.opening || 0) !== 0 && <span className="text-xs text-indigo-600">{e.bonus - (e.opening || 0) > 0 ? '+' : ''}{e.bonus - (e.opening || 0)} bonus</span>}
                   <span className="text-xs text-emerald-700" title="Rewards already given (from all reward rules)">{e.rewards} reward{e.rewards === 1 ? '' : 's'} given</span>
                 </div>
                 {e.progress.filter((p: any) => !p.done).length > 0 && (
