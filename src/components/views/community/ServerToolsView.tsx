@@ -249,7 +249,7 @@ function GateRoles({ api, res, g, onSaved }: any) {
   return (
     <div className="mt-5 rounded-xl border border-indigo-200 bg-white p-4">
       <div className="text-sm font-bold text-slate-900">Roles on join and on approval</div>
-      <p className="mt-0.5 text-xs text-slate-500">Set per server. Change them any time; it doesn’t re-lock anything.</p>
+      <p className="mt-0.5 text-xs text-slate-500">Set per server. Change them any time; it doesn’t re-lock anything. While Secure Setup is on, these roles replace the single “Give a role when they join” in Welcome & rules.</p>
       <div className="mt-3 grid gap-3 md:grid-cols-3">
         <label className="text-sm font-medium text-slate-700">When someone joins, give<select className={sel} value={a} onChange={(e) => setA(e.target.value)}><option value="">Choose a role</option>{opts([])}</select><span className="text-xs text-slate-500">They see only public channels and the private apply channel.</span></label>
         <label className="text-sm font-medium text-slate-700">When approved, replace it with<select className={sel} value={m} onChange={(e) => setM(e.target.value)}><option value="">Choose a role</option>{opts([a])}</select><span className="text-xs text-slate-500">The newcomer role is removed at the same time.</span></label>

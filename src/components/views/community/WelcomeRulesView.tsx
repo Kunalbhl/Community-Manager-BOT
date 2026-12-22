@@ -92,7 +92,7 @@ export function WelcomeRulesView({ communityId }: { communityId: string }) {
           <Row title="Send a private goodbye (DM)" hint="Only the person who left sees it. Discord can block DMs once someone no longer shares a server with the bot, so this is best effort." on={!!cfg.enableLeaveDm} onToggle={(v) => set({ enableLeaveDm: v, ...(v && !cfg.leaveDm ? { leaveDm: LEAVE_DM_DEFAULT } : {}) })}>
             <TemplateField label="Message" value={cfg.leaveDm ?? LEAVE_DM_DEFAULT} onChange={(v) => set({ leaveDm: v })} vars={LEAVE_VARS} braces="double" rows={4} />
           </Row>
-          <Row title="Give a role when they join" hint="For example a Member role, so they can see the server." on={!!cfg.enableAutoRoleAssignment} onToggle={(v) => set({ enableAutoRoleAssignment: v })}>
+          <Row title="Give a role when they join" hint="For example a Member role, so they can see the server. If you use Secure Setup (Moderation → Bulk tools), its join and approval roles replace this one." on={!!cfg.enableAutoRoleAssignment} onToggle={(v) => set({ enableAutoRoleAssignment: v })}>
             <label className="block text-sm font-semibold text-slate-700">Role
               <div className="mt-1"><RoleSelect communityId={communityId} value={cfg.newMemberRoleId || ''} onChange={(id) => set({ newMemberRoleId: id, newMemberRoleNameSnapshot: res?.roles?.find((r: any) => r.id === id)?.name })} /></div>
             </label>
