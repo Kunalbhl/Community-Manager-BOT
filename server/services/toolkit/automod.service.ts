@@ -157,17 +157,6 @@ export const automod = {
     if (await this.onAltGuard(communityId, member).catch(() => false)) return;
     if (!raid.enabled || member.user?.bot) return;
     const guild = member.guild;
-    // Brand-new accounts
-    if (raid.minAccountAgeDays > 0) {
-      const ageDays = (Date.now() - (member.user?.createdTimestamp || 0)) / 86_400_000;
-      if (ageDays < raid.minAccountAgeDays) {
-        const did = raid.youngAction === 'KICK'
-          ? await member.kick(`Auto-moderation: account younger than ${raid.minAccountAgeDays} day(s)`).then(() => 'Removed from the server').catch(() => 'Could not remove')
-          : await member.timeout(24 * 3600_000, 'Auto-moderation: new account').then(() => 'Timed out for 1 day').catch(() => 'Could not time out');
-        await report(communityId, guild, cfg, '🛡️ New account blocked', `<@${member.id}> · account is ${Math.floor(ageDays)} day(s) old (minimum ${raid.minAccountAgeDays}).\n**${did}**`, []);
-        return;
-      }
-    }
     // Join flood
     const now = Date.now();
     const list = (joins.get(communityId) || []).filter((j) => now - j.at < raid.seconds * 1000);

@@ -152,7 +152,7 @@ export async function saveToolkitSectionHandler(req: Request, res: Response) {
         raid: {
           enabled: Boolean(R.enabled), joins: int(R.joins, 3, 100, 8), seconds: int(R.seconds, 3, 300, 10),
           action: ['ALERT', 'KICK_NEW', 'LOCKDOWN'].includes(R.action) ? R.action : 'ALERT', lockMinutes: int(R.lockMinutes, 1, 1440, 15),
-          minAccountAgeDays: int(R.minAccountAgeDays, 0, 365, 0), youngAction: R.youngAction === 'TIMEOUT' ? 'TIMEOUT' : 'KICK',
+          minAccountAgeDays: 0, youngAction: 'KICK', // moved to the Fake-account guard
         },
         scam: { enabled: Boolean(Z.enabled), action: ['DELETE', 'TIMEOUT', 'KICK'].includes(Z.action) ? Z.action : 'TIMEOUT', timeoutMinutes: int(Z.timeoutMinutes, 1, 40320, 60), allowedDomains: list(Z.allowedDomains, 50).map((d: string) => d.replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/.*$/, '')) },
         antiNuke: {
