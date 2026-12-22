@@ -43,7 +43,7 @@ export const EventsView: React.FC<{ communityId: string }> = ({ communityId }) =
   useEffect(() => { load(); }, [load]);
 
   // Form
-  const blank = () => { const s = new Date(Date.now() + 86400000); s.setMinutes(0, 0, 0); const e = new Date(s.getTime() + 2 * 3600000); return { title: '', description: '', startAt: toLocalInput(s), endAt: toLocalInput(e), capacity: '50', registrationEnabled: true, visibility: 'COMMUNITY', publish: true }; };
+  const blank = () => { const s = new Date(Date.now() + 86400000); s.setMinutes(0, 0, 0); const e = new Date(s.getTime() + 2 * 3600000); return { title: '', description: '', startAt: toLocalInput(s), endAt: toLocalInput(e), capacity: '50', registrationEnabled: true, visibility: 'COMMUNITY', publish: true, xpReward: '0', xpDouble: false }; };
   const [f, setF] = useState<any>(blank);
   const [channelId, setChannelId] = useRemembered(`event:${communityId}`);
   const [busy, setBusy] = useState(false);
@@ -54,7 +54,7 @@ export const EventsView: React.FC<{ communityId: string }> = ({ communityId }) =
     try {
       const j = await call('/api/v1/events', 'POST', {
         title: f.title, description: f.description || f.title, startAt: new Date(f.startAt).toISOString(), endAt: new Date(f.endAt).toISOString(), timezone: tz,
-        channelId: channelId || undefined, capacity: parseInt(f.capacity, 10) || 0, registrationEnabled: f.registrationEnabled, visibility: f.visibility,
+        channelId: channelId || undefined, capacity: parseInt(f.capacity, 10) || 0, registrationEnabled: f.registrationEnabled, visibility: f.visibility, xpReward: Number(f.xpReward) || 0, xpDouble: f.xpDouble,
       });
       if (f.publish) {
         if (!channelId) throw new Error('Saved as a draft. Pick a channel to post it in Discord.');
@@ -85,6 +85,14 @@ export const EventsView: React.FC<{ communityId: string }> = ({ communityId }) =
             <label className={label}>Who can register<select className={`${input} mt-1`} value={f.visibility} onChange={(e) => setF({ ...f, visibility: e.target.value })}><option value="COMMUNITY">Members only</option><option value="PUBLIC">Everyone in the server</option></select></label>
           </div>
           <label className="flex items-start gap-2 text-sm text-slate-700"><input type="checkbox" className="mt-1" checked={f.registrationEnabled} onChange={(e) => setF({ ...f, registrationEnabled: e.target.checked })} /><span><b>Registration</b><span className="block text-xs text-slate-500">Register / Can’t go buttons, reminders 24h, 1h and 15 min before, and one private channel for staff with the live list of who registered. That channel is removed when the event finishes.</span></span></label>
+          <div className="rounded-xl border border-slate-200 p-3">
+            <div className="text-sm font-bold text-slate-900">Level XP for this event</div>
+            <p className="text-xs text-slate-500">Only people who joined the event get it. Needs Levels switched on.</p>
+            <div className="mt-2 grid gap-3 md:grid-cols-2">
+              <label className={label}>Extra XP for people who attend<select className={`${input} mt-1`} value={f.xpReward} onChange={(e) => setF({ ...f, xpReward: e.target.value })}><option value="0">None</option><option value="25">Small (+25 XP)</option><option value="50">Medium (+50 XP)</option><option value="100">Big (+100 XP)</option></select></label>
+              <label className="flex items-start gap-2 self-end text-sm text-slate-700"><input type="checkbox" className="mt-1" checked={f.xpDouble} onChange={(e) => setF({ ...f, xpDouble: e.target.checked })} /><span><b>Double XP while it is on</b><span className="block text-xs text-slate-500">For people who registered, from start to end time.</span></span></label>
+            </div>
+          </div>
           <label className="flex items-start gap-2 text-sm text-slate-700"><input type="checkbox" className="mt-1" checked={f.publish} onChange={(e) => setF({ ...f, publish: e.target.checked })} /><span><b>Post it now</b><span className="block text-xs text-slate-500">Posts in the channel and adds it to the server’s Events list in Discord. Untick to keep it as a draft.</span></span></label>
           <button className={`${primary} w-full`} disabled={busy || !f.title.trim()}><Send className="h-4 w-4" />{busy ? 'Saving…' : f.publish ? 'Create and post' : 'Save draft'}</button>
         </form>

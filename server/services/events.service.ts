@@ -120,6 +120,8 @@ export class EventService {
     maxParticipants?: number;
     registrationEnabled?: boolean;
     visibility?: Event['visibility'];
+    xpReward?: number;
+    xpDouble?: boolean;
   }): Promise<Event> {
     const com = await communitiesRepository.getById(params.communityId);
     if (!com) {
@@ -166,6 +168,8 @@ export class EventService {
       registrationEnabled: params.registrationEnabled !== undefined ? params.registrationEnabled : true,
       status: 'DRAFT',
       visibility: params.visibility || 'COMMUNITY',
+      xpReward: params.xpReward || 0,
+      xpDouble: Boolean(params.xpDouble),
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     });
@@ -945,6 +949,16 @@ export const eventReminderService = new EventReminderService();
  * 6. EVENT ATTENDANCE SERVICE
  */
 export class EventAttendanceService {
+  /** The XP an event gives people who attended (set on the event itself). Pays once per person per event. */
+  async attendanceXp(communityId: string, eventId: string, userId: string) {
+    try {
+      const ev: any = await eventsRepository.getById(eventId);
+      if (!ev || ev.communityId !== communityId || !(ev.xpReward > 0)) return;
+      const { levels } = await import('./features/levels.service.js');
+      await levels.award(communityId, userId, ev.xpReward, '', `event_${eventId}_${userId}`);
+    } catch { /* XP never blocks attendance */ }
+  }
+
   async markAttendance(params: {
     communityId: string;
     eventId: string;
@@ -992,6 +1006,7 @@ export class EventAttendanceService {
       updatedAt: new Date().toISOString(),
     });
 
+    if (params.attendanceStatus === 'ATTENDED') void this.attendanceXp(params.communityId, params.eventId, params.discordUserId);
     await auditService.log({
       communityId: params.communityId,
       actorUserId: params.markedBy,
@@ -1049,6 +1064,7 @@ export class EventAttendanceService {
       updatedAt: new Date().toISOString(),
     });
 
+    void this.attendanceXp(communityId, eventId, discordUserId);
     await auditService.log({
       communityId,
       actorUserId: discordUserId,

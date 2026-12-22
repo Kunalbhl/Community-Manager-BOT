@@ -42,7 +42,7 @@ export async function createEvent(req: Request, res: Response, next: NextFunctio
     // Only managers (Owner, Controller) can create events by default
     await eventAuthorizationService.assertCanManage(communityId, actor.userId, actor.role);
 
-    const { title, description, startAt, endAt, timezone, channelId, maxParticipants, capacity, registrationEnabled, visibility } = req.body;
+    const { title, description, startAt, endAt, timezone, channelId, maxParticipants, capacity, registrationEnabled, visibility, xpReward, xpDouble } = req.body;
     if (!title || !description || !startAt || !endAt) {
       throw new BadRequestError('title, description, startAt, and endAt are required.');
     }
@@ -60,6 +60,8 @@ export async function createEvent(req: Request, res: Response, next: NextFunctio
       maxParticipants: maxParticipants !== undefined ? maxParticipants : capacity,
       registrationEnabled,
       visibility,
+      xpReward: [25, 50, 100].includes(Number(xpReward)) ? Number(xpReward) : 0,
+      xpDouble: Boolean(xpDouble),
     });
 
     res.status(201).json({ success: true, event });
