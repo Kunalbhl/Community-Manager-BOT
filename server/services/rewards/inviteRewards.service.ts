@@ -205,14 +205,15 @@ export const inviteRewards = {
 
   /** Invites per recruiter, plus bonus credits staff gave. */
   tally(records: Rec[], credits: CreditDoc[]) {
-    const by = new Map<string, { id: string; name: string; joined: number; left: number; bonus: number; recs: Rec[] }>();
-    const get = (id: string, name?: string) => { let e = by.get(id); if (!e) { e = { id, name: name || id, joined: 0, left: 0, bonus: 0, recs: [] }; by.set(id, e); } if (name && e.name === id) e.name = name; return e; };
+    const by = new Map<string, { id: string; name: string; joined: number; left: number; bonus: number; opening: number; recs: Rec[] }>();
+    const get = (id: string, name?: string) => { let e = by.get(id); if (!e) { e = { id, name: name || id, joined: 0, left: 0, bonus: 0, opening: 0, recs: [] }; by.set(id, e); } if (name && e.name === id) e.name = name; return e; };
     for (const r of records) {
       if (!r.recruiterDiscordUserId || !/^\d{15,22}$/.test(String(r.recruiterDiscordUserId))) continue; // unattributed recruits earn nobody a reward
       const e = get(r.recruiterDiscordUserId, r.recruiterDisplayNameSnapshot || r.recruiterUsernameSnapshot);
       e.recs.push(r); if (r.leftAt) e.left++; else e.joined++;
     }
-    for (const c of credits) get(c.recruiterId).bonus += c.delta;
+    // Invites counted before the bot (from an import) are part of the recruiter's invites, not a staff bonus.
+    for (const c of credits) { const e = get(c.recruiterId); e.bonus += c.delta; if ((c as any).openingFor) e.opening += c.delta; }
     return by;
   },
 
