@@ -91,6 +91,9 @@ const BONUS_OPTIONS: [string, string, string][] = [
   ['firstOfDay', 'First message of the day', 'A one-time bonus for the first message each day.'],
   ['streak', 'Daily streak', 'A growing bonus for being active several days in a row, up to 7 days.'],
   ['boosters', 'Server boosters', 'Boosters earn 10% more XP from everything.'],
+  ['recruiting', 'Recruiting', 'A recruiter earns XP for each new person who joins with their code.'],
+  ['helping', 'Helping', 'Staff earn XP for closing a ticket and for approving or completing a suggestion.'],
+  ['steps', 'Finishing steps', 'One-time XP for getting verified and for setting a birthday.'],
 ];
 
 function LevelsTab({ api, cfg, res, onSave }: any) {

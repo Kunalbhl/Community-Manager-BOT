@@ -9,7 +9,7 @@ export interface VerifyChecks { minAccountAgeDays: number; requireAvatar: boolea
 export interface LevelReward { level: number; roleId: string }
 export interface CustomCommand { name: string; response: string; embed: boolean; deleteTrigger: boolean }
 
-export const BONUS_KEYS = ['quality', 'firstOfDay', 'streak', 'boosters'] as const;
+export const BONUS_KEYS = ['quality', 'firstOfDay', 'streak', 'boosters', 'recruiting', 'helping', 'steps'] as const;
 export type BonusKey = (typeof BONUS_KEYS)[number];
 
 export interface FeaturesConfig {

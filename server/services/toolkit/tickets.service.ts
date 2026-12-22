@@ -281,6 +281,7 @@ export const ticketService = {
           .join('\n').slice(0, 90_000);
       } catch { /* missing access */ }
     }
+    if (closer.id !== t.openerId) void import('../features/levels.service.js').then(({ levels }) => levels.award(t.communityId, closer.id, levels.BONUS.helped, 'helping', `ticket_${ticketId}`));
     const closed = await ticketsRepository.update(ticketId, { status: 'CLOSED', closedBy: closer.id, closeReason: reason, transcript, closedAt: new Date().toISOString() } as any);
     if (guild) {
       const opener = await guild.client.users.fetch(t.openerId).catch(() => null);

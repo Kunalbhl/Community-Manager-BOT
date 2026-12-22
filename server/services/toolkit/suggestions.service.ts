@@ -88,6 +88,7 @@ export const suggestions = {
     if (status === 'DECLINED' && why.length < 3) throw new Error('Add a short reason for declining, so the member can see why.');
     const next: SuggestionDoc = { ...d, status: status as SuggestionStatus, statusReason: why || undefined, decidedBy: byId, updatedAt: new Date().toISOString() };
     await suggestionsRepository.update(id, { status: next.status, statusReason: why || '', decidedBy: byId, updatedAt: next.updatedAt } as any);
+    if ((status === 'APPROVED' || status === 'DONE') && byId !== d.authorId) void import('../features/levels.service.js').then(({ levels }) => levels.award(communityId, byId, levels.BONUS.helped, 'helping', `suggestion_${id}`));
     const guild = await this.repost(next);
     activity.record({ communityId, source: 'BOT', actorId: byId, area: 'Suggestions', summary: `${STATUS[next.status].label}: ${d.kind === 'FEEDBACK' ? 'feedback' : 'suggestion'} #${d.number}${why ? ` (${why})` : ''}`, targetId: id });
     const cfg = (await getToolkit(communityId)).suggestions;
