@@ -10,7 +10,10 @@ import { currentAiKey, refreshAiKey } from './aiKey.service.js';
 
 const AI_BUSY = 'The AI helper is not available right now. Please try again later.';
 let pausedUntil = 0;
-let lastProbe: { at: number; ok: boolean } | null = null;
+let lastProbe: { at: number; ok: boolean; reason?: AiReason } | null = null;
+export type AiReason = 'ok' | 'no-key' | 'out-of-credit' | 'bad-key' | 'unreachable';
+/** Sorts a failed test call into something a person can act on. */
+const whyFailed = (raw: string): AiReason => (/RESOURCE_EXHAUSTED|quota|credits|billing|\b429\b|\b402\b/i.test(raw) ? 'out-of-credit' : /\b401\b|\b403\b|API key|permission|invalid/i.test(raw) ? 'bad-key' : 'unreachable');
 
 /**
  * Optional free route: set AI_BASE_URL (any OpenAI-compatible service, e.g. a free-tier key from Groq, OpenRouter
@@ -36,18 +39,20 @@ async function openAiCompatible(prompt: string, o?: { systemInstruction?: string
 /** Is AI usable right now? Checks once (a tiny request) and remembers the answer for 10 minutes. Never throws. */
 export function resetAiProbe() { lastProbe = null; pausedUntil = 0; }
 
-export async function aiStatus(): Promise<{ available: boolean; reason: 'ok' | 'no-key' | 'out-of-credit' }> {
+export async function aiStatus(): Promise<{ available: boolean; reason: AiReason }> {
   await refreshAiKey();
   if (!currentAiKey()) return { available: false, reason: 'no-key' };
   if (Date.now() < pausedUntil) return { available: false, reason: 'out-of-credit' };
-  if (lastProbe && Date.now() - lastProbe.at < 10 * 60_000) return lastProbe.ok ? { available: true, reason: 'ok' } : { available: false, reason: 'out-of-credit' };
+  if (lastProbe && Date.now() - lastProbe.at < 10 * 60_000) return lastProbe.ok ? { available: true, reason: 'ok' } : { available: false, reason: lastProbe.reason || 'unreachable' };
   try {
     await new GeminiAIProvider().generateText('Reply with the word ok.', { maxTokens: 5 });
     lastProbe = { at: Date.now(), ok: true };
     return { available: true, reason: 'ok' };
-  } catch {
-    lastProbe = { at: Date.now(), ok: false };
-    return { available: false, reason: 'out-of-credit' };
+  } catch (err: any) {
+    const reason = whyFailed(String(err?.message || err));
+    logger.warn(`[AI] test call failed (${reason}): ${String(err?.message || err).slice(0, 300)}`);
+    lastProbe = { at: Date.now(), ok: false, reason };
+    return { available: false, reason };
   }
 }
 
