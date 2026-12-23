@@ -103,6 +103,7 @@ import {
   getMemberJourneyStatus,
   retryOnboardingOperations,
   previewWelcomeCard,
+  refreshPostedWelcomeCards,
 } from '../controllers/welcome.controller.js';
 import { listUsers, getUser, updateUserRole } from '../controllers/users.controller.js';
 import {
@@ -637,6 +638,7 @@ router.get('/community/welcome-config', getWelcomeConfig);
 router.put('/community/welcome-config', updateWelcomeConfig);
 router.patch('/community/welcome-config', updateWelcomeConfig);
 router.get('/community/welcome-card/preview', previewWelcomeCard);
+router.post('/community/welcome-card/refresh-posted', refreshPostedWelcomeCards);
 router.get('/community/welcome-audits', getWelcomeAuditHistory);
 router.post('/community/welcome-preview', previewWelcomeMessages);
 router.get('/community/setup-status', getSetupStatus);

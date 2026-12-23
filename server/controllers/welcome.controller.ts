@@ -272,3 +272,15 @@ export async function previewWelcomeCard(req: Request, res: Response, next: Next
     res.send(png);
   } catch (error) { next(error); }
 }
+
+/** Re-draws the welcome pictures already posted in the welcome channel. */
+export async function refreshPostedWelcomeCards(req: Request, res: Response, next: NextFunction) {
+  try {
+    const user = req.user;
+    if (!user) throw new ForbiddenError('Authentication required');
+    const id = (req.query.communityId as string) || req.body?.communityId || user.communityId;
+    if (!id) throw new BadRequestError('Community ID is required');
+    if (!isPlatformOwner(user) && user.communityId && id !== user.communityId) throw new ForbiddenError('Cross-community access is prohibited');
+    res.json({ success: true, data: await welcomeOnboardingService.refreshPostedCards(id) });
+  } catch (error) { next(error); }
+}
