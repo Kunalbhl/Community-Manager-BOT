@@ -1114,11 +1114,18 @@ function SecureSetupCard({ api, res }: { api: any; res: Resources }) {
         <div className="rounded-xl border border-slate-200 bg-white p-4">
           <div className="text-sm font-bold text-slate-900">2 · Lock the server</div>
           <div className="mt-3 space-y-3 text-sm">
+            <label className="block font-medium text-slate-700">Member role (approved members)
+              <select className={`${input} mt-1`} value={memberRoleId} onChange={(e) => setMemberRoleId(e.target.value)}>
+                <option value="">Create a new “Member” role</option>
+                {res.roles.map((r) => <option key={r.id} value={r.id}>@{r.name}</option>)}
+              </select>
+              <span className="mt-1 block text-xs font-normal text-slate-500">Given to a new joiner when they are approved. Current members do not get it.</span>
+            </label>
             <p className="text-xs text-slate-500">The lock only affects <b>people who join from now on</b>. Current members, @everyone and all roles stay exactly as they are.</p>
             <div className="font-medium text-slate-700">Public channels (welcome, rules, apply)<div className="mt-1"><MultiPick options={res.textChannels} value={publicIds} onChange={setPublicIds} placeholder="Add a public channel" prefix="#" /></div></div>
             <p className="text-xs text-slate-500">No current member gets or loses any role. An “Applicant” role is given to new joiners only. Your current channel permissions are saved and can be restored with Undo.</p>
             <div className="flex flex-wrap gap-2">
-              <button className={btn} disabled={job?.status === 'RUNNING' || !publicIds.length} onClick={() => run(() => api('/gate/lock', 'POST', { mode: 'NEWCOMERS', publicChannelIds: publicIds.filter((id) => (res.textChannels || []).some((o) => o.id === id)) }), 'Locking started…')}>🔒 Lock the server</button>
+              <button className={btn} disabled={job?.status === 'RUNNING' || !publicIds.length} onClick={() => run(() => api('/gate/lock', 'POST', { mode: 'NEWCOMERS', memberRoleId: memberRoleId || undefined, createMemberRole: !memberRoleId, publicChannelIds: publicIds.filter((id) => (res.textChannels || []).some((o) => o.id === id)) }), 'Locking started…')}>🔒 Lock the server</button>
               <button className={ghost} disabled={job?.status === 'RUNNING'} title="Use if channels are still hidden after Undo" onClick={() => window.confirm('Give channels back to everyone using Discord’s record of what Secure Setup changed?') && run(() => api('/gate/restore-access', 'POST', {}), 'Restoring access…')}>Restore original access</button>
               {g.hasSnapshot && <button className={ghost} disabled={job?.status === 'RUNNING'} onClick={() => window.confirm('Restore every channel permission to how it was before Secure Setup? Recruitment will be switched off.') && run(() => api('/gate/undo', 'POST'), 'Permissions restored.')}>↩ Undo</button>}
             </div>
