@@ -53,9 +53,24 @@ async function channelOf(communityId: string, channelId: string) {
   return ch;
 }
 
-export async function sendNow(communityId: string, channelId: string, design: EmbedDesign, publish = false) {
+/** One message with several embeds (Discord allows 10 per message and 6000 characters in all). */
+export function toPayloadMany(designs: EmbedDesign[]) {
+  const list = designs.slice(0, 10).map((d) => toPayload(d));
+  const total = designs.reduce((n, d) => n + (d.title || '').length + (d.description || '').length + (d.footer || '').length + (d.author || '').length + (d.fields || []).reduce((m, f) => m + f.name.length + f.value.length, 0), 0);
+  if (total > 6000) throw new Error(`Discord allows 6000 characters in all embeds of one message; this has ${total}.`);
+  return { content: designs[0]?.content, embeds: list.flatMap((p) => p.embeds), allowedMentions: list[0].allowedMentions };
+}
+
+export async function sendNow(communityId: string, channelId: string, design: EmbedDesign, publish = false, extra: EmbedDesign[] = [], editMessageId = '') {
   const ch = await channelOf(communityId, channelId);
-  const msg = await ch.send(toPayload(design));
+  const payload = extra.length ? toPayloadMany([design, ...extra]) : toPayload(design);
+  if (editMessageId) {
+    const old = await ch.messages.fetch(editMessageId).catch(() => null);
+    if (!old || old.author?.id !== ch.client.user.id) throw new Error('I can only edit my own message.');
+    await old.edit(payload);
+    return { messageId: old.id, published: false, edited: true };
+  }
+  const msg = await ch.send(payload);
   let published = false;
   if (publish && ch.type === ChannelType.GuildAnnouncement) published = await msg.crosspost().then(() => true).catch(() => false);
   return { messageId: msg.id, published };

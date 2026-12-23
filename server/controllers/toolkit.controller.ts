@@ -1484,7 +1484,7 @@ export async function embedsHandler(req: Request, res: Response) {
   try { const k = await import('../services/toolkit/embedKit.service.js'); const cid = String(req.params.communityId); ok(res, { kit: await k.getKit(cid), posts: await k.listPosts(cid) }); } catch (err) { fail(res, err); }
 }
 export async function embedSendHandler(req: Request, res: Response) {
-  try { const k = await import('../services/toolkit/embedKit.service.js'); const b: any = req.body || {}; ok(res, await k.sendNow(String(req.params.communityId), String(b.channelId), k.cleanDesign(b.design), Boolean(b.publish))); } catch (err) { fail(res, err); }
+  try { const k = await import('../services/toolkit/embedKit.service.js'); const b: any = req.body || {}; ok(res, await k.sendNow(String(req.params.communityId), String(b.channelId), k.cleanDesign(b.design), Boolean(b.publish), (Array.isArray(b.extraDesigns) ? b.extraDesigns : []).slice(0, 9).map((d: any) => k.cleanDesign(d)), /^\d{15,25}$/.test(String(b.editMessageId || '')) ? String(b.editMessageId) : '')); } catch (err) { fail(res, err); }
 }
 export async function embedScheduleHandler(req: Request, res: Response) {
   try { const k = await import('../services/toolkit/embedKit.service.js'); const b: any = req.body || {}; ok(res, await k.schedule(String(req.params.communityId), actor(req), String(b.channelId), k.cleanDesign(b.design), String(b.at), Boolean(b.publish))); } catch (err) { fail(res, err); }
