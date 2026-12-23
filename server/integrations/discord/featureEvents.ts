@@ -171,6 +171,14 @@ export function attachFeatureHandlers(client: Client) {
   client.on(Events.GuildBanRemove, (ban: any) => safe('log unban', async () => { await log(ban.guild, 'unban', '♻️ Member unbanned', `<@${ban.user.id}> · ${ban.user.username}`); }));
   client.on(Events.InviteCreate, (inv: any) => safe('log invite create', async () => { if (inv.guild) await log(inv.guild, 'inviteCreate', '🔗 Invite created', `Code **${inv.code}** in <#${inv.channelId}>${inv.inviter ? ` by <@${inv.inviter.id}>` : ''}`); }));
   client.on(Events.InviteDelete, (inv: any) => safe('log invite delete', async () => { if (inv.guild) await log(inv.guild, 'inviteDelete', '🔗 Invite deleted', `Code **${inv.code}**`); }));
+  // Role-based recruiter-code series: an approved member who was waiting gets their code once they receive one of the chosen roles.
+  client.on(Events.GuildMemberUpdate, (before: any, after: any) => safe('code on role', async () => {
+    if (!before.roles?.cache || !after.roles?.cache || after.user?.bot) return;
+    if (!after.roles.cache.some((r: any) => !before.roles.cache.has(r.id))) return;
+    const c = await communityOf(after.guild.id);
+    const { issuePendingCodeOnRole } = await import('../../controllers/toolkit.controller.js');
+    await issuePendingCodeOnRole(c, after);
+  }));
   client.on(Events.GuildMemberUpdate, (a: any, b: any) => safe('log timeout', async () => {
     const was = a.communicationDisabledUntilTimestamp || 0, now = b.communicationDisabledUntilTimestamp || 0;
     if (now > Date.now() && now !== was) await log(b.guild, 'timeout', '⏳ Member timed out', `<@${b.id}> until <t:${Math.floor(now / 1000)}:f>`);
