@@ -53,6 +53,19 @@ export async function listApplications(req: Request, res: Response, next: NextFu
     }
 
     if (targetCommunityId && user.role !== 'APPLICANT') { try { const { restyleNames } = await import('../services/displayName.service.js'); applications = (await restyleNames(targetCommunityId, applications as any[], 'applicantDiscordUserId', ['applicantUsername', 'applicantUsernameSnapshot'])) as any; } catch { /* keep saved names */ } }
+    // Profile pictures: saved on the application, else from the synced member, else Discord's default picture for that account.
+    if (targetCommunityId && user.role !== 'APPLICANT') {
+      try {
+        const { discordMembersRepository } = await import('../repositories/index.js');
+        const docs: any[] = await discordMembersRepository.list({ where: [{ field: 'communityId', operator: '==', value: targetCommunityId }] } as any).catch(() => []);
+        const av = new Map(docs.filter((d) => d.avatarSnapshot).map((d) => [d.discordUserId, d.avatarSnapshot]));
+        applications = applications.map((a: any) => {
+          const id = String(a.applicantDiscordUserId || a.applicantDiscordId || '');
+          const url = a.applicantAvatarUrl || av.get(id) || (/^\d{15,22}$/.test(id) ? `https://cdn.discordapp.com/embed/avatars/${Number((BigInt(id) >> 22n) % 6n)}.png` : '');
+          return url ? { ...a, applicantAvatarUrl: url } : a;
+        }) as any;
+      } catch { /* initials are shown instead */ }
+    }
     res.json({
       success: true,
       data: applications,

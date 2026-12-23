@@ -45,6 +45,29 @@ async function threshold(communityId: string): Promise<number> {
 async function room(roomId: string): Promise<(ReviewRoomDoc & { flow?: FlowState }) | null> {
   return (await reviewRoomsRepository.getById(roomId).catch(() => null)) as any;
 }
+/** Keeps the dashboard in step with what happens in Discord: application status and the Interviews tab. */
+async function mirrorToDashboard(r: any, kind: 'REVIEW' | 'IV_START' | 'IV_END', interviewer?: any) {
+  try {
+    const now = new Date().toISOString();
+    const app: any = await applicationsRepository.getById(r.applicationId).catch(() => null);
+    if (!app) return;
+    const open = ['SUBMITTED', 'UNDER_REVIEW', 'INTERVIEW_SCHEDULED', 'INTERVIEW_IN_PROGRESS', 'INTERVIEW_COMPLETED'];
+    if (open.includes(app.status)) {
+      const status = kind === 'REVIEW' ? (app.status === 'SUBMITTED' ? 'UNDER_REVIEW' : app.status) : kind === 'IV_START' ? 'INTERVIEW_IN_PROGRESS' : 'INTERVIEW_COMPLETED';
+      if (status !== app.status) await applicationsRepository.update(r.applicationId, { status, updatedAt: now } as any);
+    }
+    if (kind === 'REVIEW') return;
+    const { interviewsRepository } = await import('../../repositories/index.js');
+    const id = `flow_${r.applicationId}`;
+    const cur: any = await interviewsRepository.getById(id).catch(() => null);
+    if (kind === 'IV_START') {
+      const base: any = { status: 'IN_PROGRESS', startedAt: now, updatedAt: now, interviewerUserId: interviewer?.id || 'auto', interviewerDiscordUserId: interviewer?.id || '' };
+      if (cur) await interviewsRepository.update(id, base);
+      else await interviewsRepository.create({ id, communityId: r.communityId, applicationId: r.applicationId, applicantDiscordUserId: r.applicantId, applicantDiscordId: r.applicantId, candidateDiscordId: r.applicantId, candidateName: r.applicantName, scheduledTime: now, scheduledAt: now, questions: [], answers: [], notes: 'Interview held in the Discord application thread.', participants: [], createdAt: now, ...base } as any);
+    } else if (cur) await interviewsRepository.update(id, { status: 'COMPLETED', completedAt: now, updatedAt: now } as any);
+  } catch { /* the Discord flow must never fail because of the dashboard copy */ }
+}
+
 async function saveFlow(roomId: string, flow: FlowState) {
   await reviewRoomsRepository.update(roomId, { flow } as any);
 }
@@ -100,6 +123,11 @@ export const applicationFlow = {
     await saveFlow(roomId, flow);
 
     const app: any = await applicationsRepository.getById(r.applicationId).catch(() => null);
+    if (isSnowflake(r.applicantId) && !app?.applicantAvatarUrl) {
+      const u: any = await (guild as any).client?.users?.fetch(r.applicantId).catch(() => null);
+      const url = u?.displayAvatarURL?.({ extension: 'png', size: 128 });
+      if (url) await applicationsRepository.update(r.applicationId, { applicantAvatarUrl: url } as any).catch(() => undefined);
+    }
     const answers = (Array.isArray(app?.answers) ? app.answers : []).slice(0, 20).map((a: any) => ({ name: clip(String(a.questionText || a.questionId), 256), value: clip(String(a.answerText || '—'), 1024) }));
     await staff.send({
       content: `${staffRoleIds.map((id) => `<@&${id}>`).join(' ')} New application. This thread is **staff only**; the applicant cannot see it.`,
@@ -258,6 +286,7 @@ export const applicationFlow = {
     const flow: FlowState = { ...r.flow, quiz: { ...r.flow.quiz, score, passed }, stage: passed ? 'INTERVIEW_WAIT' : 'GUIDANCE' };
     await saveFlow(roomId, flow);
     await applicationsRepository.update(r.applicationId, { screeningScore: score, screeningPassed: passed, recruitmentScore: score, updatedAt: new Date().toISOString() } as any).catch(() => undefined);
+    if (passed) await mirrorToDashboard(r, 'REVIEW');
 
     const { chat, staff } = await channels(r);
     // Result to staff only.
@@ -342,11 +371,13 @@ export const applicationFlow = {
         return;
       }
       await saveFlow(roomId, { ...(r.flow as FlowState), stage: 'INTERVIEW_AUTO', interview: { mode: 'AUTO', index: 0, questions: qs, answers: [], startedAt: new Date().toISOString(), transcript: [] } });
+      await mirrorToDashboard(r, 'IV_START');
       await chat?.send({ content: `🎤 **Interview** — I'll ask you ${qs.length} question${qs.length > 1 ? 's' : ''}. Just type your answer as a message.\n\n**1.** ${qs[0]}` });
       await staff?.send({ content: '🎤 Community Manager started the automatic interview. Answers will be posted here when it finishes.' });
       return;
     }
     await saveFlow(roomId, { ...(r.flow as FlowState), stage: 'INTERVIEW_MANUAL', interview: { mode: 'MANUAL', index: 0, questions: [], answers: [], interviewerId: interviewer.id, startedAt: new Date().toISOString(), transcript: [] } });
+    await mirrorToDashboard(r, 'IV_START', interviewer);
     await chat?.send({ content: `🎤 <@${r.applicantId}>, **${interviewer.displayName || interviewer.user?.username}** is interviewing you now.`, allowedMentions: { users: [r.applicantId] } });
     await staff?.send({ content: `🎤 <@${interviewer.id}> started the interview. I'm keeping the transcript and will post a summary when you press **End interview**.`, allowedMentions: { parse: [] }, components: staffPanel({ ...(r as any), flow: { ...(r.flow as FlowState), stage: 'INTERVIEW_MANUAL' } }, t.reviewRooms.tiers.length) });
   },
@@ -397,6 +428,7 @@ export const applicationFlow = {
       ],
       components: staffPanel({ ...(r as any), flow: { ...r.flow, stage: 'AWAITING_DECISION' } }, t.reviewRooms.tiers.length),
     });
+    await mirrorToDashboard(r, 'IV_END');
     await applicationsRepository.update(r.applicationId, { interviewCompletedAt: new Date().toISOString(), interviewSummary: summary || undefined, updatedAt: new Date().toISOString() } as any).catch(() => undefined);
     import('./sheetsSync.service.js').then(({ sheetsSync }) => sheetsSync.push(r.applicationId)).catch(() => undefined);
     import('./recruitmentLog.service.js').then(({ recruitmentLog }) => recruitmentLog.post(r.communityId, `🎤 Interview finished for **${r.applicantName}**. Waiting for a decision.`)).catch(() => undefined);

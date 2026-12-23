@@ -1640,8 +1640,8 @@ export const ApplicationsView: React.FC<ApplicationsViewProps> = ({
                                   </td>
                                   <td className="px-6 py-4 font-bold text-slate-900">
                                     <div className="flex items-center gap-3">
-                                      <div className="flex h-8 w-8 items-center justify-center rounded-full bg-indigo-50 font-black text-indigo-700 text-xs border border-indigo-100">
-                                        {app.applicantUsername.slice(0, 1).toUpperCase()}
+                                      <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-indigo-50 font-black text-indigo-700 text-xs border border-indigo-100">
+                                        {(app as any).applicantAvatarUrl ? <img src={(app as any).applicantAvatarUrl} alt="" className="h-full w-full object-cover" referrerPolicy="no-referrer" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} /> : (/[\p{L}\p{N}]/u.test(Array.from(app.applicantUsername)[0] || '') ? Array.from(app.applicantUsername)[0].toUpperCase() : '?')}
                                       </div>
                                       <div>
                                         <div>{(app as any).applicantDisplayNameSnapshot || app.applicantUsername}</div>
