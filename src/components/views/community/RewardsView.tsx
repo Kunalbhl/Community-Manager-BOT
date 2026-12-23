@@ -221,6 +221,13 @@ function Leaderboard({ data, communityId, api, reload, flash }: any) {
                   {e.bonus - (e.opening || 0) !== 0 && <span className="text-xs text-indigo-600">{e.bonus - (e.opening || 0) > 0 ? '+' : ''}{e.bonus - (e.opening || 0)} bonus</span>}
                   <span className="text-xs text-emerald-700" title="Rewards already given (from all reward rules)">{e.rewards} reward{e.rewards === 1 ? '' : 's'} given</span>
                 </div>
+                {e.progress.some((p: any) => p.done) && (
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {e.progress.filter((p: any) => p.done).map((p: any) => (
+                      <span key={p.ruleId} className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700" title={`Reached ${p.target} counted invites`}>✓ {p.emoji} {p.name} · achieved</span>
+                    ))}
+                  </div>
+                )}
                 {e.progress.filter((p: any) => !p.done).length > 0 && (
                   <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                     {e.progress.filter((p: any) => !p.done).slice(0, 3).map((p: any) => (

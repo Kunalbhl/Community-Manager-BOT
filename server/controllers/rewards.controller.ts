@@ -16,7 +16,7 @@ export async function overviewHandler(req: Request, res: Response) {
     const [rules, records, credits, grants] = await Promise.all([inviteRewards.listRules(c), inviteRewards.records(c), inviteRewards.credits(c), inviteRewards.grants(c)]);
     const tally = inviteRewards.tally(records, credits);
     const leaderboard = Array.from(tally.values()).map((e) => ({
-      recruiterId: e.id, name: e.name, joined: e.joined, left: e.left, bonus: e.bonus,
+      recruiterId: e.id, name: e.name, joined: e.joined, left: e.left, bonus: e.bonus, opening: (e as any).opening || 0,
       rewards: grants.filter((g) => g.recruiterId === e.id && g.status === 'GRANTED').length,
       progress: inviteRewards.progress(rules, e, grants, e.id),
     })).sort((a, b) => b.joined + b.bonus - (a.joined + a.bonus));
