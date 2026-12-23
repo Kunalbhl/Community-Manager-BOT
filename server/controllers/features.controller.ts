@@ -288,10 +288,12 @@ export async function importMembersHandler(req: Request, res: Response) {
     const { curveOf, levelFromXp, xpForLevel: xpForLv } = await import('../services/features/levels.service.js');
     const curve = await curveOf(req.params.communityId);
     const xpForLevel = (lv: number) => xpForLv(lv, curve);
-    for (const [i, r] of rows.entries()) {
+    // Reward items are read once, not for every row.
+    const allItems = rows.some((r) => String(r.rewardBalance ?? '').trim() !== '') ? await wallet.items(communityId, true) : [];
+    const work = async (r: any, i: number) => {
       const row = Number(r.__row) || i + 2;
       let label = String(r.discordId || r.username || '').trim();
-      if (['xp', 'level', 'nickname', 'rewardBalance'].every((k) => String(r[k] ?? '').trim() === '')) { results.push({ row, label, result: 'skipped', message: 'Nothing to change' }); continue; }
+      if (['xp', 'level', 'nickname', 'rewardBalance'].every((k) => String(r[k] ?? '').trim() === '')) { results.push({ row, label, result: 'skipped', message: 'Nothing to change' }); return; }
       try {
         let id = String(r.discordId || '').trim();
         let name = String(r.username || '').trim().replace(/^@/, '');
@@ -301,7 +303,7 @@ export async function importMembersHandler(req: Request, res: Response) {
           if (f) id = f.id;
         }
         if (!isSnowflake(id)) throw new Error('Member not found: add their Discord ID or exact username.');
-        const member: any = guild ? await guild.members.fetch(id).catch(() => null) : null;
+        const member: any = guild ? (guild.members.cache.get(id) || await guild.members.fetch(id).catch(() => null)) : null;
         name = member?.user?.username || name || id; label = name;
         const did: string[] = [];
         const hasXp = String(r.xp ?? '').trim() !== '', hasLevel = String(r.level ?? '').trim() !== '';
@@ -325,7 +327,7 @@ export async function importMembersHandler(req: Request, res: Response) {
         if (bal !== '') {
           const target = Math.round(Number(bal));
           if (!Number.isFinite(target) || target < 0) throw new Error('Reward balance must be a number.');
-          const items = await wallet.items(communityId, true);
+          const items = allItems;
           const nm = String(r.rewardItem || '').trim();
           const item = nm ? items.find((x) => x.name.toLowerCase() === nm.toLowerCase()) : items.length === 1 ? items[0] : null;
           if (!item) throw new Error(nm ? `Reward item “${nm}” not found. Create it in Rewards → Wallet first.` : 'Write the reward item name (you have more than one).');
@@ -334,10 +336,13 @@ export async function importMembersHandler(req: Request, res: Response) {
           if (delta) await wallet.adjust(communityId, { itemId: item.id, memberId: id, memberName: name, amount: delta, note: 'Balance carried over from the old bot', by: 'import', silent: true });
           did.push(`${item.name} ${target}`);
         }
-        if (!did.length) { results.push({ row, label, result: 'skipped', message: 'Nothing to change' }); continue; }
+        if (!did.length) { results.push({ row, label, result: 'skipped', message: 'Nothing to change' }); return; }
         results.push({ row, label, result: 'updated', message: did.join(', ') });
       } catch (e: any) { results.push({ row, label, result: 'error', message: e.message }); }
-    }
+    };
+    // A few rows at a time: each row waits on Discord and the database, so this is much faster than one by one.
+    for (let i = 0; i < rows.length; i += 5) await Promise.all(rows.slice(i, i + 5).map((r, j) => work(r, i + j)));
+    results.sort((x, y) => x.row - y.row);
     ok(res, results);
   } catch (err) { fail(res, err); }
 }
