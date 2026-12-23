@@ -900,6 +900,7 @@ export async function codeSettingsHandler(req: Request, res: Response) {
       roleIds: (Array.isArray(r.roleIds) ? r.roleIds : []).filter(isSnowflake).slice(0, 10),
       series: cleanSeries(r.series),
     }));
+    if (series.enabled && rules.some((r: any) => r.enabled && r.roleIds.length)) throw new Error('Only one can be on: the normal naming pattern or the role series. Turn one off first, then save.');
     const t = await getToolkit(communityId);
     const codeChannelId = isSnowflake(b.codeChannelId) ? b.codeChannelId : '';
     const rewardBoardChannelId = 'rewardBoardChannelId' in b ? (isSnowflake(b.rewardBoardChannelId) ? b.rewardBoardChannelId : '') : String((t.recruitment as any).rewardBoardChannelId || '');

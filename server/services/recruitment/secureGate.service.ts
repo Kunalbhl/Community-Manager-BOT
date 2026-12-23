@@ -173,7 +173,7 @@ export const secureGate = {
           for (const id of joinIds) {
             const jc: any = guild.channels.cache.get(id);
             if (!jc?.permissionOverwrites) continue;
-            await jc.permissionOverwrites.edit(guild.roles.everyone, { ViewChannel: false }, { reason: 'Secure Setup: joining channel is for applicants' }).catch(note(`#${jc.name}`));
+            // @everyone is left exactly as it is; Applicant just gets an explicit allow.
             await jc.permissionOverwrites.edit(applicantRole.id, { ViewChannel: true, ReadMessageHistory: true }, { reason: 'Secure Setup: Applicant sees the joining channel' }).catch(note(`#${jc.name} (applicant)`));
           }
           const leaks2 = newcomerVisible(guild, applicantRole.id).filter((c) => !publicIds.includes(c.id));
