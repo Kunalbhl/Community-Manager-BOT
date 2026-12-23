@@ -1114,22 +1114,11 @@ function SecureSetupCard({ api, res }: { api: any; res: Resources }) {
         <div className="rounded-xl border border-slate-200 bg-white p-4">
           <div className="text-sm font-bold text-slate-900">2 · Lock the server</div>
           <div className="mt-3 space-y-3 text-sm">
-            <div className="space-y-1.5">
-              <label className="flex cursor-pointer items-start gap-2"><input type="radio" className="mt-1" checked={mode === 'NEWCOMERS'} onChange={() => setMode('NEWCOMERS')} /><span><b>Only new joiners</b> <span className="text-xs text-emerald-700">(recommended)</span><span className="block text-xs text-slate-500">Current members, @everyone and all roles stay exactly as they are. People who join from now on see only the public channels until they are approved.</span></span></label>
-              <label className="flex cursor-pointer items-start gap-2"><input type="radio" className="mt-1" checked={mode === 'EVERYONE'} onChange={() => setMode('EVERYONE')} /><span><b>Whole server lock</b><span className="block text-xs text-slate-500">For a brand-new server. Hides channels from @everyone and gives every current member a Member role.</span></span></label>
-            </div>
-            {mode === 'EVERYONE' && (
-            <label className="block font-medium text-slate-700">Member role (approved members)
-              <select className={`${input} mt-1`} value={memberRoleId} onChange={(e) => setMemberRoleId(e.target.value)}>
-                <option value="">Create a new “Member” role</option>
-                {res.roles.map((r) => <option key={r.id} value={r.id}>@{r.name}</option>)}
-              </select>
-            </label>
-            )}
+            <p className="text-xs text-slate-500">The lock only affects <b>people who join from now on</b>. Current members, @everyone and all roles stay exactly as they are.</p>
             <div className="font-medium text-slate-700">Public channels (welcome, rules, apply)<div className="mt-1"><MultiPick options={res.textChannels} value={publicIds} onChange={setPublicIds} placeholder="Add a public channel" prefix="#" /></div></div>
-            <p className="text-xs text-slate-500">{mode === 'NEWCOMERS' ? 'No current member gets or loses any role. An “Applicant” role is given to new joiners only.' : `All ${s.memberCount ?? ''} current members get the Member role first, so nobody loses access.`} Your current channel permissions are saved and can be restored with Undo.</p>
+            <p className="text-xs text-slate-500">No current member gets or loses any role. An “Applicant” role is given to new joiners only. Your current channel permissions are saved and can be restored with Undo.</p>
             <div className="flex flex-wrap gap-2">
-              <button className={btn} disabled={job?.status === 'RUNNING' || !publicIds.length} onClick={() => run(() => api('/gate/lock', 'POST', { mode, memberRoleId: mode === 'EVERYONE' ? memberRoleId || undefined : undefined, createMemberRole: mode === 'EVERYONE' && !memberRoleId, publicChannelIds: publicIds.filter((id) => (res.textChannels || []).some((o) => o.id === id)) }), 'Locking started…')}>🔒 Lock the server</button>
+              <button className={btn} disabled={job?.status === 'RUNNING' || !publicIds.length} onClick={() => run(() => api('/gate/lock', 'POST', { mode: 'NEWCOMERS', publicChannelIds: publicIds.filter((id) => (res.textChannels || []).some((o) => o.id === id)) }), 'Locking started…')}>🔒 Lock the server</button>
               <button className={ghost} disabled={job?.status === 'RUNNING'} title="Use if channels are still hidden after Undo" onClick={() => window.confirm('Give channels back to everyone using Discord’s record of what Secure Setup changed?') && run(() => api('/gate/restore-access', 'POST', {}), 'Restoring access…')}>Restore original access</button>
               {g.hasSnapshot && <button className={ghost} disabled={job?.status === 'RUNNING'} onClick={() => window.confirm('Restore every channel permission to how it was before Secure Setup? Recruitment will be switched off.') && run(() => api('/gate/undo', 'POST'), 'Permissions restored.')}>↩ Undo</button>}
             </div>
