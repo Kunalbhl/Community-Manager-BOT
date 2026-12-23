@@ -117,8 +117,8 @@ export const secureGate = {
     if (cur.job?.status === 'RUNNING') throw new Error('Secure Setup is already running.');
 
     let memberRole: any = params.memberRoleId ? guild.roles.cache.get(params.memberRoleId) : null;
-    if (!memberRole && params.createMemberRole && !newcomersOnly) memberRole = await guild.roles.create({ name: 'Member', reason: 'Community Manager Secure Setup', permissions: [] });
-    if (!memberRole && !newcomersOnly) throw new Error('Choose the Member role (or let the bot create one).');
+    if (!memberRole && params.createMemberRole) memberRole = await guild.roles.create({ name: 'Member', reason: 'Community Manager Secure Setup', permissions: [] });
+    if (!memberRole) throw new Error('Choose the Member role (or let the bot create one).');
     if (memberRole && (memberRole.managed || memberRole.id === guild.id)) throw new Error('That role cannot be used as the Member role.');
     if (memberRole && memberRole.position >= me.roles.highest.position) throw new Error(`Move the bot’s role above “${memberRole.name}” first (Server Settings → Roles).`);
     let applicantRole: any = cur.applicantRoleId ? guild.roles.cache.get(cur.applicantRoleId) : null;
