@@ -149,6 +149,12 @@ export function startReminderScheduler() {
       if (ticks % 10 === 1) await moderationSchedulerService.processScheduledPass(); // expire warnings, blacklists, restrictions
       const { reviewRooms } = await import('./toolkit/reviewRooms.service.js');
       await reviewRooms.housekeeping(); // empty voice rooms + expired review rooms
+      if (ticks % 30 === 9) await runJob('livingPosts', 'Recruiter boards and code messages', async () => { // keep reward boards and code messages current (each server at most every ~5 hours)
+        const { recruiterBoards } = await import('./recruitment/recruiterBoards.service.js');
+        const { communitiesRepository } = await import('../repositories/index.js');
+        const comms: any[] = await (communitiesRepository as any).list().catch(() => []);
+        for (const c of comms) await recruiterBoards.refreshAll(c.id).catch(() => undefined);
+      });
       if (ticks % 30 === 2) { const { secureGate } = await import('./recruitment/secureGate.service.js'); await secureGate.recheckAll().catch(() => undefined); }
       const { giveaways, birthdays } = await import('./features/community.service.js');
       await giveaways.tick(); // end giveaways whose time is up

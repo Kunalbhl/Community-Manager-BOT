@@ -114,7 +114,8 @@ export const recruiterBoards = {
       const t = inviteRewards.tally(records, credits).get(memberId);
       const mine = grants.filter((g) => g.recruiterId === memberId).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
       const guild = await guildFor(communityId);
-      const member: any = guild ? await guild.members.fetch(memberId).catch(() => null) : null;
+      // force: a cached copy can be a few seconds old (roles just given), which showed "None yet" until the next activity.
+      const member: any = guild ? await guild.members.fetch({ user: memberId, force: true }).catch(() => guild.members.cache.get(memberId) || null) : null;
       const roles = [...new Set(mine.filter((g) => g.status === 'GRANTED').flatMap((g: any) => g.roleIdsGiven || []))].filter((id) => !member || member.roles.cache.has(id));
       const status = (s: string) => ({ GRANTED: '✅', PENDING: '⏳', FAILED: '⚠️', REVOKED: '↩️', EXPIRED: '⌛', REJECTED: '✖️' } as any)[s] || '•';
       const embed = {
@@ -184,6 +185,28 @@ export const recruiterBoards = {
       }
     }
     return found;
+  },
+
+  /**
+   * Keeps every living message current without waiting for activity: reward boards and code messages that already exist
+   * are refreshed (invites, roles, wallet, uses). Runs from the background job, at most once every few hours per server.
+   */
+  async refreshAll(communityId: string, minHours = 5) {
+    const stampId = `sweep_${communityId}`.replace(/[^\w-]/g, '_');
+    const stamp: any = await postsRepository.getById(stampId).catch(() => null);
+    if (stamp?.updatedAt && Date.now() - Date.parse(stamp.updatedAt) < minHours * 3_600_000) return 0;
+    const doc = { communityId, kind: 'sweep', key: 'all', updatedAt: new Date().toISOString() };
+    if (stamp) await postsRepository.update(stampId, doc).catch(() => undefined); else await postsRepository.create(stampId, doc).catch(() => undefined);
+    const posts: any[] = await postsRepository.list({ where: [{ field: 'communityId', operator: '==', value: communityId }] }).catch(() => []);
+    let n = 0;
+    for (const p of posts) {
+      if (p.kind !== 'board' && p.kind !== 'code') continue;
+      if (p.kind === 'board') await this.refreshRecruiter(communityId, String(p.key)).catch(() => undefined);
+      else await this.syncCode(communityId, String(p.key)).catch(() => undefined);
+      n++;
+      await new Promise((r) => setTimeout(r, 700)); // gentle on Discord
+    }
+    return n;
   },
 
   /** Re-post or refresh every code (after the channel was picked), and fill codes into closed applications. */
