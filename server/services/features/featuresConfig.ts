@@ -19,6 +19,7 @@ export interface FeaturesConfig {
     enabled: boolean; minXp: number; maxXp: number; cooldownSeconds: number;
     announce: 'SAME_CHANNEL' | 'CHANNEL' | 'DM' | 'OFF'; channelId?: string; message: string;
     noXpChannelIds: string[]; noXpRoleIds: string[]; rewards: LevelReward[]; keepOldRewards: boolean;
+    /** How much XP each level costs (default: the bot's own MEE6-style curve). */ curve?: 'mee6' | 'arcane-linear' | 'arcane-exponential' | 'arcane-flat';
     /** XP per minute spent in voice (0 = off). */ /** Automatic weekly / monthly XP highlight pictures. */ highlights?: { channelId?: string; weekly?: boolean; monthly?: boolean; hour?: number; timezone?: string; lastWeekly?: string; lastMonthly?: string }; /** Send the level-up as a picture card (default on). */ cardImage?: boolean; /** Count each member's time in voice (needs no XP). */ voiceTrack?: boolean; voiceXpPerMinute?: number; /** XP for reacting to someone else's message (0 = off) and how many reactions per day can earn it. */ /** Extra ways to earn XP. Plain on/off switches; the amounts are fixed in the bot. */ bonuses?: Partial<Record<BonusKey, boolean>>; reactionXp?: number; reactionDailyLimit?: number; voiceRequireOthers?: boolean; voiceIgnoreMuted?: boolean;
   };
   logs: {

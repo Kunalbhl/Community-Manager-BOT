@@ -48,7 +48,7 @@ export async function saveFeatureSectionHandler(req: Request, res: Response) {
         rewards: (Array.isArray(b.rewards) ? b.rewards : []).filter((r: any) => isSnowflake(r?.roleId)).slice(0, 50).map((r: any) => ({ level: int(r.level, 1, 500, 5), roleId: r.roleId })).sort((x: any, y: any) => x.level - y.level),
         keepOldRewards: b.keepOldRewards !== false,
         highlights: { channelId: snow(b.highlights?.channelId), weekly: bool(b.highlights?.weekly), monthly: bool(b.highlights?.monthly), hour: int(b.highlights?.hour, 0, 23, 9), timezone: str(b.highlights?.timezone, 40) || 'Asia/Kolkata', lastWeekly: (cur.levels as any).highlights?.lastWeekly, lastMonthly: (cur.levels as any).highlights?.lastMonthly },
-        cardImage: b.cardImage !== false, voiceTrack: b.voiceTrack !== false, voiceXpPerMinute: int(b.voiceXpPerMinute, 0, 100, 0), bonuses: Object.fromEntries(BONUS_KEYS.map((k) => [k, Boolean(b.bonuses?.[k])])), reactionXp: int(b.reactionXp, 0, 50, 0), reactionDailyLimit: int(b.reactionDailyLimit, 1, 500, 20), voiceRequireOthers: b.voiceRequireOthers !== false, voiceIgnoreMuted: b.voiceIgnoreMuted !== false,
+        curve: ['mee6', 'arcane-linear', 'arcane-exponential', 'arcane-flat'].includes(b.curve) ? b.curve : 'mee6', cardImage: b.cardImage !== false, voiceTrack: b.voiceTrack !== false, voiceXpPerMinute: int(b.voiceXpPerMinute, 0, 100, 0), bonuses: Object.fromEntries(BONUS_KEYS.map((k) => [k, Boolean(b.bonuses?.[k])])), reactionXp: int(b.reactionXp, 0, 50, 0), reactionDailyLimit: int(b.reactionDailyLimit, 1, 500, 20), voiceRequireOthers: b.voiceRequireOthers !== false, voiceIgnoreMuted: b.voiceIgnoreMuted !== false,
       } };
     } else if (section === 'logs') {
       const e = b.events || {};
@@ -285,7 +285,9 @@ export async function importMembersHandler(req: Request, res: Response) {
     const guild: any = await guildFor(communityId);
     const { wallet } = await import('../services/rewards/wallet.service.js');
     const results: { row: number; label: string; result: string; message?: string }[] = [];
-    const xpForLevel = (lv: number) => { let t = 0; for (let l = 0; l < lv; l++) t += 5 * l * l + 50 * l + 100; return t; };
+    const { curveOf, levelFromXp, xpForLevel: xpForLv } = await import('../services/features/levels.service.js');
+    const curve = await curveOf(req.params.communityId);
+    const xpForLevel = (lv: number) => xpForLv(lv, curve);
     for (const [i, r] of rows.entries()) {
       const row = Number(r.__row) || i + 2;
       let label = String(r.discordId || r.username || '').trim();
@@ -304,7 +306,13 @@ export async function importMembersHandler(req: Request, res: Response) {
         const did: string[] = [];
         const hasXp = String(r.xp ?? '').trim() !== '', hasLevel = String(r.level ?? '').trim() !== '';
         if (hasXp || hasLevel) {
-          const xp = hasXp ? Number(r.xp) : xpForLevel(Number(r.level));
+          // Level is the one that counts: XP is kept only when it really belongs to that level, otherwise XP is worked out from the Level.
+          let xp = hasXp ? Number(r.xp) : xpForLevel(Number(r.level));
+          if (hasLevel) {
+            const lv = Math.round(Number(r.level));
+            if (!Number.isFinite(lv) || lv < 0 || lv > 1000) throw new Error('Level must be a number.');
+            if (!hasXp || !Number.isFinite(xp) || levelFromXp(Math.max(0, xp), curve).level !== lv) xp = xpForLevel(lv);
+          }
           if (!Number.isFinite(xp) || xp < 0) throw new Error('XP / Level must be a number.');
           const out: any = await levels.setXp(communityId, id, name, Math.min(10_000_000, Math.round(xp)), true);
           if (member) await levels.syncLevelRoles(communityId, member, out.level ?? 0).catch(() => undefined);
