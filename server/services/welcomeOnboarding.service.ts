@@ -95,6 +95,22 @@ export class WelcomeOnboardingService {
     const config = await this.getWelcomeConfig(communityId);
     const now = new Date().toISOString();
 
+    // Keep a permanent copy of the card's background picture (links such as Discord's expire).
+    let cardChanged = false;
+    const newCard: any = (updates as any).welcomeCard;
+    if (newCard) {
+      const old: any = (config as any).welcomeCard || {};
+      if (!newCard.backgroundUrl) { delete newCard.backgroundData; cardChanged = !!old.backgroundUrl; }
+      else if (newCard.backgroundUrl !== old.backgroundUrl || !old.backgroundData) {
+        const { packBackground } = await import('./welcomeCard.service.js');
+        const packed = await packBackground(newCard.backgroundUrl);
+        if (packed) { newCard.backgroundData = packed; cardChanged = true; }
+        else if (newCard.backgroundUrl !== old.backgroundUrl) throw new BadRequestError('That background picture link cannot be loaded. Use a picture link that opens in a browser without signing in (Discord attachment links expire), then save again.');
+        else delete newCard.backgroundData;
+      } else newCard.backgroundData = old.backgroundData;
+      for (const k of ['title', 'subtitle', 'bgColor', 'accentColor', 'textColor']) if (newCard[k] !== old[k]) cardChanged = true;
+    }
+
     const updated = await welcomeOnboardingConfigsRepository.update(config.id, {
       ...updates,
       updatedAt: now,
@@ -103,6 +119,11 @@ export class WelcomeOnboardingService {
     // Switching the server welcome on without a channel creates the welcome channel (reusing an existing one first).
     if (updates.enableServerWelcome === true && !updated.welcomeChannelId) {
       import('../integrations/discord/setupProvision.js').then(({ provisionForFeature }) => provisionForFeature(communityId, 'welcome')).catch(() => undefined);
+    }
+
+    // Pictures already posted get the new look too.
+    if (cardChanged && (updated as any).welcomeCard?.enabled && updated.welcomeChannelId) {
+      this.refreshPostedCards(communityId).catch(() => undefined);
     }
 
     if (actorUserId && actorRole) {
@@ -119,6 +140,15 @@ export class WelcomeOnboardingService {
     }
 
     return updated;
+  }
+
+  /** Re-draws welcome pictures already posted in the welcome channel. */
+  async refreshPostedCards(communityId: string) {
+    const config: any = await this.getWelcomeConfig(communityId);
+    if (!config.welcomeCard?.enabled || !config.welcomeChannelId) return { checked: 0, updated: 0 };
+    const { refreshSentCards } = await import('./welcomeCard.service.js');
+    const { nameOf, pictureName } = await import('./displayName.service.js');
+    return refreshSentCards(communityId, config.welcomeChannelId, config.welcomeCard, (m: any) => pictureName(nameOf(communityId, m), m.user?.globalName, m.user?.username));
   }
 
   async updateConfig(
@@ -416,7 +446,7 @@ export class WelcomeOnboardingService {
           const m2: any = g2 ? await g2.members.fetch(applicantDiscordUserId).catch(() => null) : null;
           const { nameOf: _n, pictureName: _p } = await import('./displayName.service.js');
           const v = { memberName: _p(m2 ? _n(communityId, m2) : applicantUsername, m2?.user?.globalName, m2?.user?.username, applicantUsername), memberCount, communityName };
-          files = [{ name: 'welcome.png', data: await renderWelcomeCard({ name: v.memberName, avatarUrl: m2?.displayAvatarURL?.({ extension: 'png', size: 256 }), title: fillCard(card.title || DEFAULT_CARD.title, v), subtitle: fillCard(card.subtitle ?? DEFAULT_CARD.subtitle, v), bgColor: card.bgColor, accentColor: card.accentColor, textColor: card.textColor, backgroundUrl: card.backgroundUrl }) }];
+          files = [{ name: 'welcome.png', data: await renderWelcomeCard({ name: v.memberName, avatarUrl: m2?.displayAvatarURL?.({ extension: 'png', size: 256 }), title: fillCard(card.title || DEFAULT_CARD.title, v), subtitle: fillCard(card.subtitle ?? DEFAULT_CARD.subtitle, v), bgColor: card.bgColor, accentColor: card.accentColor, textColor: card.textColor, backgroundUrl: card.backgroundUrl, backgroundData: card.backgroundData }) }];
         } catch { /* the text welcome still goes out */ }
       }
       const chanRes = await discordService.sendChannelMessage(config.welcomeChannelId, serverText, files ? { files } : undefined);
@@ -516,7 +546,7 @@ export class WelcomeOnboardingService {
       try {
         const { renderWelcomeCard, fillCard, DEFAULT_CARD } = await import('./welcomeCard.service.js');
         const v = { memberName: pictureName(memberName, member.user?.globalName, member.user?.username), memberCount: member.guild?.memberCount, communityName };
-        files = [{ name: 'welcome.png', data: await renderWelcomeCard({ name: v.memberName, avatarUrl: member.displayAvatarURL?.({ extension: 'png', size: 256 }), title: fillCard(card.title || DEFAULT_CARD.title, v), subtitle: fillCard(card.subtitle ?? DEFAULT_CARD.subtitle, v), bgColor: card.bgColor, accentColor: card.accentColor, textColor: card.textColor, backgroundUrl: card.backgroundUrl } as any) }];
+        files = [{ name: 'welcome.png', data: await renderWelcomeCard({ name: v.memberName, avatarUrl: member.displayAvatarURL?.({ extension: 'png', size: 256 }), title: fillCard(card.title || DEFAULT_CARD.title, v), subtitle: fillCard(card.subtitle ?? DEFAULT_CARD.subtitle, v), bgColor: card.bgColor, accentColor: card.accentColor, textColor: card.textColor, backgroundUrl: card.backgroundUrl, backgroundData: card.backgroundData } as any) }];
       } catch { /* the text welcome still goes out */ }
     }
     const res: any = await discordService.sendChannelMessage(config.welcomeChannelId, text, files ? { files } : undefined);
