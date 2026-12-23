@@ -791,12 +791,52 @@ export async function applyApplicationNickname(communityId: string, discordId: s
   return name;
 }
 
+const issuing = new Set<string>();
+const pendingCodes = async () => new (await import('../repositories/firestore.repository.js')).FirestoreRepository<any>('pendingRecruiterCodes');
+/** Role-based series that are switched on (they have roles to look for). */
+function activeRoleRules(t: any): any[] { return ((t.recruitment as any).codeRules || []).filter((r: any) => r.enabled !== false && (r.roleIds || []).length); }
+
+/**
+ * Only when "Different series by role" is on: a code is given once the member holds one of those roles.
+ * Approved members who do not have the role yet wait here, and get their code the moment the role is added.
+ * Without role series, nothing waits: the code is given right at approval.
+ */
+export async function issuePendingCodeOnRole(communityId: string, member: any): Promise<string | null> {
+  if (!member?.id || member.user?.bot) return null;
+  const repo: any = await pendingCodes();
+  const id = `${communityId}_${member.id}`;
+  const pending = await repo.getById(id).catch(() => null);
+  if (!pending) return null;
+  const t: any = await getToolkit(communityId);
+  const rules = activeRoleRules(t);
+  if (rules.length && !rules.some((r) => (r.roleIds || []).some((rid: string) => member.roles?.cache?.has(rid)))) return null; // still waiting
+  const code = await issueMemberCode(communityId, member.id, pending.name || member.displayName || member.user?.username || '');
+  if (code) await repo.delete(id).catch(() => undefined);
+  return code;
+}
+
 export async function issueMemberCode(communityId: string, discordId: string, name: string): Promise<string | null> {
   const t: any = await getToolkit(communityId);
   if (!t.recruitment.codeForNewMembers) return null;
+  const lockKey = `${communityId}:${discordId}`;
+  if (issuing.has(lockKey)) return null; // approval and a role event at the same moment: only one makes the code
+  issuing.add(lockKey);
+  try {
   const { codes, apps } = await codeRepos();
   const mine = (await codes.listForTenant(communityId)).find((c: any) => (c.recruiterDiscordId || c.recruiterUserId) === discordId);
   if (mine) return mine.code;
+  // Role-based series: wait until the member has one of the chosen roles.
+  const rules = activeRoleRules(t);
+  if (rules.length) {
+    const guild: any = await guildFor(communityId);
+    const gm: any = guild ? await guild.members.fetch(discordId).catch(() => null) : null;
+    if (!gm || !rules.some((r) => (r.roleIds || []).some((rid: string) => gm.roles.cache.has(rid)))) {
+      const repo: any = await pendingCodes();
+      const pid = `${communityId}_${discordId}`;
+      if (!(await repo.getById(pid).catch(() => null))) await repo.create(pid, { communityId, discordId, name: String(name || '').slice(0, 64), createdAt: nowIso() }).catch(() => undefined);
+      return null;
+    }
+  }
   // The name for the code can come from an application answer (e.g. their in-game name).
   const qid = t.recruitment.codeNameQuestionId;
   if (qid) {
@@ -815,6 +855,7 @@ export async function issueMemberCode(communityId: string, discordId: string, na
   const sent = await dmCode(communityId, discordId, code);
   await codeLog(communityId, doc.id, code, sent ? 'DM_SENT' : 'DM_FAILED', 'bot', sent ? 'Code sent to the member by DM' : 'The member has DMs closed');
   return code;
+  } finally { issuing.delete(lockKey); }
 }
 
 async function dmCode(communityId: string, discordId: string, code: string) {
