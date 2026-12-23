@@ -59,10 +59,10 @@ export function levelFromXp(total: number, curve: XpCurve = 'mee6') {
   return { level, into: rest, needed: xpForNext(level, curve) };
 }
 
-/** The XP curve a server chose (Settings → Levels). */
+/** Internal: which XP curve a server uses. Arcane's default (linear) unless set otherwise in the database. */
 export async function curveOf(communityId: string): Promise<XpCurve> {
   const c = (await getFeatures(communityId).catch(() => null))?.levels?.curve;
-  return XP_CURVES.includes(c as XpCurve) ? (c as XpCurve) : 'mee6';
+  return XP_CURVES.includes(c as XpCurve) ? (c as XpCurve) : 'arcane-linear';
 }
 
 const cooldown = new Map<string, number>();
