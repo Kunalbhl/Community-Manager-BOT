@@ -52,7 +52,7 @@ export function RecruiterCodesManager({ communityId }: { communityId: string }) 
   const exportFile = async (template: boolean) => {
     const { default: writeXlsxFile } = await import('write-excel-file');
     const people = template ? await fetchPeople(communityId) : [];
-    const rows = template ? people.map((p) => ({ code: '', recruiterDiscordId: p.id, recruiterUsername: p.username, recruiterName: p.nickname || p.displayName || p.username, status: '', maxUses: '', expiresAt: '', totalUses: '', notes: '' }))
+    const rows = template ? people.map((p) => ({ code: '', recruiterDiscordId: p.id, recruiterUsername: p.username, recruiterName: p.shownName || p.nickname || p.displayName || p.username, status: '', maxUses: '', expiresAt: '', totalUses: '', notes: '' }))
       : (data?.codes || []).map((c) => ({ code: c.code, recruiterDiscordId: c.recruiterDiscordId || c.recruiterUserId || '', recruiterUsername: '', recruiterName: c.recruiterName || '', status: c.status || (c.isActive === false ? 'INACTIVE' : 'ACTIVE'), maxUses: c.usesRemaining ? String(c.usesRemaining) : '', expiresAt: c.expiresAt ? c.expiresAt.slice(0, 10) : '', totalUses: String(c.totalUses || 0), notes: c.notes || '' }));
     const header = COLUMNS.map((col) => ({ value: col.title, fontWeight: 'bold' as const }));
     const body = rows.map((r: any) => COLUMNS.map((col) => ({ type: String, value: String(r[col.key] ?? '') })));

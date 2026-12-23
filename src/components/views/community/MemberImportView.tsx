@@ -31,7 +31,7 @@ export function MemberImportView({ communityId }: { communityId: string }) {
     const { default: writeXlsxFile } = await import('write-excel-file');
     const header = COLUMNS.map((c) => ({ value: c.title, fontWeight: 'bold' as const }));
     const people = await fetchPeople(communityId);
-    const body = people.map((p) => [p.id, p.username, p.nickname, '', '', '', ''].map((v) => ({ type: String, value: v })));
+    const body = people.map((p) => [p.id, p.username, p.shownName || p.nickname || p.displayName || p.username, p.xp ?? '', '', '', ''].map((v) => ({ type: String, value: String(v) })));
     await writeXlsxFile([header, ...body] as any, { fileName: 'member-data-template.xlsx', columns: COLUMNS.map(() => ({ width: 22 })) } as any);
   };
   return (
