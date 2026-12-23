@@ -212,3 +212,49 @@ export async function guardApplicant(communityId: string, user: { id: string; us
   e.blacklisted = true;
   throw e;
 }
+
+
+/** Adds one Discord ban to the blacklist (skips anyone already on it, even if staff removed them). Returns true when added. */
+export async function addBanEntry(communityId: string, user: any, reason?: string | null): Promise<boolean> {
+  const id = `${communityId}_${user.id}`;
+  const cur: any = await blacklistEntriesRepository.getById(id).catch(() => null);
+  if (cur) return false;
+  const now = new Date().toISOString();
+  await blacklistEntriesRepository.create({
+    id, communityId, discordUserId: user.id, discordUsername: String(user.username || '').slice(0, 64), displayName: String(user.globalName || user.username || '').slice(0, 64), globalName: String(user.globalName || '').slice(0, 64),
+    avatarUrl: user.displayAvatarURL?.({ size: 64 }) || '', gameNames: [], aliases: [], category: 'Other',
+    reason: String(reason || 'Banned on the Discord server').slice(0, 1000), notes: 'Imported from the Discord server ban list.', evidence: [], expiresAt: null,
+    status: 'ACTIVE', actor: 'Discord ban list', timestamp: now, createdAt: now, updatedAt: now, history: [{ at: now, by: 'Discord ban list', what: 'Added from the server ban list' }],
+  } as any);
+  clearCache(communityId);
+  return true;
+}
+
+/** Reads the server's whole Discord ban list and puts everyone on the blacklist (once each). */
+export async function syncDiscordBans(communityId: string): Promise<{ found: number; added: number; error?: string }> {
+  const { guildFor } = await import('../toolkit/toolkitConfig.js');
+  const guild: any = await guildFor(communityId);
+  if (!guild) return { found: 0, added: 0, error: 'The bot is not connected to this server right now.' };
+  let found = 0, added = 0, after: string | undefined;
+  try {
+    for (let page = 0; page < 50; page++) {
+      const bans: any = await guild.bans.fetch({ limit: 1000, ...(after ? { after } : {}), cache: false });
+      const rows = Array.from(bans.values()) as any[];
+      if (!rows.length) break;
+      found += rows.length;
+      for (let i = 0; i < rows.length; i += 20) {
+        const res = await Promise.all(rows.slice(i, i + 20).map((b: any) => addBanEntry(communityId, b.user, b.reason).catch(() => false)));
+        added += res.filter(Boolean).length;
+      }
+      after = rows[rows.length - 1].user.id;
+      if (rows.length < 1000) break;
+    }
+  } catch (e: any) {
+    return { found, added, error: /Missing Permissions/i.test(String(e?.message)) ? 'Give the bot the Ban Members permission so it can read the ban list.' : String(e?.message || e) };
+  }
+  await blacklistSettingsRepository.upsert(`bansync_${communityId}`, { id: `bansync_${communityId}`, communityId, updatedAt: new Date().toISOString() } as any).catch(() => undefined);
+  return { found, added };
+}
+export async function bansSynced(communityId: string): Promise<boolean> {
+  return !!(await blacklistSettingsRepository.getById(`bansync_${communityId}`).catch(() => null));
+}

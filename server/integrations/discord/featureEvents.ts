@@ -167,6 +167,11 @@ export function attachFeatureHandlers(client: Client) {
   client.on(Events.ChannelDelete, (ch: any) => safe('log channel delete', async () => { if (ch.guild) await log(ch.guild, 'channelDelete', '➖ Channel deleted', `#${ch.name}`); }));
   client.on(Events.GuildRoleCreate, (r: any) => safe('log role create', async () => { await log(r.guild, 'roleCreate', '➕ Role created', `<@&${r.id}> · ${r.name}`); }));
   client.on(Events.GuildRoleDelete, (r: any) => safe('log role delete', async () => { await log(r.guild, 'roleDelete', '➖ Role deleted', `@${r.name}`); }));
+  client.on(Events.GuildBanAdd, (ban: any) => safe('blacklist ban', async () => {
+    const full = ban.partial ? await ban.fetch().catch(() => ban) : ban;
+    const { addBanEntry } = await import('../../services/blacklist/blacklistGuard.service.js');
+    await addBanEntry(await communityOf(ban.guild.id), ban.user, full.reason);
+  }));
   client.on(Events.GuildBanAdd, (ban: any) => safe('log ban', async () => { await log(ban.guild, 'ban', '🔨 Member banned', `<@${ban.user.id}> · ${ban.user.username}`, [{ name: 'Reason', value: ban.reason || 'No reason given' }]); }));
   client.on(Events.GuildBanRemove, (ban: any) => safe('log unban', async () => { await log(ban.guild, 'unban', '♻️ Member unbanned', `<@${ban.user.id}> · ${ban.user.username}`); }));
   client.on(Events.InviteCreate, (inv: any) => safe('log invite create', async () => { if (inv.guild) await log(inv.guild, 'inviteCreate', '🔗 Invite created', `Code **${inv.code}** in <#${inv.channelId}>${inv.inviter ? ` by <@${inv.inviter.id}>` : ''}`); }));
