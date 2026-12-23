@@ -32,14 +32,37 @@ const sortedCache = new Map<string, { at: number; rows: any[] }>();
 
 export const memberLevelsRepository = new FirestoreRepository<MemberLevelDoc>('memberLevels');
 
-export const xpForNext = (level: number) => 5 * level * level + 50 * level + 100;
+/** How much XP each level costs. 'mee6' is what the bot always used; the Arcane curves match Arcane's dashboard options. */
+export type XpCurve = 'mee6' | 'arcane-linear' | 'arcane-exponential' | 'arcane-flat';
+export const XP_CURVES: XpCurve[] = ['mee6', 'arcane-linear', 'arcane-exponential', 'arcane-flat'];
+
+/** XP needed to go from `level` to the next one. */
+export const xpForNext = (level: number, curve: XpCurve = 'mee6') => {
+  if (curve === 'arcane-linear') return level * 100 + 75;
+  if (curve === 'arcane-exponential') return 5 * level * level + 50 * level + 75;
+  if (curve === 'arcane-flat') return 1000;
+  return 5 * level * level + 50 * level + 100;
+};
+
+/** Total XP needed to reach a level. */
+export function xpForLevel(level: number, curve: XpCurve = 'mee6') {
+  let t = 0;
+  for (let l = 0; l < level; l++) t += xpForNext(l, curve);
+  return t;
+}
 
 /** Splits total XP into level + progress inside the current level. */
-export function levelFromXp(total: number) {
+export function levelFromXp(total: number, curve: XpCurve = 'mee6') {
   let level = 0;
   let rest = total;
-  while (rest >= xpForNext(level)) { rest -= xpForNext(level); level++; }
-  return { level, into: rest, needed: xpForNext(level) };
+  while (rest >= xpForNext(level, curve)) { rest -= xpForNext(level, curve); level++; }
+  return { level, into: rest, needed: xpForNext(level, curve) };
+}
+
+/** The XP curve a server chose (Settings → Levels). */
+export async function curveOf(communityId: string): Promise<XpCurve> {
+  const c = (await getFeatures(communityId).catch(() => null))?.levels?.curve;
+  return XP_CURVES.includes(c as XpCurve) ? (c as XpCurve) : 'mee6';
 }
 
 const cooldown = new Map<string, number>();
@@ -143,9 +166,10 @@ export const levels = {
       if (cfg.bonuses?.firstOfDay) gain += BONUS.firstOfDay;
       if (cfg.bonuses?.streak && streak >= 2) gain += Math.min(streak, BONUS.streakMaxDays) * BONUS.streakPerDay;
     }
-    const before = doc ? levelFromXp(doc.xp).level : 0;
+    const curve = await curveOf(communityId);
+    const before = doc ? levelFromXp(doc.xp, curve).level : 0;
     const xp = (doc?.xp || 0) + gain;
-    const after = levelFromXp(xp).level;
+    const after = levelFromXp(xp, curve).level;
     const data = { communityId, userId: message.author.id, username: nameOf(communityId, message.member, message.author), xp, level: after, messages: (doc?.messages || 0) + 1, bonusDay, streak, xpDays: bumpXpDays(doc, gain), lastXpAt: now, updatedAt: new Date().toISOString() };
     if (doc) await memberLevelsRepository.update(key, data as any);
     else await memberLevelsRepository.create(key, { id: key, ...data } as any);
@@ -222,9 +246,10 @@ export const levels = {
     const key = `${communityId}_${member.id}`;
     const doc = await memberLevelsRepository.getById(key).catch(() => null);
     if (source !== 'message') { gain = boosted((await getFeatures(communityId)).levels, member, gain); if (source !== 'bonus' && (await inDoubleEvent(communityId, member.id))) gain *= 2; }
-    const before = doc ? levelFromXp(doc.xp).level : 0;
+    const curve = await curveOf(communityId);
+    const before = doc ? levelFromXp(doc.xp, curve).level : 0;
     const xp = (doc?.xp || 0) + gain;
-    const after = levelFromXp(xp).level;
+    const after = levelFromXp(xp, curve).level;
     const data: any = { communityId, userId: member.id, username: nameOf(communityId, member), xp, level: after, messages: doc?.messages || 0, xpDays: bumpXpDays(doc, gain), lastXpAt: Date.now(), updatedAt: new Date().toISOString() };
     if (doc) await memberLevelsRepository.update(key, data); else await memberLevelsRepository.create(key, { id: key, ...data });
     if (after > before) await this.onLevelUp(communityId, { member, author: member.user, guild: member.guild, channel: where }, after).catch((err) => logger.warn(`[Levels] level-up failed: ${err?.message}`));
@@ -294,7 +319,7 @@ export const levels = {
         const { renderLevelCard } = await import('./levelCard.service.js');
         const { AttachmentBuilder } = await import('discord.js');
         const user = member?.user || message.author;
-        const png = await renderLevelCard({ name: pictureName(nameOf(communityId, member, user), user?.globalName, user?.username), avatarUrl: member?.displayAvatarURL?.({ extension: 'png', size: 256 }) || user?.displayAvatarURL?.({ extension: 'png', size: 256 }), from: Math.max(0, level - 1), to: level, ...(await (async () => { const d = await memberLevelsRepository.getById(`${communityId}_${message.author.id}`).catch(() => null); if (!d) return {}; const lf = levelFromXp(d.xp); return { xpInto: lf.into, xpNeeded: lf.needed, totalXp: d.xp }; })()) });
+        const png = await renderLevelCard({ name: pictureName(nameOf(communityId, member, user), user?.globalName, user?.username), avatarUrl: member?.displayAvatarURL?.({ extension: 'png', size: 256 }) || user?.displayAvatarURL?.({ extension: 'png', size: 256 }), from: Math.max(0, level - 1), to: level, ...(await (async () => { const d = await memberLevelsRepository.getById(`${communityId}_${message.author.id}`).catch(() => null); if (!d) return {}; const lf = levelFromXp(d.xp, await curveOf(communityId)); return { xpInto: lf.into, xpNeeded: lf.needed, totalXp: d.xp }; })()) });
         payload.files = [new AttachmentBuilder(png, { name: 'level-up.png' })];
       } catch (e: any) { logger.warn(`[Levels] level card failed: ${e?.message}`); }
     }
@@ -334,12 +359,13 @@ export const levels = {
 
   async xpBoard(communityId: string, from: string, to: string, limit = 10, includeUndated = false) {
     const all = await memberLevelsRepository.list({ where: [{ field: 'communityId', operator: '==', value: communityId }] });
+    const curve = await curveOf(communityId);
     return all
       .map((d) => {
         const gained = Object.entries(d.xpDays || {}).filter(([k]) => k >= from && k <= to).reduce((n, [, v]) => n + (v as number), 0);
         // Before daily tracking began, XP has no date. Until a full period is tracked, it counts as gained in this period.
         const undated = includeUndated ? Math.max(0, (d.xp || 0) - Object.values(d.xpDays || {}).reduce((n: number, v: any) => n + (v as number), 0)) : 0;
-        return { userId: d.userId, username: d.username, gained: gained + undated, levelNow: levelFromXp(d.xp).level, levelGained: levelFromXp(d.xp).level - levelFromXp(Math.max(0, d.xp - gained - undated)).level };
+        return { userId: d.userId, username: d.username, gained: gained + undated, levelNow: levelFromXp(d.xp, curve).level, levelGained: levelFromXp(d.xp, curve).level - levelFromXp(Math.max(0, d.xp - gained - undated), curve).level };
       })
       .filter((d) => d.gained > 0).sort((a, b) => b.gained - a.gained).slice(0, limit).map((d, i) => ({ rank: i + 1, ...d }));
   },
@@ -356,14 +382,15 @@ export const levels = {
 
   async leaderboard(communityId: string, limit = 25) {
     const all = await levels.sortedLevels(communityId);
-    return all.slice(0, limit).map((d, i) => ({ rank: i + 1, userId: d.userId, username: d.username, xp: d.xp, messages: d.messages, ...levelFromXp(d.xp) }));
+    const curve = await curveOf(communityId);
+    return all.slice(0, limit).map((d, i) => ({ rank: i + 1, userId: d.userId, username: d.username, xp: d.xp, messages: d.messages, ...levelFromXp(d.xp, curve) }));
   },
 
   async rankOf(communityId: string, userId: string) {
     const sorted = await levels.sortedLevels(communityId);
     const i = sorted.findIndex((d) => d.userId === userId);
     if (i < 0) return null;
-    return { rank: i + 1, total: sorted.length, xp: sorted[i].xp, messages: sorted[i].messages, ...levelFromXp(sorted[i].xp) };
+    return { rank: i + 1, total: sorted.length, xp: sorted[i].xp, messages: sorted[i].messages, ...levelFromXp(sorted[i].xp, await curveOf(communityId)) };
   },
 
   /** Staff tool: set a member's XP (e.g. migrate from another bot). */
@@ -372,7 +399,7 @@ export const levels = {
     const doc: any = await memberLevelsRepository.getById(key).catch(() => null);
     const target = Math.max(0, Math.round(xp));
     // XP added by staff counts as gained today in the weekly picture.
-    const data: any = { communityId, userId, username, xp: target, level: levelFromXp(target).level, updatedAt: new Date().toISOString() };
+    const data: any = { communityId, userId, username, xp: target, level: levelFromXp(target, await curveOf(communityId)).level, updatedAt: new Date().toISOString() };
     if (!imported && target > (doc?.xp || 0)) data.xpDays = bumpXpDays(doc, target - (doc?.xp || 0));
     if (doc) return memberLevelsRepository.update(key, data as any);
     return memberLevelsRepository.create(key, { id: key, messages: 0, lastXpAt: 0, ...data } as any);
