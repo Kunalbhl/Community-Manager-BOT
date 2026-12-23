@@ -535,7 +535,7 @@ export async function gateLockHandler(req: Request, res: Response) {
       const staff = [t0.recruitment.reviewChannelId, t0.recruitment.logChannelId].filter(Boolean);
       if (ids(b.publicChannelIds, 10).some((id: string) => staff.includes(id))) throw new Error('Staff channels (applications, recruitment log) can’t be public.');
     }
-    await secureGate.lock(req.params.communityId, { memberRoleId: isSnowflake(b.memberRoleId) ? b.memberRoleId : undefined, createMemberRole: Boolean(b.createMemberRole), publicChannelIds: ids(b.publicChannelIds, 10), actorId: actor(req) });
+    await secureGate.lock(req.params.communityId, { memberRoleId: isSnowflake(b.memberRoleId) ? b.memberRoleId : undefined, createMemberRole: Boolean(b.createMemberRole), publicChannelIds: ids(b.publicChannelIds, 10), actorId: actor(req), mode: b.mode === 'EVERYONE' ? 'EVERYONE' : 'NEWCOMERS' });
     await auditService.log({ communityId: req.params.communityId, actorUserId: actor(req), actorRole: 'OWNER', action: 'SECURE_SETUP_LOCK' as any, targetType: 'guild', targetId: req.params.communityId }).catch(() => undefined);
     ok(res, { started: true });
   } catch (err) { fail(res, err); }
