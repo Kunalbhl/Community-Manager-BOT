@@ -125,12 +125,15 @@ export const secureGate = {
     if (!applicantRole) applicantRole = guild.roles.cache.find((r: any) => r.name === 'Applicant') || (await guild.roles.create({ name: 'Applicant', reason: 'Community Manager Secure Setup', permissions: [] }));
 
     // Snapshot every channel's permissions first (Undo restores these exactly).
-    const snapshot = Array.from(guild.channels.cache.values()).filter((c: any) => c.permissionOverwrites && !isObfuscated(c)).map((c: any) => ({
+    // If an earlier lock was never undone, the server is ALREADY changed: keep that first snapshot, otherwise Undo would only
+    // bring back the locked state and the original permissions would be lost.
+    const keepOld = Boolean(cur.snapshot?.length) && cur.job?.status !== 'UNDONE';
+    const snapshot = keepOld ? cur.snapshot! : Array.from(guild.channels.cache.values()).filter((c: any) => c.permissionOverwrites && !isObfuscated(c)).map((c: any) => ({
       channelId: c.id,
       overwrites: Array.from(c.permissionOverwrites.cache.values()).map((o: any) => ({ id: o.id, type: o.type, allow: o.allow.bitfield.toString(), deny: o.deny.bitfield.toString() })),
     }));
     await saveGate(communityId, {
-      memberRoleId: memberRole?.id, mode: newcomersOnly ? 'NEWCOMERS' : 'EVERYONE', applicantRoleId: applicantRole.id, publicChannelIds: publicIds, snapshot, snapshotAt: new Date().toISOString(),
+      memberRoleId: memberRole?.id, mode: newcomersOnly ? 'NEWCOMERS' : 'EVERYONE', applicantRoleId: applicantRole.id, publicChannelIds: publicIds, snapshot, snapshotAt: keepOld ? cur.snapshotAt : new Date().toISOString(),
       verified: false, job: { status: 'RUNNING', step: newcomersOnly ? 'Hiding channels from new joiners' : 'Giving the Member role to current members', done: 0, total: 0, at: new Date().toISOString() },
     });
 
@@ -417,7 +420,8 @@ export const secureGate = {
     const guild = await guildFor(communityId);
     if (!guild) throw new Error('The bot is not connected to this server right now.');
     const gate = await getGate(communityId);
-    if (!gate.snapshot?.length) throw new Error('There is nothing to undo.');
+    // No saved snapshot: rebuild from Discord's audit log of the bot's own changes instead of giving up.
+    if (!gate.snapshot?.length) { await this.restoreAccess(communityId); return 0; }
     let restored = 0;
     for (const s of gate.snapshot) {
       const c: any = guild.channels.cache.get(s.channelId);
