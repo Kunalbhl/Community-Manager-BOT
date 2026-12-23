@@ -503,6 +503,7 @@ router.put(`${tk}/gate/roles`, requireTenantAccess(), requirePermission('setting
 router.get(`${tk}/gate/access`, requireTenantAccess(), requirePermission('settings.manage'), Toolkit.gateAccessHandler);
 router.post(`${tk}/gate/game-access`, requireTenantAccess(), requirePermission('settings.manage'), Toolkit.gateGameAccessHandler);
 router.post(`${tk}/gate/lock`, requireTenantAccess(), requirePermission('settings.manage'), Toolkit.gateLockHandler);
+router.post(`${tk}/gate/restore-access`, requireTenantAccess(), requirePermission('settings.manage'), Toolkit.gateRestoreAccessHandler);
 router.post(`${tk}/gate/undo`, requireTenantAccess(), requirePermission('settings.manage'), Toolkit.gateUndoHandler);
 router.post(`${tk}/gate/confirm`, requireTenantAccess(), requirePermission('settings.manage'), Toolkit.gateConfirmHandler);
 router.get(`${tk}/sheets`, requireTenantAccess(), requirePermission('settings.manage'), Toolkit.sheetScriptHandler);
