@@ -13,7 +13,7 @@ import { buildCode, nameWords } from '../../../../shared/utils/nameWords.js';
  * Recruiter codes in one place: naming series, create (optionally DM the code), import / export
  * with Excel, edit, activate / deactivate, delete, and each code's history.
  */
-interface Code { id: string; code: string; recruiterDiscordId?: string; recruiterUserId?: string; recruiterName?: string; status?: string; isActive?: boolean; totalUses?: number; usesRemaining?: number; expiresAt?: string; notes?: string; createdAt?: string; source?: string }
+interface Code { id: string; code: string; recruiterDiscordId?: string; recruiterUserId?: string; recruiterName?: string; recruiterUsername?: string; status?: string; isActive?: boolean; totalUses?: number; usesRemaining?: number; expiresAt?: string; notes?: string; createdAt?: string; source?: string }
 
 const COLUMNS = [
   { key: 'code', title: 'Code', hint: 'Required. Letters, numbers, - and _' },
@@ -53,7 +53,7 @@ export function RecruiterCodesManager({ communityId }: { communityId: string }) 
     const { default: writeXlsxFile } = await import('write-excel-file');
     const people = template ? await fetchPeople(communityId) : [];
     const rows = template ? people.map((p) => ({ code: '', recruiterDiscordId: p.id, recruiterUsername: p.username, recruiterName: p.shownName || p.nickname || p.displayName || p.username, status: '', maxUses: '', expiresAt: '', totalUses: '', notes: '' }))
-      : (data?.codes || []).map((c) => ({ code: c.code, recruiterDiscordId: c.recruiterDiscordId || c.recruiterUserId || '', recruiterUsername: '', recruiterName: c.recruiterName || '', status: c.status || (c.isActive === false ? 'INACTIVE' : 'ACTIVE'), maxUses: c.usesRemaining ? String(c.usesRemaining) : '', expiresAt: c.expiresAt ? c.expiresAt.slice(0, 10) : '', totalUses: String(c.totalUses || 0), notes: c.notes || '' }));
+      : (data?.codes || []).map((c) => ({ code: c.code, recruiterDiscordId: c.recruiterDiscordId || c.recruiterUserId || '', recruiterUsername: c.recruiterUsername || '', recruiterName: c.recruiterName || '', status: c.status || (c.isActive === false ? 'INACTIVE' : 'ACTIVE'), maxUses: c.usesRemaining ? String(c.usesRemaining) : '', expiresAt: c.expiresAt ? c.expiresAt.slice(0, 10) : '', totalUses: String(c.totalUses || 0), notes: c.notes || '' }));
     const header = COLUMNS.map((col) => ({ value: col.title, fontWeight: 'bold' as const }));
     const body = rows.map((r: any) => COLUMNS.map((col) => ({ type: String, value: String(r[col.key] ?? '') })));
     await writeXlsxFile([header, ...body] as any, { fileName: template ? 'recruiter-codes-template.xlsx' : `recruiter-codes-${new Date().toISOString().slice(0, 10)}.xlsx`, columns: COLUMNS.map(() => ({ width: 22 })) } as any);
@@ -96,7 +96,7 @@ export function RecruiterCodesManager({ communityId }: { communityId: string }) 
                   return (
                     <tr key={c.id} className="hover:bg-slate-50">
                       <td className="px-4 py-3 font-mono font-bold text-slate-900">{c.code}{c.source === 'IMPORT' && <span className="ml-2 rounded bg-sky-50 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-sky-700">imported</span>}</td>
-                      <td className="px-4 py-3 text-slate-700"><MemberName id={c.recruiterDiscordId || c.recruiterUserId} communityId={communityId} fallback={c.recruiterName} /></td>
+                      <td className="px-4 py-3 text-slate-700"><div><MemberName id={c.recruiterDiscordId || c.recruiterUserId} communityId={communityId} fallback={c.recruiterName} /></div>{c.recruiterUsername && c.recruiterUsername !== c.recruiterName ? <div className="text-xs text-slate-400">@{c.recruiterUsername}</div> : null}</td>
                       <td className="px-4 py-3">
                         <button title={active ? 'Click to deactivate' : 'Click to activate'} onClick={() => api(`/codes/${c.id}`, 'PUT', { status: active ? 'INACTIVE' : 'ACTIVE' }).then(() => { flash(true, `${c.code} ${active ? 'deactivated' : 'activated'}.`); load(); }).catch((e: any) => flash(false, e.message))}
                           className={`rounded-full px-2.5 py-1 text-xs font-bold ${active ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>{active ? 'Active' : 'Inactive'}</button>

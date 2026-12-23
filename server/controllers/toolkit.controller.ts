@@ -1023,8 +1023,11 @@ export async function importCodesHandler(req: Request, res: Response) {
         }
         if (!isSnowflake(discordId)) throw new Error('Recruiter not found: add their Discord ID or exact username.');
         const status = String(r.status || 'ACTIVE').toUpperCase() === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE';
+        const gm: any = guild?.members?.cache?.get(discordId); // in the server: use their real server name and username
         const data: any = {
-          recruiterUserId: discordId, recruiterDiscordId: discordId, recruiterName: String(r.recruiterName || r.recruiterUsername || '').slice(0, 64),
+          recruiterUserId: discordId, recruiterDiscordId: discordId,
+          recruiterName: String(gm?.displayName || r.recruiterName || r.recruiterUsername || '').slice(0, 64),
+          recruiterUsername: String(gm?.user?.username || r.recruiterUsername || '').replace(/^@/, '').slice(0, 64),
           status, isActive: status === 'ACTIVE', usesRemaining: r.maxUses ? Math.max(1, Number(r.maxUses)) : undefined,
           expiresAt: r.expiresAt && !isNaN(new Date(r.expiresAt).getTime()) ? new Date(r.expiresAt).toISOString() : undefined,
           notes: String(r.notes || '').slice(0, 300), updatedAt: nowIso(),
