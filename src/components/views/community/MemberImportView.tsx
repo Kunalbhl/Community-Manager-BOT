@@ -13,7 +13,7 @@ const COLUMNS = [
   { key: 'username', title: 'Discord name', hint: 'Their Discord username (filled in for you)' },
   { key: 'nickname', title: 'Nickname', hint: 'Their server nickname. Change it and the bot renames them in Discord' },
   { key: 'xp', title: 'XP', hint: 'Their current total XP' },
-  { key: 'level', title: 'Level', hint: 'The level counts most. If the XP does not fit this level, the bot sets the XP for that level for you' },
+  { key: 'level', title: 'Level', hint: 'Their current level (this is the one that counts)' },
   { key: 'rewardItem', title: 'Reward item', hint: 'Name of the reward item, as in Rewards → Wallet' },
   { key: 'rewardBalance', title: 'Reward balance', hint: 'How many they have right now' },
 ] as const;

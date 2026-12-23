@@ -144,19 +144,6 @@ function LevelsTab({ api, cfg, res, onSave }: any) {
               <p className="mt-2 text-xs text-slate-500">The server’s AFK channel and channels in “No XP in channels” never give voice XP.</p>
             </div>
             <div className="rounded-xl border border-slate-200 p-4 md:col-span-3">
-              <div className="font-semibold text-slate-900">How much XP each level needs</div>
-              <p className="text-xs text-slate-500">Pick the same curve your old bot used, so members keep the level they had. Members keep their XP; only the level they show changes. “Arcane” options match Arcane’s dashboard (Leveling → XP options → Formula).</p>
-              <div className="mt-3 grid gap-3 md:grid-cols-3">
-                <Label t="Level curve"><select className={input} value={c.curve || 'mee6'} onChange={(e) => setC({ ...c, curve: e.target.value })}>
-                  <option value="mee6">Standard (5·L² + 50·L + 100) — MEE6 style</option>
-                  <option value="arcane-linear">Arcane: Linear, the default (100·L + 75)</option>
-                  <option value="arcane-exponential">Arcane: Exponential (5·L² + 50·L + 75)</option>
-                  <option value="arcane-flat">Arcane: Flat (1000 every level)</option>
-                </select></Label>
-              </div>
-              <p className="mt-2 text-xs text-slate-500">L is the member’s current level; the number is the XP needed to reach the next one.</p>
-            </div>
-            <div className="rounded-xl border border-slate-200 p-4 md:col-span-3">
               <div className="font-semibold text-slate-900">Reaction XP</div>
               <p className="text-xs text-slate-500">A small amount of XP when a member reacts with an emoji to someone else’s message, picture or post. Your own messages and bots’ messages don’t count, and each message gives XP only once per person.</p>
               <div className="mt-3 grid gap-3 md:grid-cols-3">
