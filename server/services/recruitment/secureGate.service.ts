@@ -11,7 +11,7 @@
  */
 import { isObfuscated } from '../../integrations/discord/channelAccess.js';
 import { allMembers } from '../../integrations/discord/memberFetch.js';
-import { PermissionFlagsBits, ChannelType } from 'discord.js';
+import { PermissionFlagsBits, ChannelType, AuditLogEvent } from 'discord.js';
 import { logger } from '../../logging/logger.js';
 import { FirestoreRepository } from '../../repositories/firestore.repository.js';
 import { guildFor, isSnowflake, getToolkit } from '../toolkit/toolkitConfig.js';
@@ -427,6 +427,70 @@ export const secureGate = {
     }
     await saveGate(communityId, { verified: false, job: { status: 'UNDONE', step: `Restored ${restored} channel(s)`, done: restored, total: gate.snapshot.length, at: new Date().toISOString() } });
     return restored;
+  },
+
+
+  /**
+   * Emergency repair: puts back what the older whole-server lock changed, using Discord's own audit log of the bot's
+   * changes (the saved snapshot may already be the locked state if the lock was run twice). Channels the lock hid from
+   * @everyone get their @everyone view back, and the Member-role access the lock added is removed. Nothing else is touched.
+   */
+  async restoreAccess(communityId: string) {
+    const guild: any = await guildFor(communityId);
+    if (!guild) throw new Error('The bot is not connected to this server right now.');
+    const cur = await getGate(communityId);
+    if (cur.job?.status === 'RUNNING') throw new Error('Secure Setup is already running.');
+    const V = PermissionFlagsBits.ViewChannel;
+    // oldest entry per channel+role = the true original state
+    const first = new Map<string, { ch: string; role: string; created: boolean; oldAllow: bigint; oldDeny: bigint; kind: 'hidden' | 'member' }>();
+    for (const type of [AuditLogEvent.ChannelOverwriteCreate, AuditLogEvent.ChannelOverwriteUpdate]) {
+      let before: string | undefined;
+      for (let page = 0; page < 12; page++) {
+        const logs: any = await guild.fetchAuditLogs({ type, limit: 100, before }).catch(() => null);
+        const entries: any[] = logs ? Array.from(logs.entries.values()) : [];
+        if (!entries.length) break;
+        for (const e of entries) {
+          const reason = String(e.reason || '');
+          const kind = /Secure Setup: hidden from newcomers/.test(reason) ? 'hidden' : /Secure Setup: members keep access/.test(reason) ? 'member' : null;
+          const ch = e.target?.id, role = e.extra?.id;
+          if (!kind || !ch || !role) continue;
+          if (kind === 'hidden' && role !== guild.id) continue;
+          const chg = (k: string) => (e.changes || []).find((c: any) => c.key === k);
+          const big = (v: any) => { try { return BigInt(String(v ?? 0)); } catch { return 0n; } };
+          first.set(`${kind}:${ch}:${role}`, { ch, role, kind, created: type === AuditLogEvent.ChannelOverwriteCreate, oldAllow: big(chg('allow')?.old), oldDeny: big(chg('deny')?.old) });
+        }
+        before = entries[entries.length - 1].id;
+      }
+    }
+    const todo = Array.from(first.values());
+    if (!todo.length) throw new Error('Discord’s audit log has no Secure Setup changes to put back.');
+    await saveGate(communityId, { verified: false, job: { status: 'RUNNING', step: 'Restoring channel access', done: 0, total: todo.length, at: new Date().toISOString() } });
+    void (async () => {
+      let done = 0, fixed = 0;
+      const errs = new Set<string>();
+      try {
+        for (const t of todo) {
+          const c: any = guild.channels.cache.get(t.ch);
+          done++;
+          if (!c?.permissionOverwrites || isObfuscated(c)) continue;
+          try {
+            if (t.kind === 'hidden') {
+              await c.permissionOverwrites.edit(guild.roles.everyone, { ViewChannel: (t.oldAllow & V) ? true : null }, { reason: 'Secure Setup repair: give channel back to everyone' });
+              fixed++;
+            } else if (!(t.oldAllow & V)) {
+              await c.permissionOverwrites.edit(t.role, { ViewChannel: null }, { reason: 'Secure Setup repair: remove access the lock added' });
+              const ow = c.permissionOverwrites.cache.get(t.role);
+              if (ow && !ow.allow.bitfield && !ow.deny.bitfield) await c.permissionOverwrites.delete(t.role, 'Secure Setup repair').catch(() => undefined);
+            }
+          } catch (e: any) { if (errs.size < 4) errs.add(`#${c.name}: ${e?.message || e}`); }
+          if (done % 10 === 0) await saveGate(communityId, { job: { status: 'RUNNING', step: 'Restoring channel access', done, total: todo.length, at: new Date().toISOString() } });
+        }
+        await saveGate(communityId, { job: { status: 'UNDONE', step: `Access restored on ${fixed} channel(s)`, done: todo.length, total: todo.length, error: errs.size ? Array.from(errs).join(' | ') : undefined, at: new Date().toISOString() } });
+      } catch (err: any) {
+        await saveGate(communityId, { job: { status: 'FAILED', step: 'Restore stopped', done, total: todo.length, error: err?.message, at: new Date().toISOString() } });
+      }
+    })();
+    return { started: true, channels: todo.filter((t) => t.kind === 'hidden').length };
   },
 
   /** Owner confirms Apply to Join is off; passes only if nothing leaks. */

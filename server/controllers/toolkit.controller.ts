@@ -523,6 +523,12 @@ export async function gateStatusHandler(req: Request, res: Response) {
     ok(res, { ...s, gate: { ...gate, hasSnapshot: Boolean(snapshot?.length) } });
   } catch (err) { fail(res, err, 500); }
 }
+export async function gateRestoreAccessHandler(req: Request, res: Response) {
+  try {
+    const { secureGate } = await import('../services/recruitment/secureGate.service.js');
+    ok(res, await secureGate.restoreAccess(req.params.communityId));
+  } catch (err) { fail(res, err); }
+}
 export async function gateLockHandler(req: Request, res: Response) {
   try {
     const { secureGate } = await import('../services/recruitment/secureGate.service.js');
