@@ -61,7 +61,7 @@ export async function setupGuideHandler(req: Request, res: Response) {
       {
         key: 'recruitment', title: 'Recruitment', description: 'Lock the server for newcomers, set up the application, the interview, the apply panel, recruiter codes and rewards.',
         steps: [
-          { required: true, label: 'Lock the server for newcomers', done: Boolean(gate.memberRoleId && gate.publicChannelIds?.length && gate.job?.status !== 'FAILED'), section: 'server-tools', tab: 'recruit', find: 'Secure Setup' , feature: 'recruitment' },
+          { required: true, label: 'Lock the server for newcomers', done: Boolean((gate.memberRoleId || gate.mode === 'NEWCOMERS') && gate.publicChannelIds?.length && gate.job?.status !== 'FAILED'), section: 'server-tools', tab: 'recruit', find: 'Secure Setup' , feature: 'recruitment' },
           { required: true, label: 'Confirm Discord’s Apply to Join is off', done: gate.verified, section: 'server-tools', tab: 'recruit', find: 'Secure Setup' , feature: 'recruitment' },
           { label: 'Rules & guidelines written', done: rules.length > 0, section: 'server-tools', tab: 'recruit', find: 'Server rules', hint: 'Shown to applicants before the quiz.' , feature: 'recruitment' },
           { required: true, label: 'Application questions', done: qs.length > 0, section: 'server-tools', tab: 'recruit', find: 'Application questions' , feature: 'recruitment' },

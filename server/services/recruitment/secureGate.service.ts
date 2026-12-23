@@ -24,6 +24,8 @@ export interface GateDoc {
   verifiedBy?: string;
   nativeApplyOffConfirmed: boolean;
   memberRoleId?: string;
+  /** NEWCOMERS: only people who join from now on are limited (Applicant role); current members, @everyone and their roles stay untouched. EVERYONE: the older full lock. */
+  mode?: 'NEWCOMERS' | 'EVERYONE';
   applicantRoleId?: string;
   /** More roles given on approval, besides the Member role (e.g. a starter role). */
   approvedExtraRoleIds?: string[];
@@ -54,11 +56,13 @@ async function saveGate(communityId: string, patch: Partial<GateDoc>): Promise<G
 }
 
 /** Channels a brand-new joiner (only @everyone) can see right now. */
-function newcomerVisible(guild: any) {
+function newcomerVisible(guild: any, applicantRoleId?: string) {
   const everyone = guild.roles.everyone;
   return Array.from(guild.channels.cache.values())
     .filter((c: any) => VISIBLE_TYPES.has(c.type) && c.type !== ChannelType.GuildCategory && !isObfuscated(c))
     .filter((c: any) => c.permissionsFor(everyone)?.has(PermissionFlagsBits.ViewChannel))
+    // Newcomers-only mode: a channel the Applicant role is denied is not visible to a new joiner.
+    .filter((c: any) => !(applicantRoleId && c.permissionOverwrites?.cache?.get(applicantRoleId)?.deny?.has(PermissionFlagsBits.ViewChannel)))
     .sort((a: any, b: any) => a.rawPosition - b.rawPosition)
     .map((c: any) => ({ id: c.id, name: c.name, type: c.type, parent: c.parent?.name || null }));
 }
@@ -77,7 +81,7 @@ export const secureGate = {
     const gate = await getGate(communityId);
     const guild = await guildFor(communityId);
     if (!guild) return { gate, connected: false, visible: [], leaks: [], botOk: false, problems: ['The bot is not connected to this server.'] };
-    const visible = newcomerVisible(guild);
+    const visible = newcomerVisible(guild, gate.mode === 'NEWCOMERS' ? gate.applicantRoleId : undefined);
     const statIds = await statChannelIds(communityId);
     const leaks = visible.filter((c) => !gate.publicChannelIds.includes(c.id) && !statIds.has(c.id));
     const me = guild.members.me;
@@ -85,6 +89,8 @@ export const secureGate = {
     if (!me?.permissions.has(PermissionFlagsBits.ManageRoles)) problems.push('The bot needs the **Manage Roles** permission.');
     if (!me?.permissions.has(PermissionFlagsBits.ManageChannels)) problems.push('The bot needs the **Manage Channels** permission.');
     const memberRole = gate.memberRoleId ? guild.roles.cache.get(gate.memberRoleId) : null;
+    const appRole = gate.applicantRoleId ? guild.roles.cache.get(gate.applicantRoleId) : null;
+    if (gate.mode === 'NEWCOMERS' && appRole && me && appRole.position >= me.roles.highest.position) problems.push(`Move the bot’s role above **${appRole.name}** (Server Settings → Roles).`);
     if (memberRole && me && memberRole.position >= me.roles.highest.position) problems.push(`Move the bot’s role above **${memberRole.name}** (Server Settings → Roles).`);
     if (/Missing Permissions/i.test(gate.job?.error || '') && !me?.permissions.has(PermissionFlagsBits.Administrator)) {
       problems.push('Discord blocked some channel changes. Give **Community Manager** the **Administrator** permission (Server Settings → Roles), run Lock again, then you may remove it.');
@@ -94,7 +100,8 @@ export const secureGate = {
   },
 
   /** Lock the server. Runs in the background; progress is saved on the gate document. */
-  async lock(communityId: string, params: { memberRoleId?: string; createMemberRole?: boolean; publicChannelIds: string[]; actorId: string }) {
+  async lock(communityId: string, params: { memberRoleId?: string; createMemberRole?: boolean; publicChannelIds: string[]; actorId: string; mode?: 'NEWCOMERS' | 'EVERYONE' }) {
+    const newcomersOnly = params.mode === 'NEWCOMERS';
     const guild = await guildFor(communityId);
     if (!guild) throw new Error('The bot is not connected to this server right now.');
     const me = guild.members.me;
@@ -110,10 +117,10 @@ export const secureGate = {
     if (cur.job?.status === 'RUNNING') throw new Error('Secure Setup is already running.');
 
     let memberRole: any = params.memberRoleId ? guild.roles.cache.get(params.memberRoleId) : null;
-    if (!memberRole && params.createMemberRole) memberRole = await guild.roles.create({ name: 'Member', reason: 'Community Manager Secure Setup', permissions: [] });
-    if (!memberRole) throw new Error('Choose the Member role (or let the bot create one).');
-    if (memberRole.managed || memberRole.id === guild.id) throw new Error('That role cannot be used as the Member role.');
-    if (memberRole.position >= me.roles.highest.position) throw new Error(`Move the bot’s role above “${memberRole.name}” first (Server Settings → Roles).`);
+    if (!memberRole && params.createMemberRole && !newcomersOnly) memberRole = await guild.roles.create({ name: 'Member', reason: 'Community Manager Secure Setup', permissions: [] });
+    if (!memberRole && !newcomersOnly) throw new Error('Choose the Member role (or let the bot create one).');
+    if (memberRole && (memberRole.managed || memberRole.id === guild.id)) throw new Error('That role cannot be used as the Member role.');
+    if (memberRole && memberRole.position >= me.roles.highest.position) throw new Error(`Move the bot’s role above “${memberRole.name}” first (Server Settings → Roles).`);
     let applicantRole: any = cur.applicantRoleId ? guild.roles.cache.get(cur.applicantRoleId) : null;
     if (!applicantRole) applicantRole = guild.roles.cache.find((r: any) => r.name === 'Applicant') || (await guild.roles.create({ name: 'Applicant', reason: 'Community Manager Secure Setup', permissions: [] }));
 
@@ -123,8 +130,8 @@ export const secureGate = {
       overwrites: Array.from(c.permissionOverwrites.cache.values()).map((o: any) => ({ id: o.id, type: o.type, allow: o.allow.bitfield.toString(), deny: o.deny.bitfield.toString() })),
     }));
     await saveGate(communityId, {
-      memberRoleId: memberRole.id, applicantRoleId: applicantRole.id, publicChannelIds: publicIds, snapshot, snapshotAt: new Date().toISOString(),
-      verified: false, job: { status: 'RUNNING', step: 'Giving the Member role to current members', done: 0, total: 0, at: new Date().toISOString() },
+      memberRoleId: memberRole?.id, mode: newcomersOnly ? 'NEWCOMERS' : 'EVERYONE', applicantRoleId: applicantRole.id, publicChannelIds: publicIds, snapshot, snapshotAt: new Date().toISOString(),
+      verified: false, job: { status: 'RUNNING', step: newcomersOnly ? 'Hiding channels from new joiners' : 'Giving the Member role to current members', done: 0, total: 0, at: new Date().toISOString() },
     });
 
     const errors = new Set<string>();
@@ -132,13 +139,47 @@ export const secureGate = {
     void (async () => {
       try {
         // 1. Every current human member gets the Member role (nobody loses access).
-        const members = await allMembers(guild);
-        const todo = Array.from(members.values()).filter((m: any) => !m.user.bot && !m.roles.cache.has(memberRole.id));
+        const members = newcomersOnly ? new Map() : await allMembers(guild);
+        const todo = memberRole ? Array.from(members.values()).filter((m: any) => !m.user.bot && !m.roles.cache.has(memberRole.id)) : [];
         let done = 0;
         for (const m of todo as any[]) {
           await m.roles.add(memberRole.id, 'Secure Setup: existing member keeps access').catch(note(`role for ${m.user?.username}`));
           done++;
           if (done % 10 === 0) await saveGate(communityId, { job: { status: 'RUNNING', step: 'Giving the Member role to current members', done, total: todo.length, at: new Date().toISOString() } });
+        }
+        if (newcomersOnly) {
+          // 2. New joiners only: the Applicant role is denied every channel that is not public. Nobody else is touched.
+          const chans = Array.from(guild.channels.cache.values()).filter((c: any) => VISIBLE_TYPES.has(c.type) && !isObfuscated(c)) as any[];
+          const kept: string[] = [];
+          let n = 0;
+          for (const c of chans) {
+            n++;
+            if (joinIds.has(c.id)) continue;
+            if (publicIds.includes(c.id)) {
+              if (c.permissionOverwrites?.cache?.get(applicantRole.id)?.deny?.has(PermissionFlagsBits.ViewChannel)) await c.permissionOverwrites.edit(applicantRole.id, { ViewChannel: true }, { reason: 'Secure Setup: public channel' }).catch(note(`#${c.name}`));
+              continue;
+            }
+            if (c.permissionsFor(guild.roles.everyone)?.has(PermissionFlagsBits.ViewChannel) || c.type === ChannelType.GuildCategory) {
+              await c.permissionOverwrites.edit(applicantRole.id, { ViewChannel: false }, { reason: 'Secure Setup: hidden from new joiners' }).catch((e: any) => {
+                if (/onboarding/i.test(e?.message || '')) { publicIds.push(c.id); kept.push(c.name); return; }
+                note(`#${c.name}`)(e);
+              });
+            }
+            if (n % 10 === 0) await saveGate(communityId, { job: { status: 'RUNNING', step: 'Hiding channels from new joiners', done: n, total: chans.length, at: new Date().toISOString() } });
+          }
+          for (const id of joinIds) {
+            const jc: any = guild.channels.cache.get(id);
+            if (!jc?.permissionOverwrites) continue;
+            await jc.permissionOverwrites.edit(guild.roles.everyone, { ViewChannel: false }, { reason: 'Secure Setup: joining channel is for applicants' }).catch(note(`#${jc.name}`));
+            await jc.permissionOverwrites.edit(applicantRole.id, { ViewChannel: true, ReadMessageHistory: true }, { reason: 'Secure Setup: Applicant sees the joining channel' }).catch(note(`#${jc.name} (applicant)`));
+          }
+          const leaks2 = newcomerVisible(guild, applicantRole.id).filter((c) => !publicIds.includes(c.id));
+          await saveGate(communityId, {
+            publicChannelIds: publicIds,
+            job: { status: leaks2.length ? 'FAILED' : 'DONE', step: leaks2.length ? `${leaks2.length} channel(s) are still visible to new joiners` : `Done. New joiners now see only the public channels${kept.length ? `. Kept public for Discord Onboarding: ${kept.join(', ')}` : ''}`, done: chans.length, total: chans.length, error: errors.size ? Array.from(errors).join(' | ') : undefined, at: new Date().toISOString() },
+            lastCheck: { at: new Date().toISOString(), leaks: leaks2.map((l) => ({ id: l.id, name: l.name })) },
+          });
+          return;
         }
         // 2. Hide everything except the public channels from newcomers; Member keeps access.
         const channels = Array.from(guild.channels.cache.values()).filter((c: any) => VISIBLE_TYPES.has(c.type)) as any[];
@@ -393,7 +434,7 @@ export const secureGate = {
     if (!nativeApplyOff) throw new Error('Please turn off Discord’s Apply to Join first and tick the box.');
     const s = await this.status(communityId);
     if (!s.connected) throw new Error('The bot is not connected to this server right now.');
-    if (!s.gate.memberRoleId) throw new Error('Run the lock step first.');
+    if (!s.gate.memberRoleId && s.gate.mode !== 'NEWCOMERS') throw new Error('Run the lock step first.');
     if (s.leaks.length) throw new Error(`These channels are still visible to newcomers: ${s.leaks.map((l: any) => `#${l.name}`).join(', ')}. Lock them or mark them public.`);
     const saved = await saveGate(communityId, { verified: true, nativeApplyOffConfirmed: true, verifiedAt: new Date().toISOString(), verifiedBy: actorId, lastCheck: { at: new Date().toISOString(), leaks: [] } });
     // Setup is confirmed: tell people what each channel is for (never blocks the confirmation).
@@ -414,11 +455,12 @@ export const secureGate = {
   /** Approved: open the server for them. */
   async onApproved(communityId: string, discordUserId: string) {
     const g = await getGate(communityId);
-    if (!g.memberRoleId || g.memberRoleId === g.applicantRoleId) return;
+    if (g.memberRoleId === g.applicantRoleId && g.memberRoleId) return;
+    if (!g.memberRoleId && g.mode !== 'NEWCOMERS') return;
     const guild = await guildFor(communityId);
     const m = await guild?.members.fetch(discordUserId).catch(() => null);
     if (!m) return;
-    await m.roles.add(g.memberRoleId, 'Application approved').catch(() => undefined);
+    if (g.memberRoleId) await m.roles.add(g.memberRoleId, 'Application approved').catch(() => undefined);
     for (const id of g.approvedExtraRoleIds || []) await m.roles.add(id, 'Application approved').catch(() => undefined);
     if (g.applicantRoleId) await m.roles.remove(g.applicantRoleId, 'Application approved').catch(() => undefined);
   },
