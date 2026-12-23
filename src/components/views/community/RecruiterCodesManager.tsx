@@ -195,13 +195,14 @@ function SeriesCard({ communityId, api, rules: rules0, series, dmOnCreate, codeF
         )}
         {nameMode === 'FORM' && <p className="mt-1 text-xs text-slate-500">If they leave that answer empty, their Discord name is used instead.</p>}
       </div>
-      <label className="mt-4 flex items-center gap-2 text-sm font-semibold text-slate-700"><input type="checkbox" checked={!!s.enabled} onChange={(e) => setS({ ...s, enabled: e.target.checked })} />Use a naming pattern for new codes</label>
+      <label className={`mt-4 flex items-center gap-2 text-sm font-semibold text-slate-700 ${rules.some((r: any) => r.enabled && (r.roleIds || []).length) ? 'opacity-60' : ''}`}><input type="checkbox" disabled={rules.some((r: any) => r.enabled && (r.roleIds || []).length)} checked={!!s.enabled} onChange={(e) => setS({ ...s, enabled: e.target.checked })} />Use a naming pattern for new codes <span className="text-xs font-normal text-slate-500">(normal: the code is given right when they are approved)</span></label>
+      {rules.some((r: any) => r.enabled && (r.roleIds || []).length) && <p className="mt-1 text-xs text-amber-700">A role series is on, so the normal pattern is off. To use the normal pattern, switch off every role series below first.</p>}
       <div className={`mt-3 ${s.enabled ? '' : 'pointer-events-none opacity-50'}`}><SeriesEditor s={s} setS={setS} /></div>
 
       <div className="mt-6 border-t border-slate-100 pt-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div><div className="text-sm font-black text-slate-900">Different series by role</div><p className="text-xs text-slate-500">e.g. members with @Crew Leader get <b>CL-001</b>, members with @VIP get <b>VIP-001</b>. The bot checks these from top to bottom and uses the first one whose role the member has; everyone else gets the pattern above. Each series counts its own numbers.</p></div>
-          <button type="button" className={`${primary} shrink-0`} onClick={() => setRules([...rules, { id: `r${Date.now().toString(36)}`, name: '', enabled: true, roleIds: [], series: { mode: 'FIXED', prefix: '', separator: '-', firstN: 3, lastM: 2, padding: 3, next: 1, suffix: '' } }])}><Plus className="h-4 w-4" />Add role series</button>
+          <div><div className="text-sm font-black text-slate-900">Different series by role</div><p className="text-xs text-slate-500">e.g. members with @Crew Leader get <b>CL-001</b>, members with @VIP get <b>VIP-001</b>. The bot checks these from top to bottom and uses the first one whose role the member has. While a role series is on, the normal pattern above is off, and a member gets their code once they receive one of these roles. Each series counts its own numbers.</p></div>
+          <button type="button" className={`${primary} shrink-0`} disabled={!!s.enabled} title={s.enabled ? 'Turn off the normal naming pattern first' : undefined} onClick={() => setRules([...rules, { id: `r${Date.now().toString(36)}`, name: '', enabled: true, roleIds: [], series: { mode: 'FIXED', prefix: '', separator: '-', firstN: 3, lastM: 2, padding: 3, next: 1, suffix: '' } }])}><Plus className="h-4 w-4" />Add role series</button>
         </div>
         <div className="mt-3 space-y-3">
           {rules.map((r, i) => {
@@ -212,7 +213,7 @@ function SeriesCard({ communityId, api, rules: rules0, series, dmOnCreate, codeF
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="flex h-6 w-6 items-center justify-center rounded-full bg-indigo-600 text-xs font-bold text-white">{i + 1}</span>
                   <input className={`${input} max-w-xs`} value={r.name} onChange={(e) => up({ name: e.target.value })} placeholder="Name, e.g. Crew leaders" />
-                  <label className="flex items-center gap-1.5 text-sm"><input type="checkbox" checked={r.enabled} onChange={(e) => up({ enabled: e.target.checked })} />On</label>
+                  <label className="flex items-center gap-1.5 text-sm"><input type="checkbox" checked={r.enabled} disabled={!r.enabled && !!s.enabled} title={!r.enabled && s.enabled ? 'Turn off the normal naming pattern first' : undefined} onChange={(e) => up({ enabled: e.target.checked })} />On</label>
                   <div className="ml-auto flex gap-1">
                     <button type="button" className="rounded-lg px-2 py-1 text-sm hover:bg-slate-100 disabled:opacity-30" disabled={i === 0} onClick={() => move(-1)} aria-label="Move up">↑</button>
                     <button type="button" className="rounded-lg px-2 py-1 text-sm hover:bg-slate-100 disabled:opacity-30" disabled={i === rules.length - 1} onClick={() => move(1)} aria-label="Move down">↓</button>
