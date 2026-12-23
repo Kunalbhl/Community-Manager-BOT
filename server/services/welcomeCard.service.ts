@@ -95,6 +95,11 @@ export async function refreshSentCards(communityId: string, channelId: string, c
   const msgs: any = await ch.messages.fetch({ limit: 100 });
   const me = guild.client.user.id;
   let checked = 0, updated = 0;
+  // Each picture shows the member's own number (their place in the join order), not today's member count.
+  const all: any = await guild.members.fetch().catch(() => null);
+  const order: string[] = all ? Array.from(all.values()).sort((a: any, b: any) => (a.joinedTimestamp || 0) - (b.joinedTimestamp || 0)).map((x: any) => x.id) : [];
+  const extra = all ? Math.max(0, (guild.memberCount || 0) - all.size) : 0;
+  const numberOf = (id: string) => { const i = order.indexOf(id); return i >= 0 ? i + 1 + extra : guild.memberCount; };
   for (const m of msgs.values()) {
     if (m.author?.id !== me || !m.attachments?.some((a: any) => a.name === 'welcome.png')) continue;
     checked++;
@@ -102,7 +107,7 @@ export async function refreshSentCards(communityId: string, channelId: string, c
     const member = await guild.members.fetch(uid).catch(() => null); if (!member) continue;
     try {
       const name = memberNameOf(member);
-      const v = { memberName: name, memberCount: guild.memberCount, communityName: guild.name };
+      const v = { memberName: name, memberCount: numberOf(uid), communityName: guild.name };
       const data = await renderWelcomeCard({ name, avatarUrl: member.displayAvatarURL?.({ extension: 'png', size: 256 }), title: fillCard(card.title || DEFAULT_CARD.title, v), subtitle: fillCard(card.subtitle ?? DEFAULT_CARD.subtitle, v), bgColor: card.bgColor, accentColor: card.accentColor, textColor: card.textColor, backgroundUrl: card.backgroundUrl, backgroundData: card.backgroundData });
       await m.edit({ files: [new AttachmentBuilder(data, { name: 'welcome.png' })], attachments: [] });
       updated++;
