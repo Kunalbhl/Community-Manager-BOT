@@ -311,8 +311,8 @@ export async function importMembersHandler(req: Request, res: Response) {
           did.push(`XP ${Math.round(xp)}`);
         }
         const nick = String(r.nickname ?? '').trim().slice(0, 32);
-        if (nick && member && member.manageable && member.nickname !== nick) { await member.setNickname(nick, 'Imported nickname').catch(() => { throw new Error('Could not set the nickname (is the member above the bot?).'); }); did.push(`nickname ${nick}`); }
-        else if (nick && member && !member.manageable) throw new Error('The bot cannot change this member’s nickname (their role is above the bot’s).');
+        if (nick && member && member.manageable && member.nickname !== nick && !(member.nickname == null && (nick === member.displayName || nick === member.user?.username || nick === member.user?.globalName))) { await member.setNickname(nick, 'Imported nickname').catch(() => { throw new Error('Could not set the nickname (is the member above the bot?).'); }); did.push(`nickname ${nick}`); }
+        else if (nick && member && !member.manageable && member.nickname !== nick) throw new Error('The bot cannot change this member’s nickname (their role is above the bot’s).');
         const bal = String(r.rewardBalance ?? '').trim();
         if (bal !== '') {
           const target = Math.round(Number(bal));
@@ -340,9 +340,12 @@ export async function listPeopleHandler(req: Request, res: Response) {
     const guild: any = await guildFor(req.params.communityId);
     if (!guild) throw new Error('The bot is not connected to this server right now.');
     const { allMembers } = await import('../integrations/discord/memberFetch.js');
-    const all = await allMembers(guild);
+    const all = await allMembers(guild, true); // fresh from Discord so nicknames and names are complete
+    const lv = new Map((await levels.sortedLevels(req.params.communityId).catch(() => [])).map((d: any) => [d.userId, d]));
     const rows = Array.from(all.values()).filter((m: any) => !m.user?.bot).map((m: any) => ({
       id: m.id, username: m.user?.username || '', displayName: m.user?.globalName || '', nickname: m.nickname || '',
+      shownName: m.nickname || m.user?.globalName || m.user?.username || '', // what the member is called in the server
+      xp: lv.get(m.id)?.xp ?? null,
     })).sort((a, b) => (a.nickname || a.displayName || a.username).localeCompare(b.nickname || b.displayName || b.username));
     ok(res, rows.slice(0, 20000));
   } catch (err) { fail(res, err); }

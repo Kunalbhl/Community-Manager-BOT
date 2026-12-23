@@ -6,9 +6,9 @@
  */
 const COMPLETE = 0.98;
 
-export async function allMembers(guild: any): Promise<Map<string, any>> {
+export async function allMembers(guild: any, fresh = false): Promise<Map<string, any>> {
   const total = Number(guild.memberCount) || 0;
-  if (total && guild.members.cache.size >= Math.floor(total * COMPLETE)) return guild.members.cache;
+  if (!fresh && total && guild.members.cache.size >= Math.floor(total * COMPLETE)) return guild.members.cache;
   try {
     let after: string | undefined;
     for (let page = 0; page < 200; page++) { // up to 200k members
