@@ -1113,6 +1113,19 @@ export async function importCodesHandler(req: Request, res: Response) {
       const { inviteRewards } = await import('../services/rewards/inviteRewards.service.js');
       for (const id of touched) await inviteRewards.evaluate(communityId, id).catch(() => undefined);
     }
+    // Imported counts change the code message and the reward board: refresh them now instead of waiting for the next activity.
+    if (touched.size || results.some((x) => x.result === 'created' || x.result === 'updated')) {
+      void (async () => {
+        const { recruiterBoards } = await import('../services/recruitment/recruiterBoards.service.js');
+        const fresh: any[] = await codes.listForTenant(communityId).catch(() => []);
+        const done = new Set(results.filter((x) => x.result === 'created' || x.result === 'updated').map((x) => x.code));
+        for (const c of fresh) {
+          if (!done.has(c.code)) continue;
+          await recruiterBoards.syncCode(communityId, c.id).catch(() => undefined);
+          if (touched.has(c.recruiterDiscordId || c.recruiterUserId)) await recruiterBoards.refreshRecruiter(communityId, c.recruiterDiscordId || c.recruiterUserId).catch(() => undefined);
+        }
+      })();
+    }
     ok(res, results);
     } finally { release(); }
   } catch (err) { fail(res, err); }
