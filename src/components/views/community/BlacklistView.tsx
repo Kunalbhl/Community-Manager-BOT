@@ -31,6 +31,7 @@ export function BlacklistView({ communityId }: { communityId: string }) {
   const flash = (ok: boolean, text: string) => { setMsg({ ok, text }); setTimeout(() => setMsg(null), 6000); };
   const load = useCallback(() => api('/blacklist').then(setData).catch((e) => { setData({ entries: [], settings: {}, categories: [] }); flash(false, e.message); }), [api]);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => { if (data?.importing) { const t = setTimeout(load, 7000); return () => clearTimeout(t); } }, [data, load]);
 
   const entries: any[] = data?.entries || [];
   const shown = useMemo(() => {
@@ -74,7 +75,7 @@ export function BlacklistView({ communityId }: { communityId: string }) {
       {msg && <p className={`flex items-center gap-2 text-sm font-semibold ${msg.ok ? 'text-emerald-700' : 'text-rose-700'}`}>{msg.ok ? <CheckCircle2 className="h-4 w-4" /> : <XCircle className="h-4 w-4" />}{msg.text}</p>}
 
       <Card title="Blacklist" desc="Everyone the community has decided to keep out."
-        right={<div className="flex gap-2"><button className={ghost} onClick={() => setShowSettings((v) => !v)}><Settings2 className="h-4 w-4" />Alerts & /blacklist</button><button className={primary} onClick={() => setEditing({})}><Plus className="h-4 w-4" />Add person</button></div>}>
+        right={<div className="flex gap-2"><button className={ghost} onClick={() => setShowSettings((v) => !v)}><Settings2 className="h-4 w-4" />Alerts & /blacklist</button><button className={ghost} onClick={async () => { try { const r: any = await api('/blacklist/import-bans', 'POST', {}); flash(true, `Found ${r?.found ?? 0} on the Discord ban list, added ${r?.added ?? 0} new.`); load(); } catch (e: any) { flash(false, e?.message || 'Could not read the Discord ban list.'); } }}><ShieldBan className="h-4 w-4" />Import Discord bans</button><button className={primary} onClick={() => setEditing({})}><Plus className="h-4 w-4" />Add person</button></div>}>
         {showSettings && <SettingsBox communityId={communityId} settings={data.settings} api={api} onSaved={() => { flash(true, 'Saved.'); load(); }} />}
         <div className="mb-4 grid gap-2 md:grid-cols-[1fr_auto_auto_auto_auto]">
           <div className="relative"><Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" /><input className={`${input} pl-9`} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search Discord name, game name, ID, reason…" /></div>

@@ -2,7 +2,7 @@
 import type { Request, Response } from 'express';
 import { blacklistEntriesRepository } from '../repositories/index.js';
 import { guildFor } from '../services/toolkit/toolkitConfig.js';
-import { CATEGORIES, blacklistSettingsRepository, clearCache, getSettings, search, active } from '../services/blacklist/blacklistGuard.service.js';
+import { CATEGORIES, blacklistSettingsRepository, clearCache, getSettings, search, active, syncDiscordBans, bansSynced } from '../services/blacklist/blacklistGuard.service.js';
 import { discordService } from '../integrations/discord/discord.service.js';
 
 const ok = (res: Response, data: unknown) => res.json({ success: true, data });
@@ -46,7 +46,10 @@ export async function listHandler(req: Request, res: Response) {
   try {
     const c = req.params.communityId;
     const [entries, settings] = await Promise.all([blacklistEntriesRepository.listForTenant(c), getSettings(c)]);
-    ok(res, { entries: entries.map(view).sort((a: any, b: any) => String(b.createdAt).localeCompare(String(a.createdAt))), settings, categories: CATEGORIES });
+    // First time the list is opened: bring in everyone already on the server's Discord ban list.
+    let importing = false;
+    if (!(await bansSynced(c))) { importing = true; syncDiscordBans(c).catch(() => undefined); }
+    ok(res, { importing, entries: entries.map(view).sort((a: any, b: any) => String(b.createdAt).localeCompare(String(a.createdAt))), settings, categories: CATEGORIES });
   } catch (err) { fail(res, err); }
 }
 
@@ -139,4 +142,8 @@ export async function settingsHandler(req: Request, res: Response) {
     const s = await blacklistSettingsRepository.upsert(c, { id: c, communityId: c, alertChannelId: snow(b.alertChannelId) ? b.alertChannelId : '', lookupChannelIds: ids(b.lookupChannelIds), lookupRoleIds: ids(b.lookupRoleIds), onIdJoin: ['BAN', 'KICK', 'ALERT'].includes(b.onIdJoin) ? b.onIdJoin : 'BAN', updatedAt: new Date().toISOString() } as any);
     ok(res, s);
   } catch (err) { fail(res, err); }
+}
+
+export async function importBansHandler(req: Request, res: Response) {
+  try { const r = await syncDiscordBans(req.params.communityId); if (r.error) throw new Error(r.error); ok(res, r); } catch (err) { fail(res, err); }
 }

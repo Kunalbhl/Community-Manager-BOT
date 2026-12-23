@@ -434,6 +434,7 @@ router.post(`${tk}/temp-roles/:id/extend`, requireTenantAccess(), requirePermiss
 router.get(`${tk}/blacklist`, requireTenantAccess(), requirePermission('community.manage'), Blacklist.listHandler);
 router.get(`${tk}/blacklist/lookup`, requireTenantAccess(), requirePermission('community.manage'), Blacklist.lookupHandler);
 router.get(`${tk}/blacklist/search`, requireTenantAccess(), requirePermission('community.manage'), Blacklist.searchHandler);
+router.post(`${tk}/blacklist/import-bans`, requireTenantAccess(), requirePermission('community.manage'), Blacklist.importBansHandler);
 router.post(`${tk}/blacklist`, requireTenantAccess(), requirePermission('community.manage'), Blacklist.createHandler);
 router.put(`${tk}/blacklist/settings`, requireTenantAccess(), requirePermission('settings.manage'), Blacklist.settingsHandler);
 router.put(`${tk}/blacklist/:entryId`, requireTenantAccess(), requirePermission('community.manage'), Blacklist.updateHandler);
