@@ -351,7 +351,7 @@ export const wallet = {
     const lines = items.filter((i) => i.active || bals.some((b) => b.itemId === i.id)).map((i) => {
       const b = bals.find((x) => x.itemId === i.id);
       if (!b) return `${i.emoji} **${i.name}:** 0`;
-      if (rich) { const E = '\u001b'; return `${i.emoji} **${i.name}: ${b.available} available**\n\`\`\`ansi\n${E}[2;32mearned ${b.earned - b.reversed}${E}[0m  ${E}[2;34m${b.adjusted ? `adjusted ${b.adjusted > 0 ? '+' : ''}${b.adjusted}` : 'adjusted 0'}${E}[0m  ${E}[2;31mused ${b.used}${E}[0m${b.pending ? `  ${E}[2;33m${b.pending} waiting${E}[0m` : ''}\n\`\`\``; } // coloured numbers: Discord only colours text inside an ansi block
+      if (rich) { const E = '\u001b'; const em = i.emoji && !String(i.emoji).startsWith('<') ? `${i.emoji} ` : ''; return `\`\`\`ansi\n${em}${E}[1;37m${i.name}: ${b.available} available${E}[0m   ${E}[2;32mearned ${b.earned - b.reversed}${E}[0m  ${E}[2;34madjusted ${b.adjusted > 0 ? '+' : ''}${b.adjusted || 0}${E}[0m  ${E}[2;31mused ${b.used}${E}[0m${b.pending ? `  ${E}[2;33m${b.pending} waiting${E}[0m` : ''}\n\`\`\``; } // one line; colours only work inside an ansi block
       return `${i.emoji} **${i.name}: ${b.available} available** · earned ${b.earned - b.reversed}${b.adjusted ? ` · adjusted ${b.adjusted > 0 ? '+' : ''}${b.adjusted}` : ''} · used ${b.used}${b.pending ? ` · ${b.pending} waiting` : ''}`;
     });
     return lines;

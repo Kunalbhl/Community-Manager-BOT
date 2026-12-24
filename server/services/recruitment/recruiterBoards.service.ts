@@ -161,6 +161,12 @@ export const recruiterBoards = {
       const avatar = member?.user?.displayAvatarURL ? member.user.displayAvatarURL({ size: 128 }) : null;
       const head = { type: 10, content: `## ***🏆 ${nm}***\n<@${memberId}>` };
       
+      // Two columns made with spaces (Discord has no columns): headings on one line, details on the line below, both starting at the same place.
+      const rolesTxt = roles.length ? roles.map((id) => `<@&${id}>`).join(' ') : 'None yet';
+      const w1h = 6.0, w1v = inv.length * 0.55;
+      const pad = (n: number) => '\u2003'.repeat(Math.max(0, Math.round(n)));
+      const col1w = Math.max(w1h, w1v);
+      const cols = `👥 **Invites**${pad(col1w - w1h)}\u2003\u2003│\u2003\u2003🏷️ **Reward roles**\n${inv}${pad(col1w - w1v)}\u2003\u2003│\u2003\u2003${rolesTxt}`;
       const sep = { type: 14, divider: true, spacing: 2 };
       const embed: any = {
         flags: 1 << 15, // Discord "components v2": lets the eye button sit on the same line as the code
@@ -170,11 +176,11 @@ export const recruiterBoards = {
             avatar ? { type: 9, components: [head], accessory: { type: 11, media: { url: avatar } } } : head,
             ...(myCodes.length ? [{ type: 9, components: [{ type: 10, content: reveal === 'show' ? '-# 🔓 Visible for a few seconds' : '-# Click here to see your Recruiter Code  ▶' }], accessory: { type: 2, style: 2, custom_id: `cm:rb:show:${memberId}`, label: `Recruiter code: ${myCodes.map((c) => (reveal === 'show' ? c.code : maskCode(c.code))).join(', ')}`.slice(0, 80), emoji: { name: '🎟️' } } }] : []),
             sep,
-            { type: 10, content: `**👥 Invites:** ${inv}\u2003\u2003│\u2003\u2003**🏷️ Reward roles:** ${roles.length ? roles.map((id) => `<@&${id}>`).join(' ') : 'None yet'}\n\u200b` },
+            { type: 10, content: cols },
             sep,
-            { type: 10, content: `**💰 Wallet & Balance**\n${(balances.length ? balances.join('\n') : 'No wallet items').slice(0, 990)}\n\u200b` },
+            { type: 10, content: `**💰 Wallet & Balance**\n${(balances.length ? balances.join('\n') : 'No wallet items').slice(0, 990)}` },
             sep,
-            { type: 10, content: `**🎁 Latest rewards**\n${(mine.slice(0, 6).map((g) => `${status(g.status)} ${g.emoji || ''} **${g.ruleName}** · ${ts(g.createdAt)}`).join('\n\u200b\n') || 'None yet').slice(0, 1000)}\n\u200b` },
+            { type: 10, content: `**🎁 Latest rewards**\n${(mine.slice(0, 6).map((g) => `${status(g.status)} ${g.emoji || ''} **${g.ruleName}** · ${ts(g.createdAt)}`).join('\n\u200b\n') || 'None yet').slice(0, 1000)}` },
             sep,
             { type: 10, content: `-# Updated automatically · <t:${Math.floor(Date.now() / 1000)}:f>` },
           ],
@@ -192,7 +198,7 @@ export const recruiterBoards = {
         if ((p?.codes || []).join() !== snap.codes.join()) bits.push('🎟️ recruiter code changed');
         return bits.join(' · ') || 'details changed';
       };
-      const msg = await upsert(communityId, 'board', memberId, channelId, { ...embed, ...(latest ? { components: [{ type: 10, content: latest.slice(0, 1900) }, ...embed.components] } : {}), allowedMentions: { users: [memberId] } }, { sig, snap, note, verify, fmt: 8, ...(reveal ? { force: true, revealedUntil: reveal === 'show' ? Date.now() + 25_000 : 0 } : {}) });
+      const msg = await upsert(communityId, 'board', memberId, channelId, { ...embed, ...(latest ? { components: [{ type: 10, content: latest.slice(0, 1900) }, ...embed.components] } : {}), allowedMentions: { users: [memberId] } }, { sig, snap, note, verify, fmt: 9, ...(reveal ? { force: true, revealedUntil: reveal === 'show' ? Date.now() + 25_000 : 0 } : {}) });
       return Boolean(msg);
     } catch (e: any) { logger.warn(`[LivingPosts] board ${memberId}: ${e?.message}`); return false; }
   },
