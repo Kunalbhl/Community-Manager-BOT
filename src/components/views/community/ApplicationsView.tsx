@@ -205,9 +205,9 @@ export const ApplicationsView: React.FC<ApplicationsViewProps> = ({
   const [workloadStats, setWorkloadStats] = useState<any[]>([]);
 
   // Fetch all multi-tenant endpoints gracefully
-  const fetchData = async () => {
-    setLoading(true);
-    setFeedbackMsg(null);
+  const fetchData = async (quiet?: unknown) => {
+    const silent = quiet === true;
+    if (!silent) { setLoading(true); setFeedbackMsg(null); }
     try {
       const headers = {
         'x-role': currentRole,
@@ -294,6 +294,12 @@ export const ApplicationsView: React.FC<ApplicationsViewProps> = ({
   useEffect(() => {
     fetchData();
   }, [communityId, currentRole]);
+
+  // Real time: while this page is open and visible it reloads quietly, so Discord actions show up within seconds.
+  useEffect(() => {
+    const t = setInterval(() => { if (document.visibilityState === 'visible') fetchData(true); }, 15000);
+    return () => clearInterval(t);
+  }, [communityId, currentRole]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Status transitioner
   const handleUpdateStatus = async (appId: string, status: string) => {
