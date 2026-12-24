@@ -1617,3 +1617,9 @@ export async function saveLogChannelsHandler(req: Request, res: Response) {
     await logChannelsHandler(req, res);
   } catch (err) { fail(res, err); }
 }
+
+/** Posts a reward card for every recruiter who does not have one yet. */
+export async function syncRecruiterBoardsHandler(req: Request, res: Response) {
+  try { const { recruiterBoards } = await import('../services/recruitment/recruiterBoards.service.js'); const n = await recruiterBoards.createMissingBoards(req.params.communityId); res.json({ success: true, data: { posted: n } }); }
+  catch (err: any) { res.status(400).json({ success: false, error: { message: err?.message || String(err) } }); }
+}

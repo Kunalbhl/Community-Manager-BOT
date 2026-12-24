@@ -467,6 +467,7 @@ router.put(`${tk}/codes/settings`, requireTenantAccess(), requirePermission('set
 router.put(`${tk}/codes/channels`, requireTenantAccess(), requirePermission('settings.manage'), Toolkit.codeChannelsHandler);
 router.post(`${tk}/codes`, requireTenantAccess(), requirePermission('recruiterCodes.create'), Toolkit.createCodeHandler);
 router.post(`${tk}/codes/import`, requireTenantAccess(), requirePermission('recruiterCodes.create'), Toolkit.importCodesHandler);
+router.post(`${tk}/codes/sync-boards`, requireTenantAccess(), requirePermission('recruiterCodes.create'), Toolkit.syncRecruiterBoardsHandler);
 router.put(`${tk}/codes/:codeId`, requireTenantAccess(), requirePermission('recruiterCodes.create'), Toolkit.updateCodeHandler);
 router.delete(`${tk}/codes/:codeId`, requireTenantAccess(), requirePermission('recruiterCodes.revoke'), Toolkit.deleteCodeHandler);
 router.get(`${tk}/codes/:codeId/history`, requireTenantAccess(), requirePermission('recruiterCodes.view'), Toolkit.codeHistoryHandler);
