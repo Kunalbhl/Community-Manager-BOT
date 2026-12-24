@@ -196,7 +196,7 @@ export const recruiterBoards = {
       if (!roles.length) { const { staffRoleIds } = await import('../rewards/inviteRewards.service.js'); roles = await staffRoleIds(communityId).catch(() => [] as string[]); }
       allowed = roles.some((r) => interaction.member?.roles?.cache?.has(r));
     }
-    if (!allowed) { await interaction.reply({ content: '🔒 Only the owner of this code and the approved roles can see it.', ephemeral: true }); return; }
+    if (!allowed) { await interaction.deferUpdate().catch(() => undefined); return; } // nobody else gets a message: the click simply does nothing
     await interaction.deferUpdate();
     await this.syncRecruiter(communityId, memberId, interaction.channelId, undefined, undefined, true, 'show');
     setTimeout(() => { this.syncRecruiter(communityId, memberId, interaction.channelId, undefined, undefined, true, 'hide').catch(() => undefined); }, 20_000);
