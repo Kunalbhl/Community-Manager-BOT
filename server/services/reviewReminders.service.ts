@@ -23,6 +23,26 @@ const REVIEWER_ROLES = new Set(['OWNER', 'CONTROLLER', 'RECRUITER', 'INTERVIEWER
 const MAX_DMS_PER_EVENT = 15;
 const DAY = 24 * 60 * 60 * 1000;
 
+/** Where to review in Discord: the application's own review room, else the review/log channel. */
+async function reviewLink(communityId: string, applicationId?: string, wait = false): Promise<string> {
+  try {
+    const { reviewRoomsRepository } = await import('./toolkit/reviewRooms.service.js');
+    const { getToolkit, guildFor } = await import('./toolkit/toolkitConfig.js');
+    const guild: any = await guildFor(communityId);
+    if (!guild) return '';
+    const url = (ch: string) => `https://discord.com/channels/${guild.id}/${ch}`;
+    if (applicationId) {
+      for (let i = 0; i < (wait ? 8 : 1); i++) {
+        const room: any = await reviewRoomsRepository.getById(applicationId).catch(() => null);
+        if (room?.channelId) return url(room.channelId);
+        if (wait) await new Promise((r) => setTimeout(r, 1000));
+      }
+    }
+    const cfg: any = (await getToolkit(communityId)).reviewRooms || {};
+    const ch = [cfg.reviewChannelId, cfg.logChannelId].find((c) => c && guild.channels.cache.get(c));
+    return ch ? url(ch) : '';
+  } catch { return ''; }
+}
 const dashboardUrl = () => `${(process.env.APP_URL || 'https://community-manager.chaloone.com').replace(/\/$/, '')}/dashboard`;
 
 async function wantsDiscord(discordUserId: string, communityId: string): Promise<boolean> {
@@ -63,9 +83,10 @@ export const reviewReminders = {
   async notifyNewApplication(params: { communityId: string; applicationId: string; applicantName: string }) {
     const reviewers = await reviewersOf(params.communityId);
     let sent = 0;
+    const link = await reviewLink(params.communityId, params.applicationId, true);
     for (const id of reviewers) {
       if (!(await wantsDiscord(id, params.communityId))) continue;
-      if (await dm(id, `📥 **New application** from **${params.applicantName}** is waiting for review.\nReview it: ${dashboardUrl()}`)) sent++;
+      if (await dm(id, `📥 **New application** from **${params.applicantName}** is waiting for review.${link ? `\nReview it here: <${link}>` : ''}`)) sent++;
     }
     logger.info(`[Reminders] New application ${params.applicationId}: DM sent to ${sent} reviewer(s).`);
     return { sent };
@@ -90,9 +111,10 @@ export const reviewReminders = {
       const names = apps.slice(0, 8).map((a) => `• ${a.applicantDisplayNameSnapshot || a.applicantUsername || 'Applicant'}`).join('\n');
       const more = apps.length > 8 ? `\n…and ${apps.length - 8} more` : '';
       let sent = 0;
+      const link = await reviewLink(communityId);
       for (const id of await reviewersOf(communityId)) {
         if (!(await wantsDiscord(id, communityId))) continue;
-        if (await dm(id, `⏰ **${apps.length} application(s) have been waiting more than a day** in ${community.name || 'your server'}:\n${names}${more}\nReview them: ${dashboardUrl()}`)) sent++;
+        if (await dm(id, `⏰ **${apps.length} application(s) have been waiting more than a day** in ${community.name || 'your server'}:\n${names}${more}${link ? `\nReview them here: <${link}>` : ''}`)) sent++;
       }
       await communitiesRepository.update(communityId, { lastReviewDigestAt: new Date().toISOString() } as any).catch(() => undefined);
       logger.info(`[Reminders] Waiting digest for ${communityId}: ${apps.length} app(s), ${sent} DM(s).`);
