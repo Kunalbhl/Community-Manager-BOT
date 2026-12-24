@@ -40,7 +40,9 @@ async function upsertNow(communityId: string, kind: string, key: string, channel
   let sendPayload = payload;
   // Nothing changed and no need to check the message still exists: no Discord call at all.
   const expired = !!prev?.revealedUntil && Date.now() > prev.revealedUntil; // a shown code is hidden again even if the bot restarted meanwhile
-  if (opts?.force || (expired && opts)) {
+  const v2 = Boolean(payload?.flags); // new card layout (eye button beside the code): old embed messages cannot be edited into it, so they are replaced
+  const v2Old = v2 && !!prev?.messageId && (prev.fmt || 0) < 4;
+  if (!v2Old && (opts?.force || (expired && opts))) {
     if (prev?.messageId && prev.channelId === channelId) {
       const m0 = await ch.messages.fetch(prev.messageId).catch(() => null);
       if (m0 && await m0.edit(payload).then(() => true).catch(() => false)) {
@@ -54,7 +56,8 @@ async function upsertNow(communityId: string, kind: string, key: string, channel
   if (opts && opts.verify === false && prev?.messageId && prev.channelId === channelId && prev.sig === opts.sig && fmtSame) return { id: prev.messageId };
   if (prev?.messageId && prev.channelId === channelId) {
     const msg = await ch.messages.fetch(prev.messageId).catch(() => null);
-    if (msg) {
+    if (msg && v2Old && opts) { repost = true; } // quiet swap to the new layout, no "Updated" note
+    else if (msg) {
       if (!opts) { if (await msg.edit(payload).then(() => true).catch(() => false)) return msg; }
       else if (prev.sig === opts.sig) { // same numbers: leave it alone, unless only the look changed (then refresh in place, quietly)
         if (!fmtSame && await msg.edit(payload).then(() => true).catch(() => false)) await postsRepository.update(id, { fmt: opts.fmt, updatedAt: new Date().toISOString() }).catch(() => undefined);
@@ -65,7 +68,7 @@ async function upsertNow(communityId: string, kind: string, key: string, channel
           await postsRepository.update(id, { sig: opts.sig, snap: opts.snap, updatedAt: new Date().toISOString() }).catch(() => undefined);
           return msg;
         }
-      } else { repost = true; const note = `🔔 **Updated** · ${opts.note(prev.snap)}`; sendPayload = { ...payload, content: payload.content ? `${note}\n${payload.content}` : note, allowedMentions: { parse: [] } }; }
+      } else { repost = true; const note = `🔔 **Updated** · ${opts.note(prev.snap)}`; sendPayload = v2 ? { ...payload, components: [{ type: 10, content: note }, ...payload.components], allowedMentions: { parse: [] } } : { ...payload, content: payload.content ? `${note}\n${payload.content}` : note, allowedMentions: { parse: [] } }; }
     }
   }
   const sent = await ch.send(sendPayload).catch((e: any) => { logger.warn(`[LivingPosts] ${kind} send failed: ${e?.message}`); return null; });
@@ -153,18 +156,29 @@ export const recruiterBoards = {
       const member: any = guild ? (shared ? (guild.members.cache.get(memberId) || await guild.members.fetch(memberId).catch(() => null)) : await guild.members.fetch({ user: memberId, force: true }).catch(() => guild.members.cache.get(memberId) || null)) : null;
       const roles = [...new Set(mine.filter((g) => g.status === 'GRANTED').flatMap((g: any) => g.roleIdsGiven || []))].filter((id) => !member || member.roles.cache.has(id));
       const status = (s: string) => ({ GRANTED: '✅', PENDING: '⏳', FAILED: '⚠️', REVOKED: '↩️', EXPIRED: '⌛', REJECTED: '✖️' } as any)[s] || '•';
-      const embed = {
-        color: 0x7c8cff,
-        thumbnail: member?.user?.displayAvatarURL ? { url: member.user.displayAvatarURL({ size: 128 }) } : undefined,
-        description: `## ***🏆 ${String((member ? nameOf(communityId, member) : '') || t?.name || 'Recruiter').replace(/([\\*_~`|>#])/g, '\\$1')}***\n\u200b\n<@${memberId}>${myCodes.length ? `\n\n🎟️ Recruiter code: ${myCodes.map((c) => `**${reveal === 'show' ? c.code : maskCode(c.code)}**`).join(', ')}` : ''}\n\u200b`,
-        fields: [
-          { name: '👥 Invites', value: `${(t?.joined || 0) + (t?.opening || 0)} in the server${t?.left ? ` · ${t.left} left` : ''}${(t?.bonus || 0) - (t?.opening || 0) ? ` · ${(t.bonus - (t.opening || 0)) > 0 ? '+' : ''}${t.bonus - (t.opening || 0)} bonus` : ''}\n\u200b`, inline: true },
-          { name: '🏷️ Reward roles', value: roles.length ? roles.map((id) => `<@&${id}>`).join(' ') + '\n\u200b' : 'None yet\n\u200b', inline: true },
-          { name: '💰 Wallet & Balance', value: ((balances.length ? balances.join('\n┈┈┈┈┈┈┈┈┈┈┈┈┈┈\n') : 'No wallet items').slice(0, 990) + '\n\u200b') },
-          { name: '🎁 Latest rewards', value: (mine.slice(0, 6).map((g) => `${status(g.status)} ${g.emoji || ''} **${g.ruleName}** · ${ts(g.createdAt)}`).join('\n\u200b\n') || 'None yet').slice(0, 1000) },
-        ],
-        timestamp: new Date().toISOString(),
-        footer: { text: 'Updated automatically' },
+      const nm = String((member ? nameOf(communityId, member) : '') || t?.name || 'Recruiter').replace(/([\\*_~`|>#])/g, '\\$1');
+      const inv = `${(t?.joined || 0) + (t?.opening || 0)} in the server${t?.left ? ` · ${t.left} left` : ''}${(t?.bonus || 0) - (t?.opening || 0) ? ` · ${(t.bonus - (t.opening || 0)) > 0 ? '+' : ''}${t.bonus - (t.opening || 0)} bonus` : ''}`;
+      const avatar = member?.user?.displayAvatarURL ? member.user.displayAvatarURL({ size: 128 }) : null;
+      const head = { type: 10, content: `## ***🏆 ${nm}***\n<@${memberId}>` };
+      const codeText = `🎟️ Recruiter code: ${myCodes.map((c) => `**${reveal === 'show' ? c.code : maskCode(c.code)}**`).join(', ')}`;
+      const sep = { type: 14, divider: false, spacing: 2 };
+      const embed: any = {
+        flags: 1 << 15, // Discord "components v2": lets the eye button sit on the same line as the code
+        components: [{
+          type: 17, accent_color: 0x7c8cff,
+          components: [
+            avatar ? { type: 9, components: [head], accessory: { type: 11, media: { url: avatar } } } : head,
+            ...(myCodes.length ? [{ type: 9, components: [{ type: 10, content: codeText }], accessory: { type: 2, style: 2, custom_id: `cm:rb:show:${memberId}`, emoji: { name: reveal === 'show' ? '🙈' : '👁️' } } }] : []),
+            sep,
+            { type: 10, content: `**👥 Invites**\n${inv}` },
+            { type: 10, content: `**🏷️ Reward roles**\n${roles.length ? roles.map((id) => `<@&${id}>`).join(' ') : 'None yet'}` },
+            sep,
+            { type: 10, content: `**💰 Wallet & Balance**\n${(balances.length ? balances.join('\n┈┈┈┈┈┈┈┈┈┈┈┈┈┈\n') : 'No wallet items').slice(0, 990)}` },
+            sep,
+            { type: 10, content: `**🎁 Latest rewards**\n${(mine.slice(0, 6).map((g) => `${status(g.status)} ${g.emoji || ''} **${g.ruleName}** · ${ts(g.createdAt)}`).join('\n') || 'None yet').slice(0, 1000)}` },
+            { type: 10, content: `-# Updated automatically · <t:${Math.floor(Date.now() / 1000)}:f>` },
+          ],
+        }],
       };
       const snap = { inv: (t?.joined || 0) + (t?.opening || 0), left: t?.left || 0, bonus: t?.bonus || 0, roles: [...roles].sort(), grants: mine.map((g: any) => `${g.id || g.ruleName}:${g.status}`).sort(), bal: balances.join('|'), codes: myCodes.map((c) => c.code).sort() };
       const sig = JSON.stringify(snap);
@@ -178,9 +192,7 @@ export const recruiterBoards = {
         if ((p?.codes || []).join() !== snap.codes.join()) bits.push('🎟️ recruiter code changed');
         return bits.join(' · ') || 'details changed';
       };
-      const { ActionRowBuilder, ButtonBuilder, ButtonStyle } = await import('discord.js');
-      const components = myCodes.length ? [new ActionRowBuilder<any>().addComponents(new ButtonBuilder().setCustomId(`cm:rb:show:${memberId}`).setLabel('Show code').setEmoji('🎟️').setStyle(ButtonStyle.Secondary))] : [];
-      const msg = await upsert(communityId, 'board', memberId, channelId, { content: latest ? latest.slice(0, 1900) : undefined, embeds: [embed], components, allowedMentions: { users: [memberId] } }, { sig, snap, note, verify, fmt: 3, ...(reveal ? { force: true, revealedUntil: reveal === 'show' ? Date.now() + 25_000 : 0 } : {}) });
+      const msg = await upsert(communityId, 'board', memberId, channelId, { ...embed, ...(latest ? { components: [{ type: 10, content: latest.slice(0, 1900) }, ...embed.components] } : {}), allowedMentions: { users: [memberId] } }, { sig, snap, note, verify, fmt: 4, ...(reveal ? { force: true, revealedUntil: reveal === 'show' ? Date.now() + 25_000 : 0 } : {}) });
       return Boolean(msg);
     } catch (e: any) { logger.warn(`[LivingPosts] board ${memberId}: ${e?.message}`); return false; }
   },
