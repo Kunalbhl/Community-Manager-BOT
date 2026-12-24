@@ -17,7 +17,7 @@ const ts = (iso?: string) => (iso ? `<t:${Math.floor(Date.parse(iso) / 1000)}:R>
 interface ChangeOpts { sig: string; snap: any; note: (prev: any) => string; verify?: boolean; fmt?: number; force?: boolean; revealedUntil?: number }
 
 /** SR168 -> SR••• : enough to recognise it, not enough to use it. */
-export const maskCode = (c: string) => { const s = String(c || ''); const keep = Math.min(2, Math.max(1, s.length - 2)); return `${s.slice(0, keep)}${'•'.repeat(Math.max(3, s.length - keep))}`; };
+export const maskCode = (_c: string) => '••••••••'; // reveals nothing: not the letters, not the length
 
 const locks = new Map<string, Promise<any>>();
 /** Runs updates of the same message one after another, so two events never post two messages. */
@@ -161,12 +161,13 @@ export const recruiterBoards = {
       const avatar = member?.user?.displayAvatarURL ? member.user.displayAvatarURL({ size: 128 }) : null;
       const head = { type: 10, content: `## ***🏆 ${nm}***\n<@${memberId}>` };
       
-      // Two aligned columns inside a monospace block (the only place Discord keeps exact alignment).
-      const E = '\u001b';
-      const roleNames = roles.map((id) => guild?.roles.cache.get(id)?.name).filter(Boolean).join(', ') || 'None yet';
-      const h1 = '👥 Invites', h2 = '🏷️ Reward roles';
-      const w = Math.max(h1.length + 1, inv.length) + 6; // an emoji takes about 2 characters
-      const cols = `\`\`\`ansi\n${E}[1;37m${h1}${' '.repeat(w - h1.length - 1)}${h2}${E}[0m\n${inv}${' '.repeat(Math.max(2, w - inv.length))}${roleNames}\n\`\`\``;
+      // Two columns with spaces (Discord has none). Widths are estimated from Discord's font so the right column starts at the same place on both lines; roles stay real, coloured, clickable mentions.
+      const cw = (t: string, bold = false) => [...t].reduce((n, ch) => n + (/[il.,:·'|! ]/.test(ch) ? 0.3 : /[mwMW]/.test(ch) ? 0.85 : /\d/.test(ch) ? 0.58 : /[A-Z]/.test(ch) ? 0.66 : /[^\u0000-\u024f]/.test(ch) ? 1.2 : 0.53) * (bold ? 1.06 : 1), 0);
+      const rolesTxt = roles.length ? roles.map((id) => `<@&${id}>`).join(' ') : 'None yet';
+      const h1 = '👥 **Invites**', h1w = cw('👥 ') + cw('Invites', true), v1w = cw(inv);
+      const colW = Math.max(h1w, v1w) + 3;
+      const padTo = (w: number, have: number) => '\u2002'.repeat(Math.max(1, Math.round((w - have) / 0.5))); // en-spaces (half an em)
+      const cols = `${h1}${padTo(colW, h1w)}🏷️ **Reward roles**\n${inv}${padTo(colW, v1w)}${rolesTxt}`;
       const sep = { type: 14, divider: true, spacing: 2 };
       const embed: any = {
         flags: 1 << 15, // Discord "components v2": lets the eye button sit on the same line as the code
@@ -176,7 +177,7 @@ export const recruiterBoards = {
             avatar ? { type: 9, components: [head], accessory: { type: 11, media: { url: avatar } } } : head,
             ...(myCodes.length ? [
               { type: 1, components: [{ type: 2, style: 2, custom_id: `cm:rb:show:${memberId}`, label: `Recruiter code: ${myCodes.map((c) => (reveal === 'show' ? c.code : maskCode(c.code))).join(', ')}`.slice(0, 80), emoji: { name: '🎟️' } }] },
-              { type: 10, content: reveal === 'show' ? '-# 🔓 Visible for a few seconds' : '-# ☝️ Click the button above to see your Recruiter Code' },
+              { type: 10, content: reveal === 'show' ? '-# 🔓 Visible for a few seconds' : '-# ☝️ Click the button to see your Recruiter Code' },
             ] : []),
             sep,
             { type: 10, content: cols },
@@ -201,7 +202,7 @@ export const recruiterBoards = {
         if ((p?.codes || []).join() !== snap.codes.join()) bits.push('🎟️ recruiter code changed');
         return bits.join(' · ') || 'details changed';
       };
-      const msg = await upsert(communityId, 'board', memberId, channelId, { ...embed, ...(latest ? { components: [{ type: 10, content: latest.slice(0, 1900) }, ...embed.components] } : {}), allowedMentions: { users: [memberId] } }, { sig, snap, note, verify, fmt: 11, ...(reveal ? { force: true, revealedUntil: reveal === 'show' ? Date.now() + 25_000 : 0 } : {}) });
+      const msg = await upsert(communityId, 'board', memberId, channelId, { ...embed, ...(latest ? { components: [{ type: 10, content: latest.slice(0, 1900) }, ...embed.components] } : {}), allowedMentions: { users: [memberId] } }, { sig, snap, note, verify, fmt: 12, ...(reveal ? { force: true, revealedUntil: reveal === 'show' ? Date.now() + 25_000 : 0 } : {}) });
       return Boolean(msg);
     } catch (e: any) { logger.warn(`[LivingPosts] board ${memberId}: ${e?.message}`); return false; }
   },
