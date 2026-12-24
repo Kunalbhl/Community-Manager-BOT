@@ -14,7 +14,7 @@ const postId = (communityId: string, kind: string, key: string) => `${kind}_${co
 const ts = (iso?: string) => (iso ? `<t:${Math.floor(Date.parse(iso) / 1000)}:R>` : '—');
 
 /** When given: nothing is touched while the content is the same; when it changed the card is posted again at the bottom (old one removed) with a short note, so people notice. */
-interface ChangeOpts { sig: string; snap: any; note: (prev: any) => string }
+interface ChangeOpts { sig: string; snap: any; note: (prev: any) => string; verify?: boolean }
 
 const locks = new Map<string, Promise<any>>();
 /** Runs updates of the same message one after another, so two events never post two messages. */
@@ -35,6 +35,8 @@ async function upsertNow(communityId: string, kind: string, key: string, channel
   const prev: any = await postsRepository.getById(id).catch(() => null);
   let repost = false;
   let sendPayload = payload;
+  // Nothing changed and no need to check the message still exists: no Discord call at all.
+  if (opts && opts.verify === false && prev?.messageId && prev.channelId === channelId && prev.sig === opts.sig) return { id: prev.messageId };
   if (prev?.messageId && prev.channelId === channelId) {
     const msg = await ch.messages.fetch(prev.messageId).catch(() => null);
     if (msg) {
@@ -114,7 +116,7 @@ export const recruiterBoards = {
   },
 
   /* ----------------------------- Reward board ----------------------------- */
-  async syncRecruiter(communityId: string, memberId: string, fallbackChannelId?: string, latest?: string) {
+  async syncRecruiter(communityId: string, memberId: string, fallbackChannelId?: string, latest?: string, shared?: { records: any[]; credits: any[]; grants: any[]; codes: any[] }, verify = true) {
     try {
       const cfg: any = (await getToolkit(communityId)).recruitment;
       const channelId = isSnowflake(cfg.recordChannelId) ? cfg.recordChannelId : isSnowflake(cfg.rewardBoardChannelId) ? cfg.rewardBoardChannelId : fallbackChannelId;
@@ -122,15 +124,15 @@ export const recruiterBoards = {
       const { inviteRewards } = await import('../rewards/inviteRewards.service.js');
       const { wallet } = await import('../rewards/wallet.service.js');
       const [records, credits, grants, myCodes, balances] = await Promise.all([
-        inviteRewards.records(communityId), inviteRewards.credits(communityId), inviteRewards.grants(communityId),
-        codes(communityId).then((l) => l.filter((c) => (c.recruiterDiscordId || c.recruiterUserId) === memberId)),
+        shared ? shared.records : inviteRewards.records(communityId), shared ? shared.credits : inviteRewards.credits(communityId), shared ? shared.grants : inviteRewards.grants(communityId),
+        (shared ? Promise.resolve(shared.codes) : codes(communityId)).then((l) => l.filter((c) => (c.recruiterDiscordId || c.recruiterUserId) === memberId)),
         wallet.describeBalances(communityId, memberId, true).catch(() => [] as string[]),
       ]);
       const t = inviteRewards.tally(records, credits).get(memberId);
       const mine = grants.filter((g) => g.recruiterId === memberId).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
       const guild = await guildFor(communityId);
       // force: a cached copy can be a few seconds old (roles just given), which showed "None yet" until the next activity.
-      const member: any = guild ? await guild.members.fetch({ user: memberId, force: true }).catch(() => guild.members.cache.get(memberId) || null) : null;
+      const member: any = guild ? (shared ? (guild.members.cache.get(memberId) || await guild.members.fetch(memberId).catch(() => null)) : await guild.members.fetch({ user: memberId, force: true }).catch(() => guild.members.cache.get(memberId) || null)) : null;
       const roles = [...new Set(mine.filter((g) => g.status === 'GRANTED').flatMap((g: any) => g.roleIdsGiven || []))].filter((id) => !member || member.roles.cache.has(id));
       const status = (s: string) => ({ GRANTED: '✅', PENDING: '⏳', FAILED: '⚠️', REVOKED: '↩️', EXPIRED: '⌛', REJECTED: '✖️' } as any)[s] || '•';
       const embed = {
@@ -158,7 +160,7 @@ export const recruiterBoards = {
         if ((p?.codes || []).join() !== snap.codes.join()) bits.push('🎟️ recruiter code changed');
         return bits.join(' · ') || 'details changed';
       };
-      const msg = await upsert(communityId, 'board', memberId, channelId, { content: latest ? latest.slice(0, 1900) : undefined, embeds: [embed], allowedMentions: { users: [memberId] } }, { sig, snap, note });
+      const msg = await upsert(communityId, 'board', memberId, channelId, { content: latest ? latest.slice(0, 1900) : undefined, embeds: [embed], allowedMentions: { users: [memberId] } }, { sig, snap, note, verify });
       return Boolean(msg);
     } catch (e: any) { logger.warn(`[LivingPosts] board ${memberId}: ${e?.message}`); return false; }
   },
@@ -235,6 +237,26 @@ export const recruiterBoards = {
       n++;
       await new Promise((r) => setTimeout(r, 700)); // gentle on Discord
     }
+    return n;
+  },
+
+  /**
+   * Keeps cards true without waiting for someone to notice: reads the data once, compares every card with what it should say,
+   * and only the cards whose numbers, roles, rewards, wallet or code changed are posted again (with an Updated note).
+   */
+  async reconcile(communityId: string) {
+    const cfg: any = (await getToolkit(communityId)).recruitment;
+    const posts: any[] = (await postsRepository.list({ where: [{ field: 'communityId', operator: '==', value: communityId }] }).catch(() => [])).filter((p: any) => p.kind === 'board' && p.messageId);
+    if (!posts.length) return 0;
+    const { inviteRewards } = await import('../rewards/inviteRewards.service.js');
+    const [records, credits, grants, cl] = await Promise.all([inviteRewards.records(communityId), inviteRewards.credits(communityId), inviteRewards.grants(communityId), codes(communityId)]);
+    const shared = { records, credits, grants, codes: cl };
+    let n = 0;
+    for (const p of posts) {
+      const ok = await this.syncRecruiter(communityId, String(p.key), p.channelId, undefined, shared, false).catch(() => false);
+      if (ok) n++;
+    }
+    void cfg;
     return n;
   },
 
