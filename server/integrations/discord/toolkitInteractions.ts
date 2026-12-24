@@ -78,6 +78,7 @@ export async function handleToolkitInteraction(interaction: any): Promise<boolea
   }
 
   // ---------- recruiter card: Show code ----------
+  if (area === 'rb' && action === 'no' && interaction.isModalSubmit()) { await interaction.deferUpdate().catch(() => interaction.reply({ content: '👍', ephemeral: true }).catch(() => undefined)); return true; } // the info pop-up was closed
   if (area === 'rb' && action === 'show') {
     try { const { recruiterBoards } = await import('../../services/recruitment/recruiterBoards.service.js'); await recruiterBoards.showCode(interaction); }
     catch (e: any) { await (interaction.deferred || interaction.replied ? interaction.followUp : interaction.reply).call(interaction, { content: `⚠️ ${e.message}`, ephemeral: true }).catch(() => undefined); }
