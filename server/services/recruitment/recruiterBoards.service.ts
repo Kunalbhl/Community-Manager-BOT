@@ -190,7 +190,7 @@ export const recruiterBoards = {
           ],
         }],
       };
-      const snap = { inv: (t?.joined || 0) + (t?.opening || 0), left: t?.left || 0, bonus: t?.bonus || 0, roles: [...roles].sort(), grants: mine.map((g: any) => `${g.id || g.ruleName}:${g.status}`).sort(), bal: balances.join('|'), codes: myCodes.map((c) => c.code).sort() };
+      const snap = { inv: (t?.joined || 0) + (t?.opening || 0), left: t?.left || 0, bonus: t?.bonus || 0, roles: [...roles].sort(), grants: mine.map((g: any) => `${g.id || g.ruleName}:${g.status}`).sort(), bal: balances.join('|').replace(/\u001b\[[\d;]*m/g, '').replace(/[^\d|]+/g, ' '), codes: myCodes.map((c) => c.code).sort() };
       const sig = JSON.stringify(snap);
       const note = (p: any) => {
         const bits: string[] = [];

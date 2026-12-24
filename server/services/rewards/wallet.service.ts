@@ -353,9 +353,9 @@ export const wallet = {
       if (!b) return `${i.emoji} **${i.name}:** 0`;
       if (rich) { // reads like a sum: NAME: 1 available = (earned 0 + adjusted +1) − used 0
         const E = '\u001b', G = `${E}[2;32m`, B = `${E}[2;34m`, R = `${E}[2;31m`, Y = `${E}[2;33m`, W = `${E}[1;37m`, N = `${E}[0m`, D = `${E}[2;37m`;
-        const em = i.emoji && !String(i.emoji).startsWith('<') ? `${i.emoji} ` : '';
+        // short enough to stay on ONE line inside Discord's code box (no emoji, no brackets, no extra words)
         const adj = b.adjusted || 0;
-        return `\`\`\`ansi\n${em}${W}${i.name}: ${b.available} available${N} ${D}=${N} ${D}(${N}${G}earned ${b.earned - b.reversed}${N} ${D}${adj < 0 ? '−' : '+'}${N} ${B}adjusted ${adj < 0 ? '' : '+'}${adj < 0 ? Math.abs(adj) : adj}${N}${D})${N} ${D}−${N} ${R}used ${b.used}${N}${b.pending ? ` ${D}−${N} ${Y}${b.pending} waiting${N}` : ''}\n\`\`\``;
+        return `\`\`\`ansi\n${W}${i.name}: ${b.available}${N} ${D}=${N} ${G}earned ${b.earned - b.reversed}${N} ${D}${adj < 0 ? '−' : '+'}${N} ${B}adjusted ${Math.abs(adj) === adj ? '+' : ''}${adj < 0 ? Math.abs(adj) : adj}${N} ${D}−${N} ${R}used ${b.used}${N}${b.pending ? ` ${D}−${N} ${Y}${b.pending} waiting${N}` : ''}\n\`\`\``;
       }
       return `${i.emoji} **${i.name}: ${b.available} available** · earned ${b.earned - b.reversed}${b.adjusted ? ` · adjusted ${b.adjusted > 0 ? '+' : ''}${b.adjusted}` : ''} · used ${b.used}${b.pending ? ` · ${b.pending} waiting` : ''}`;
     });
