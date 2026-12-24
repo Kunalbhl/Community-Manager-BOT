@@ -268,7 +268,7 @@ function SeriesCard({ communityId, api, rules: rules0, series, dmOnCreate, codeF
         <RecruiterChannelBox communityId={communityId} onMsg={setChMsg} />
         <div className="rounded-xl border border-slate-200 p-3 text-sm md:col-span-2">
           <div className="font-semibold text-slate-800">Who can see a recruiter's code on their card</div>
-          <p className="text-xs text-slate-500">The card shows the code hidden (like SR•••). The owner and these roles press <b>Show code</b> to see it on the card for a few seconds. If you pick none, the staff roles can see it.</p>
+          <p className="text-xs text-slate-500">The card shows the code hidden (like SR•••). The owner and these roles press <b>Show code</b> to see it on the card for a few seconds. If you pick none, only the owner of the code can see it.</p>
           <div className="mt-2 flex flex-wrap gap-1.5">{viewRoles.map((id) => <span key={id} className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700">@{res?.roles?.find((x: any) => x.id === id)?.name || 'role'}<button type="button" onClick={() => setViewRoles(viewRoles.filter((x) => x !== id))}>×</button></span>)}</div>
           <div className="mt-1 max-w-sm"><RoleSelect communityId={communityId} value="" exclude={viewRoles} onChange={(id) => id && setViewRoles([...viewRoles, id])} placeholder="Add a role" /></div>
         </div>
