@@ -96,36 +96,31 @@ async function handleRecruiterCodeCommand(interaction: ChatInputCommandInteracti
       });
     }
 
-    // 2. Fetch existing codes
-    const existingCodes = await recruiterCodesRepository.list({
-      where: [
-        { field: 'communityId', operator: '==', value: communityId },
-        { field: 'recruiterUserId', operator: '==', value: recruiter.id },
-        { field: 'isActive', operator: '==', value: true },
-      ],
-    });
-
-    if (action === 'view') {
-      if (existingCodes.length > 0) {
-        const codesList = existingCodes.map((c) => `• **${c.code}** (Uses: ${c.totalUses})`).join('\n');
-        await interaction.reply({
-          content: `🎯 **Your Active Recruiter Code(s):**\n${codesList}\n\n*Bound to your Discord ID: \`${discordUserId}\`*`,
-          ephemeral: true,
-        });
-        return;
-      }
-    }
-
-    // Generate new code
+    // 2. One member, one code: look at every code this member owns, however it was created (dashboard, import, automatic, command).
     const allCommunityCodes = await recruiterCodesRepository.list({
       where: [{ field: 'communityId', operator: '==', value: communityId }],
     });
+    const mine = (allCommunityCodes as any[]).filter((c) => [c.recruiterDiscordId, c.recruiterUserId].some((k) => k && (k === discordUserId || k === recruiter.id)));
+    if (mine.length > 0) {
+      const codesList = mine.map((c) => `• **${c.code}** (Uses: ${c.totalUses || 0})`).join('\n');
+      await interaction.reply({
+        content: `🎯 **Your recruiter code:**\n${codesList}\n\n*Each member has one code, so I can't create another.*\n*Bound to your Discord ID: \`${discordUserId}\`*`,
+        ephemeral: true,
+      });
+      return;
+    }
+
+    // Generate the first code
     const existingCodeStrings = allCommunityCodes.map((c) => c.code);
 
     const newCodeString = generateRecruiterCode(discordUsername, existingCodeStrings);
-    const newCode = await recruiterCodesRepository.create({
+    const newCode = await (recruiterCodesRepository as any).create({
       communityId,
-      recruiterUserId: recruiter.id,
+      recruiterUserId: discordUserId,
+      recruiterDiscordId: discordUserId,
+      recruiterName: discordUsername,
+      status: 'ACTIVE',
+      source: 'COMMAND',
       code: newCodeString,
       totalUses: 0,
       isActive: true,

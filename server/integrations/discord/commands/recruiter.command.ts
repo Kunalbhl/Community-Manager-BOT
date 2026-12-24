@@ -1,6 +1,6 @@
 import { SlashCommandBuilder, ChatInputCommandInteraction } from 'discord.js';
 import { SlashCommandDefinition, CommandContext } from './types.js';
-import { recruitersRepository, recruiterCodesRepository } from '../../../repositories/index.js';
+import { recruiterCodesRepository } from '../../../repositories/index.js';
 
 export const recruiterCommand: SlashCommandDefinition = {
   data: new SlashCommandBuilder()
@@ -14,31 +14,18 @@ export const recruiterCommand: SlashCommandDefinition = {
   async execute(interaction: ChatInputCommandInteraction, context: CommandContext): Promise<void> {
     const { communityId, discordUserId } = context;
 
-    const recruiters = await recruitersRepository.list({
-      where: [
-        { field: 'communityId', operator: '==', value: communityId },
-        { field: 'discordId', operator: '==', value: discordUserId },
-      ],
-      limit: 1,
-    });
-
-    if (recruiters.length === 0) {
+    const codes = ((await recruiterCodesRepository.list({ where: [{ field: 'communityId', operator: '==', value: communityId }] })) as any[]).filter((c) => [c.recruiterDiscordId, c.recruiterUserId].includes(discordUserId));
+    if (codes.length === 0) {
       await interaction.reply({
-        content: `You do not have an active recruiter profile yet. Use \`/recruiter-code\` to generate your code and get started!`,
+        content: `You do not have a recruiter code yet. Use \`/recruiter-code\` to get your code and get started!`,
         ephemeral: true,
       });
       return;
     }
-
-    const rec = recruiters[0];
-    const codes = await recruiterCodesRepository.list({
-      where: [
-        { field: 'communityId', operator: '==', value: communityId },
-        { field: 'recruiterUserId', operator: '==', value: rec.id },
-      ],
-    });
-
-    const activeCodes = codes.filter((c) => c.isActive).map((c) => `\`${c.code}\``).join(', ') || 'None';
+    const { inviteRewards } = await import('../../../services/rewards/inviteRewards.service.js');
+    const t = inviteRewards.tally(await inviteRewards.records(communityId), await inviteRewards.credits(communityId)).get(discordUserId);
+    const activeCodes = codes.filter((c) => c.isActive !== false && c.status !== 'INACTIVE').map((c) => `\`${c.code}\``).join(', ') || 'None';
+    const rec: any = { username: interaction.user.username, discordId: discordUserId, successfulRecruits: (t?.joined || 0) + (t?.opening || 0), totalReferrals: (t?.joined || 0) + (t?.left || 0) + (t?.opening || 0), isActive: true };
 
     await interaction.reply({
       content: `📊 **Recruiter Profile — ${rec.username}**\n\n` +

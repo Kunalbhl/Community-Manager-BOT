@@ -982,6 +982,8 @@ export async function updateCodeHandler(req: Request, res: Response) {
     }
     if (b.recruiterDiscordId !== undefined && b.recruiterDiscordId !== c.recruiterDiscordId) {
       if (!isSnowflake(b.recruiterDiscordId)) throw new Error('Pick a recruiter.');
+      const other = (await codes.listForTenant(communityId)).find((x: any) => x.id !== codeId && (x.recruiterDiscordId || x.recruiterUserId) === b.recruiterDiscordId);
+      if (other) throw new Error(`This member already has the code ${other.code}. One member, one code.`);
       patch.recruiterDiscordId = b.recruiterDiscordId; patch.recruiterUserId = b.recruiterDiscordId; patch.recruiterName = String(b.recruiterName || '').slice(0, 64);
       changes.push(`recruiter → ${patch.recruiterName || b.recruiterDiscordId}`);
     }

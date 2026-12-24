@@ -42,12 +42,28 @@ export function RecruiterCodesManager({ communityId }: { communityId: string }) 
   const [editing, setEditing] = useState<Code | 'new' | null>(null);
   const [history, setHistory] = useState<{ code: Code; items: any[] } | null>(null);
   const [toast, setToast] = useState<{ ok: boolean; text: string } | null>(null);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
   const load = useCallback(() => api('/codes').then(setData).catch((e: any) => setToast({ ok: false, text: e.message })), [api]);
   useEffect(() => { load(); }, [load]);
   const flash = (ok: boolean, text: string) => { setToast({ ok, text }); setTimeout(() => setToast(null), 5000); };
 
   const codes = (data?.codes || []).filter((c) => (status === 'ALL' || (c.status || (c.isActive === false ? 'INACTIVE' : 'ACTIVE')) === status)
     && (!q || `${c.code} ${owner(c)} ${c.notes || ''}`.toLowerCase().includes(q.toLowerCase())));
+
+  const allPicked = codes.length > 0 && codes.every((c) => picked.includes(c.id));
+  const togglePick = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
+  /** Runs one action on every selected code, one after another, then reports how many worked. */
+  const bulk = async (label: string, run: (c: Code) => Promise<unknown>, confirmText?: string) => {
+    const chosen = (data?.codes || []).filter((c) => picked.includes(c.id));
+    if (!chosen.length || (confirmText && !window.confirm(confirmText))) return;
+    setBusy(true);
+    let okN = 0, failN = 0;
+    for (const c of chosen) { try { await run(c); okN++; } catch { failN++; } }
+    setBusy(false); setPicked([]);
+    flash(failN === 0, `${label}: ${okN} done${failN ? `, ${failN} could not be done` : ''}.`);
+    load();
+  };
 
   const exportFile = async (template: boolean) => {
     const { default: writeXlsxFile } = await import('write-excel-file');
@@ -82,19 +98,31 @@ export function RecruiterCodesManager({ communityId }: { communityId: string }) 
           <div className="relative min-w-56 flex-1"><Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search code, recruiter or notes" className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm" /></div>
           {(['ALL', 'ACTIVE', 'INACTIVE'] as const).map((s) => <button key={s} onClick={() => setStatus(s)} className={`rounded-full px-3 py-1.5 text-xs font-semibold ${status === s ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-indigo-50'}`}>{s === 'ALL' ? 'All' : s === 'ACTIVE' ? 'Active' : 'Inactive'}</button>)}
         </div>
+        {picked.length > 0 && (
+          <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50/70 px-3 py-2 text-sm">
+            <b className="text-indigo-900">{picked.length} selected</b>
+            <button disabled={busy} className={btn} onClick={() => bulk('Activated', (c) => api(`/codes/${c.id}`, 'PUT', { status: 'ACTIVE' }))}>Activate</button>
+            <button disabled={busy} className={btn} onClick={() => bulk('Deactivated', (c) => api(`/codes/${c.id}`, 'PUT', { status: 'INACTIVE' }))}>Deactivate</button>
+            <button disabled={busy} className={btn} onClick={() => bulk('Sent by DM', (c) => api(`/codes/${c.id}`, 'PUT', { dm: true }), `Send ${picked.length} code(s) to their owners by DM?`)}><Send className="h-4 w-4" />Send by DM</button>
+            <button disabled={busy} className={`${btn} text-rose-600`} onClick={() => bulk('Deleted', (c) => api(`/codes/${c.id}`, 'DELETE'), `Delete ${picked.length} code(s)? Applicants can no longer use them. Past credit stays.`)}><Trash2 className="h-4 w-4" />Delete</button>
+            <button disabled={busy} className="ml-auto text-xs font-semibold text-slate-600 hover:underline" onClick={() => setPicked([])}>Clear</button>
+            {busy && <span className="text-xs text-slate-500">Working…</span>}
+          </div>
+        )}
         {!data ? <div className="h-40 animate-pulse rounded-xl bg-slate-200/60" /> : !codes.length ? (
           <div className="rounded-xl border border-dashed border-slate-300 py-10 text-center text-sm text-slate-500">{data.codes.length ? 'No codes match.' : 'No codes yet. Create one, or import your existing codes from Excel.'}</div>
         ) : (
           <div className="overflow-x-auto rounded-xl border border-slate-200">
             <table className="w-full min-w-[720px] text-sm">
               <thead className="bg-slate-50 text-left text-xs font-bold uppercase tracking-wide text-slate-500">
-                <tr><th className="px-4 py-3">Code</th><th className="px-4 py-3">Recruiter</th><th className="px-4 py-3">Status</th><th className="px-4 py-3">Uses</th><th className="px-4 py-3">Expires</th><th className="px-4 py-3 text-right">Actions</th></tr>
+                <tr><th className="w-10 px-4 py-3"><input type="checkbox" aria-label="Select all" checked={allPicked} onChange={() => setPicked(allPicked ? [] : codes.map((c) => c.id))} className="h-4 w-4 rounded border-slate-300 text-indigo-600" /></th><th className="px-4 py-3">Code</th><th className="px-4 py-3">Recruiter</th><th className="px-4 py-3">Status</th><th className="px-4 py-3">Uses</th><th className="px-4 py-3">Expires</th><th className="px-4 py-3 text-right">Actions</th></tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {codes.map((c) => {
                   const active = (c.status || (c.isActive === false ? 'INACTIVE' : 'ACTIVE')) === 'ACTIVE';
                   return (
-                    <tr key={c.id} className="hover:bg-slate-50">
+                    <tr key={c.id} className={picked.includes(c.id) ? 'bg-indigo-50/50' : 'hover:bg-slate-50'}>
+                      <td className="w-10 px-4 py-3"><input type="checkbox" aria-label={`Select ${c.code}`} checked={picked.includes(c.id)} onChange={() => togglePick(c.id)} className="h-4 w-4 rounded border-slate-300 text-indigo-600" /></td>
                       <td className="px-4 py-3 font-mono font-bold text-slate-900">{c.code}{c.source === 'IMPORT' && <span className="ml-2 rounded bg-sky-50 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-sky-700">imported</span>}</td>
                       <td className="px-4 py-3 text-slate-700"><div><MemberName id={c.recruiterDiscordId || c.recruiterUserId} communityId={communityId} fallback={c.recruiterName} /></div>{c.recruiterUsername && c.recruiterUsername !== c.recruiterName ? <div className="text-xs text-slate-400">@{c.recruiterUsername}</div> : null}</td>
                       <td className="px-4 py-3">
