@@ -14,7 +14,7 @@ const postId = (communityId: string, kind: string, key: string) => `${kind}_${co
 const ts = (iso?: string) => (iso ? `<t:${Math.floor(Date.parse(iso) / 1000)}:R>` : '—');
 
 /** When given: nothing is touched while the content is the same; when it changed the card is posted again at the bottom (old one removed) with a short note, so people notice. */
-interface ChangeOpts { sig: string; snap: any; note: (prev: any) => string; verify?: boolean }
+interface ChangeOpts { sig: string; snap: any; note: (prev: any) => string; verify?: boolean; fmt?: number }
 
 const locks = new Map<string, Promise<any>>();
 /** Runs updates of the same message one after another, so two events never post two messages. */
@@ -36,12 +36,16 @@ async function upsertNow(communityId: string, kind: string, key: string, channel
   let repost = false;
   let sendPayload = payload;
   // Nothing changed and no need to check the message still exists: no Discord call at all.
-  if (opts && opts.verify === false && prev?.messageId && prev.channelId === channelId && prev.sig === opts.sig) return { id: prev.messageId };
+  const fmtSame = !opts?.fmt || prev?.fmt === opts.fmt;
+  if (opts && opts.verify === false && prev?.messageId && prev.channelId === channelId && prev.sig === opts.sig && fmtSame) return { id: prev.messageId };
   if (prev?.messageId && prev.channelId === channelId) {
     const msg = await ch.messages.fetch(prev.messageId).catch(() => null);
     if (msg) {
       if (!opts) { if (await msg.edit(payload).then(() => true).catch(() => false)) return msg; }
-      else if (prev.sig === opts.sig) return msg; // nothing changed: leave the message alone
+      else if (prev.sig === opts.sig) { // same numbers: leave it alone, unless only the look changed (then refresh in place, quietly)
+        if (!fmtSame && await msg.edit(payload).then(() => true).catch(() => false)) await postsRepository.update(id, { fmt: opts.fmt, updatedAt: new Date().toISOString() }).catch(() => undefined);
+        return msg;
+      }
       else if (!prev.sig) { // saved before change tracking existed: refresh in place once and start tracking
         if (await msg.edit(payload).then(() => true).catch(() => false)) {
           await postsRepository.update(id, { sig: opts.sig, snap: opts.snap, updatedAt: new Date().toISOString() }).catch(() => undefined);
@@ -53,7 +57,7 @@ async function upsertNow(communityId: string, kind: string, key: string, channel
   const sent = await ch.send(sendPayload).catch((e: any) => { logger.warn(`[LivingPosts] ${kind} send failed: ${e?.message}`); return null; });
   if (!sent) return null;
   if (repost && prev?.messageId) { const old = await ch.messages.fetch(prev.messageId).catch(() => null); await old?.delete().catch(() => undefined); }
-  const doc: any = { communityId, kind, key, channelId, messageId: sent.id, updatedAt: new Date().toISOString(), ...(opts ? { sig: opts.sig, snap: opts.snap } : {}) };
+  const doc: any = { communityId, kind, key, channelId, messageId: sent.id, updatedAt: new Date().toISOString(), ...(opts ? { sig: opts.sig, snap: opts.snap, ...(opts.fmt ? { fmt: opts.fmt } : {}) } : {}) };
   if (prev) await postsRepository.update(id, doc).catch(() => undefined);
   else await postsRepository.create(id, doc).catch(() => undefined);
   return sent;
@@ -138,7 +142,7 @@ export const recruiterBoards = {
       const embed = {
         color: 0x7c8cff,
         thumbnail: member?.user?.displayAvatarURL ? { url: member.user.displayAvatarURL({ size: 128 }) } : undefined,
-        description: `**🏆 ${String((member ? nameOf(communityId, member) : '') || t?.name || 'Recruiter').replace(/([\\*_~`|>])/g, '\\$1')}**\n<@${memberId}>${myCodes.length ? `\n🎟️ Recruiter code: ${myCodes.map((c) => `**${c.code}**`).join(', ')}` : ''}\n\u200b`,
+        description: `## ***🏆 ${String((member ? nameOf(communityId, member) : '') || t?.name || 'Recruiter').replace(/([\\*_~`|>#])/g, '\\$1')}***\n\u200b\n<@${memberId}>${myCodes.length ? `\n\n🎟️ Recruiter code: ${myCodes.map((c) => `**${c.code}**`).join(', ')}` : ''}\n\u200b`,
         fields: [
           { name: '👥 Invites', value: `${(t?.joined || 0) + (t?.opening || 0)} in the server${t?.left ? ` · ${t.left} left` : ''}${(t?.bonus || 0) - (t?.opening || 0) ? ` · ${(t.bonus - (t.opening || 0)) > 0 ? '+' : ''}${t.bonus - (t.opening || 0)} bonus` : ''}\n\u200b`, inline: true },
           { name: '🏷️ Reward roles', value: roles.length ? roles.map((id) => `<@&${id}>`).join(' ') + '\n\u200b' : 'None yet\n\u200b', inline: true },
@@ -160,7 +164,7 @@ export const recruiterBoards = {
         if ((p?.codes || []).join() !== snap.codes.join()) bits.push('🎟️ recruiter code changed');
         return bits.join(' · ') || 'details changed';
       };
-      const msg = await upsert(communityId, 'board', memberId, channelId, { content: latest ? latest.slice(0, 1900) : undefined, embeds: [embed], allowedMentions: { users: [memberId] } }, { sig, snap, note, verify });
+      const msg = await upsert(communityId, 'board', memberId, channelId, { content: latest ? latest.slice(0, 1900) : undefined, embeds: [embed], allowedMentions: { users: [memberId] } }, { sig, snap, note, verify, fmt: 2 });
       return Boolean(msg);
     } catch (e: any) { logger.warn(`[LivingPosts] board ${memberId}: ${e?.message}`); return false; }
   },
