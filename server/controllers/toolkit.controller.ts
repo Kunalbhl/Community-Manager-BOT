@@ -1624,10 +1624,10 @@ export async function syncRecruiterBoardsHandler(req: Request, res: Response) {
   try {
     const id = req.params.communityId;
     const cur = boardJobs.get(id);
-    if (cur?.state === 'running') return res.json({ success: true, data: cur });
+    if (cur?.state === 'running' || (cur?.state === 'done' && req.query.force !== '1' && Date.now() - Date.parse(cur.finishedAt || 0) < 30 * 60_000)) return res.json({ success: true, data: cur });
     const { recruiterBoards } = await import('../services/recruitment/recruiterBoards.service.js');
     boardJobs.set(id, { state: 'running', startedAt: new Date().toISOString() });
-    recruiterBoards.createMissingBoards(id).then((r) => boardJobs.set(id, { state: 'done', ...r })).catch((e: any) => boardJobs.set(id, { state: 'error', error: String(e?.message || e) }));
+    recruiterBoards.createMissingBoards(id).then((r) => boardJobs.set(id, { state: 'done', finishedAt: new Date().toISOString(), ...r })).catch((e: any) => boardJobs.set(id, { state: 'error', error: String(e?.message || e) }));
     res.json({ success: true, data: boardJobs.get(id) });
   } catch (err: any) { res.status(400).json({ success: false, error: { message: err?.message || String(err) } }); }
 }
