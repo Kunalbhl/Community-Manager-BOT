@@ -13,33 +13,48 @@ const postsRepository = new FirestoreRepository<any>('discordLivingPosts');
 const postId = (communityId: string, kind: string, key: string) => `${kind}_${communityId}_${key}`.replace(/[^\w-]/g, '_').slice(0, 140);
 const ts = (iso?: string) => (iso ? `<t:${Math.floor(Date.parse(iso) / 1000)}:R>` : '—');
 
+/** When given: nothing is touched while the content is the same; when it changed the card is posted again at the bottom (old one removed) with a short note, so people notice. */
+interface ChangeOpts { sig: string; snap: any; note: (prev: any) => string }
+
 const locks = new Map<string, Promise<any>>();
 /** Runs updates of the same message one after another, so two events never post two messages. */
-function upsert(communityId: string, kind: string, key: string, channelId: string, payload: any) {
+function upsert(communityId: string, kind: string, key: string, channelId: string, payload: any, opts?: ChangeOpts) {
   const id = postId(communityId, kind, key);
-  const run = (locks.get(id) || Promise.resolve()).catch(() => undefined).then(() => upsertNow(communityId, kind, key, channelId, payload));
+  const run = (locks.get(id) || Promise.resolve()).catch(() => undefined).then(() => upsertNow(communityId, kind, key, channelId, payload, opts));
   locks.set(id, run);
   void run.finally(() => { if (locks.get(id) === run) locks.delete(id); });
   return run;
 }
 
 /** Send once, then keep editing the same message. Moves to the new channel if the setting changed. */
-async function upsertNow(communityId: string, kind: string, key: string, channelId: string, payload: any) {
+async function upsertNow(communityId: string, kind: string, key: string, channelId: string, payload: any, opts?: ChangeOpts) {
   const guild = await guildFor(communityId);
   const ch: any = guild?.channels.cache.get(channelId);
   if (!ch?.send) return null;
   const id = postId(communityId, kind, key);
   const prev: any = await postsRepository.getById(id).catch(() => null);
+  let repost = false;
+  let sendPayload = payload;
   if (prev?.messageId && prev.channelId === channelId) {
     const msg = await ch.messages.fetch(prev.messageId).catch(() => null);
-    if (msg && (await msg.edit(payload).then(() => true).catch(() => false))) return msg;
+    if (msg) {
+      if (!opts) { if (await msg.edit(payload).then(() => true).catch(() => false)) return msg; }
+      else if (prev.sig === opts.sig) return msg; // nothing changed: leave the message alone
+      else if (!prev.sig) { // saved before change tracking existed: refresh in place once and start tracking
+        if (await msg.edit(payload).then(() => true).catch(() => false)) {
+          await postsRepository.update(id, { sig: opts.sig, snap: opts.snap, updatedAt: new Date().toISOString() }).catch(() => undefined);
+          return msg;
+        }
+      } else { repost = true; const note = `🔔 **Updated** · ${opts.note(prev.snap)}`; sendPayload = { ...payload, content: payload.content ? `${note}\n${payload.content}` : note, allowedMentions: { parse: [] } }; }
+    }
   }
-  const msg = await ch.send(payload).catch((e: any) => { logger.warn(`[LivingPosts] ${kind} send failed: ${e?.message}`); return null; });
-  if (!msg) return null;
-  const doc = { communityId, kind, key, channelId, messageId: msg.id, updatedAt: new Date().toISOString() };
+  const sent = await ch.send(sendPayload).catch((e: any) => { logger.warn(`[LivingPosts] ${kind} send failed: ${e?.message}`); return null; });
+  if (!sent) return null;
+  if (repost && prev?.messageId) { const old = await ch.messages.fetch(prev.messageId).catch(() => null); await old?.delete().catch(() => undefined); }
+  const doc: any = { communityId, kind, key, channelId, messageId: sent.id, updatedAt: new Date().toISOString(), ...(opts ? { sig: opts.sig, snap: opts.snap } : {}) };
   if (prev) await postsRepository.update(id, doc).catch(() => undefined);
   else await postsRepository.create(id, doc).catch(() => undefined);
-  return msg;
+  return sent;
 }
 
 async function codes(communityId: string) {
@@ -131,7 +146,19 @@ export const recruiterBoards = {
         timestamp: new Date().toISOString(),
         footer: { text: 'Updated automatically' },
       };
-      const msg = await upsert(communityId, 'board', memberId, channelId, { content: latest ? latest.slice(0, 1900) : undefined, embeds: [embed], allowedMentions: { users: [memberId] } });
+      const snap = { inv: (t?.joined || 0) + (t?.opening || 0), left: t?.left || 0, bonus: t?.bonus || 0, roles: [...roles].sort(), grants: mine.map((g: any) => `${g.id || g.ruleName}:${g.status}`).sort(), bal: balances.join('|'), codes: myCodes.map((c) => c.code).sort() };
+      const sig = JSON.stringify(snap);
+      const note = (p: any) => {
+        const bits: string[] = [];
+        if (p?.inv !== undefined && p.inv !== snap.inv) bits.push(`👥 invites ${p.inv} → ${snap.inv}`);
+        if (p?.left !== undefined && p.left !== snap.left) bits.push(`${snap.left} left`);
+        if ((p?.roles || []).join() !== snap.roles.join()) bits.push(snap.roles.length > (p?.roles || []).length ? '🏷️ new reward role' : '🏷️ reward roles changed');
+        if ((p?.grants || []).join() !== snap.grants.join()) bits.push('🎁 rewards changed');
+        if (p?.bal !== undefined && p.bal !== snap.bal) bits.push('💰 wallet changed');
+        if ((p?.codes || []).join() !== snap.codes.join()) bits.push('🎟️ recruiter code changed');
+        return bits.join(' · ') || 'details changed';
+      };
+      const msg = await upsert(communityId, 'board', memberId, channelId, { content: latest ? latest.slice(0, 1900) : undefined, embeds: [embed], allowedMentions: { users: [memberId] } }, { sig, snap, note });
       return Boolean(msg);
     } catch (e: any) { logger.warn(`[LivingPosts] board ${memberId}: ${e?.message}`); return false; }
   },
@@ -192,6 +219,8 @@ export const recruiterBoards = {
    * are refreshed (invites, roles, wallet, uses). Runs from the background job, at most once every few hours per server.
    */
   async refreshAll(communityId: string, minHours = 5) {
+    // Every recruiter with a code gets their own card (once), even if nothing has happened for them yet.
+    await this.createMissingBoards(communityId).catch(() => undefined);
     const stampId = `sweep_${communityId}`.replace(/[^\w-]/g, '_');
     const stamp: any = await postsRepository.getById(stampId).catch(() => null);
     if (stamp?.updatedAt && Date.now() - Date.parse(stamp.updatedAt) < minHours * 3_600_000) return 0;
@@ -205,6 +234,25 @@ export const recruiterBoards = {
       else await this.syncCode(communityId, String(p.key)).catch(() => undefined);
       n++;
       await new Promise((r) => setTimeout(r, 700)); // gentle on Discord
+    }
+    return n;
+  },
+
+  /** One card per recruiter: posts the cards that are missing (members who left are skipped). Existing cards are never duplicated. */
+  async createMissingBoards(communityId: string) {
+    const cfg: any = (await getToolkit(communityId)).recruitment;
+    if (!isSnowflake(cfg.recordChannelId) && !isSnowflake(cfg.rewardBoardChannelId)) return 0;
+    const guild: any = await guildFor(communityId);
+    if (!guild) return 0;
+    const owners = [...new Set((await codes(communityId)).filter((c) => c.status !== 'INACTIVE' && c.isActive !== false).map((c) => String(c.recruiterDiscordId || c.recruiterUserId || '')).filter(isSnowflake))];
+    let n = 0;
+    for (const id of owners) {
+      const prev: any = await postsRepository.getById(postId(communityId, 'board', id)).catch(() => null);
+      if (prev?.messageId) continue;
+      const m = await guild.members.fetch(id).catch(() => null);
+      if (!m) continue;
+      if (await this.syncRecruiter(communityId, id)) n++;
+      await new Promise((r) => setTimeout(r, 900));
     }
     return n;
   },
