@@ -351,7 +351,12 @@ export const wallet = {
     const lines = items.filter((i) => i.active || bals.some((b) => b.itemId === i.id)).map((i) => {
       const b = bals.find((x) => x.itemId === i.id);
       if (!b) return `${i.emoji} **${i.name}:** 0`;
-      if (rich) { const E = '\u001b'; const em = i.emoji && !String(i.emoji).startsWith('<') ? `${i.emoji} ` : ''; return `\`\`\`ansi\n${em}${E}[1;37m${i.name}: ${b.available} available${E}[0m   ${E}[2;32mearned ${b.earned - b.reversed}${E}[0m  ${E}[2;34madjusted ${b.adjusted > 0 ? '+' : ''}${b.adjusted || 0}${E}[0m  ${E}[2;31mused ${b.used}${E}[0m${b.pending ? `  ${E}[2;33m${b.pending} waiting${E}[0m` : ''}\n\`\`\``; } // one line; colours only work inside an ansi block
+      if (rich) { // reads like a sum: NAME: 1 available = (earned 0 + adjusted +1) − used 0
+        const E = '\u001b', G = `${E}[2;32m`, B = `${E}[2;34m`, R = `${E}[2;31m`, Y = `${E}[2;33m`, W = `${E}[1;37m`, N = `${E}[0m`, D = `${E}[2;37m`;
+        const em = i.emoji && !String(i.emoji).startsWith('<') ? `${i.emoji} ` : '';
+        const adj = b.adjusted || 0;
+        return `\`\`\`ansi\n${em}${W}${i.name}: ${b.available} available${N} ${D}=${N} ${D}(${N}${G}earned ${b.earned - b.reversed}${N} ${D}${adj < 0 ? '−' : '+'}${N} ${B}adjusted ${adj < 0 ? '' : '+'}${adj < 0 ? Math.abs(adj) : adj}${N}${D})${N} ${D}−${N} ${R}used ${b.used}${N}${b.pending ? ` ${D}−${N} ${Y}${b.pending} waiting${N}` : ''}\n\`\`\``;
+      }
       return `${i.emoji} **${i.name}: ${b.available} available** · earned ${b.earned - b.reversed}${b.adjusted ? ` · adjusted ${b.adjusted > 0 ? '+' : ''}${b.adjusted}` : ''} · used ${b.used}${b.pending ? ` · ${b.pending} waiting` : ''}`;
     });
     return lines;
