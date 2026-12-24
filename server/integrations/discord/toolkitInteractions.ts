@@ -77,6 +77,13 @@ export async function handleToolkitInteraction(interaction: any): Promise<boolea
     return handleSetupWizard(interaction);
   }
 
+  // ---------- recruiter card: Show code ----------
+  if (area === 'rb' && action === 'show') {
+    try { const { recruiterBoards } = await import('../../services/recruitment/recruiterBoards.service.js'); await recruiterBoards.showCode(interaction); }
+    catch (e: any) { await (interaction.deferred || interaction.replied ? interaction.followUp : interaction.reply).call(interaction, { content: `⚠️ ${e.message}`, ephemeral: true }).catch(() => undefined); }
+    return true;
+  }
+
   // ---------- reward waiting for approval: Approve / Reject ----------
   if (area === 'rg' && (action === 'ok' || action === 'no')) {
     try {

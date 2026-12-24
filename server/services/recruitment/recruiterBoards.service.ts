@@ -14,7 +14,10 @@ const postId = (communityId: string, kind: string, key: string) => `${kind}_${co
 const ts = (iso?: string) => (iso ? `<t:${Math.floor(Date.parse(iso) / 1000)}:R>` : '—');
 
 /** When given: nothing is touched while the content is the same; when it changed the card is posted again at the bottom (old one removed) with a short note, so people notice. */
-interface ChangeOpts { sig: string; snap: any; note: (prev: any) => string; verify?: boolean; fmt?: number }
+interface ChangeOpts { sig: string; snap: any; note: (prev: any) => string; verify?: boolean; fmt?: number; force?: boolean; revealedUntil?: number }
+
+/** SR168 -> SR••• : enough to recognise it, not enough to use it. */
+export const maskCode = (c: string) => { const s = String(c || ''); const keep = Math.min(2, Math.max(1, s.length - 2)); return `${s.slice(0, keep)}${'•'.repeat(Math.max(3, s.length - keep))}`; };
 
 const locks = new Map<string, Promise<any>>();
 /** Runs updates of the same message one after another, so two events never post two messages. */
@@ -36,6 +39,17 @@ async function upsertNow(communityId: string, kind: string, key: string, channel
   let repost = false;
   let sendPayload = payload;
   // Nothing changed and no need to check the message still exists: no Discord call at all.
+  const expired = !!prev?.revealedUntil && Date.now() > prev.revealedUntil; // a shown code is hidden again even if the bot restarted meanwhile
+  if (opts?.force || (expired && opts)) {
+    if (prev?.messageId && prev.channelId === channelId) {
+      const m0 = await ch.messages.fetch(prev.messageId).catch(() => null);
+      if (m0 && await m0.edit(payload).then(() => true).catch(() => false)) {
+        await postsRepository.update(id, { revealedUntil: opts.force ? (opts.revealedUntil || 0) : 0, ...(opts.fmt ? { fmt: opts.fmt } : {}) }).catch(() => undefined);
+        return m0;
+      }
+    }
+    if (opts.force) return null;
+  }
   const fmtSame = !opts?.fmt || prev?.fmt === opts.fmt;
   if (opts && opts.verify === false && prev?.messageId && prev.channelId === channelId && prev.sig === opts.sig && fmtSame) return { id: prev.messageId };
   if (prev?.messageId && prev.channelId === channelId) {
@@ -120,7 +134,7 @@ export const recruiterBoards = {
   },
 
   /* ----------------------------- Reward board ----------------------------- */
-  async syncRecruiter(communityId: string, memberId: string, fallbackChannelId?: string, latest?: string, shared?: { records: any[]; credits: any[]; grants: any[]; codes: any[] }, verify = true) {
+  async syncRecruiter(communityId: string, memberId: string, fallbackChannelId?: string, latest?: string, shared?: { records: any[]; credits: any[]; grants: any[]; codes: any[] }, verify = true, reveal?: 'show' | 'hide') {
     try {
       const cfg: any = (await getToolkit(communityId)).recruitment;
       const channelId = isSnowflake(cfg.recordChannelId) ? cfg.recordChannelId : isSnowflake(cfg.rewardBoardChannelId) ? cfg.rewardBoardChannelId : fallbackChannelId;
@@ -142,7 +156,7 @@ export const recruiterBoards = {
       const embed = {
         color: 0x7c8cff,
         thumbnail: member?.user?.displayAvatarURL ? { url: member.user.displayAvatarURL({ size: 128 }) } : undefined,
-        description: `## ***🏆 ${String((member ? nameOf(communityId, member) : '') || t?.name || 'Recruiter').replace(/([\\*_~`|>#])/g, '\\$1')}***\n\u200b\n<@${memberId}>${myCodes.length ? `\n\n🎟️ Recruiter code: ${myCodes.map((c) => `**${c.code}**`).join(', ')}` : ''}\n\u200b`,
+        description: `## ***🏆 ${String((member ? nameOf(communityId, member) : '') || t?.name || 'Recruiter').replace(/([\\*_~`|>#])/g, '\\$1')}***\n\u200b\n<@${memberId}>${myCodes.length ? `\n\n🎟️ Recruiter code: ${myCodes.map((c) => `**${reveal === 'show' ? c.code : maskCode(c.code)}**`).join(', ')}` : ''}\n\u200b`,
         fields: [
           { name: '👥 Invites', value: `${(t?.joined || 0) + (t?.opening || 0)} in the server${t?.left ? ` · ${t.left} left` : ''}${(t?.bonus || 0) - (t?.opening || 0) ? ` · ${(t.bonus - (t.opening || 0)) > 0 ? '+' : ''}${t.bonus - (t.opening || 0)} bonus` : ''}\n\u200b`, inline: true },
           { name: '🏷️ Reward roles', value: roles.length ? roles.map((id) => `<@&${id}>`).join(' ') + '\n\u200b' : 'None yet\n\u200b', inline: true },
@@ -164,9 +178,28 @@ export const recruiterBoards = {
         if ((p?.codes || []).join() !== snap.codes.join()) bits.push('🎟️ recruiter code changed');
         return bits.join(' · ') || 'details changed';
       };
-      const msg = await upsert(communityId, 'board', memberId, channelId, { content: latest ? latest.slice(0, 1900) : undefined, embeds: [embed], allowedMentions: { users: [memberId] } }, { sig, snap, note, verify, fmt: 2 });
+      const { ActionRowBuilder, ButtonBuilder, ButtonStyle } = await import('discord.js');
+      const components = myCodes.length ? [new ActionRowBuilder<any>().addComponents(new ButtonBuilder().setCustomId(`cm:rb:show:${memberId}`).setLabel('Show code').setEmoji('🎟️').setStyle(ButtonStyle.Secondary))] : [];
+      const msg = await upsert(communityId, 'board', memberId, channelId, { content: latest ? latest.slice(0, 1900) : undefined, embeds: [embed], components, allowedMentions: { users: [memberId] } }, { sig, snap, note, verify, fmt: 3, ...(reveal ? { force: true, revealedUntil: reveal === 'show' ? Date.now() + 25_000 : 0 } : {}) });
       return Boolean(msg);
     } catch (e: any) { logger.warn(`[LivingPosts] board ${memberId}: ${e?.message}`); return false; }
+  },
+
+  /** "Show code" button on a card: the owner or an approved role sees the real code on the card itself for a few seconds. */
+  async showCode(interaction: any) {
+    const memberId = String(interaction.customId).split(':')[3];
+    const communityId = await (await import('../toolkit/toolkitConfig.js')).communityForGuild(interaction.guildId);
+    const cfg: any = (await getToolkit(communityId)).recruitment;
+    let allowed = interaction.user.id === memberId;
+    if (!allowed) {
+      let roles: string[] = Array.isArray(cfg.codeViewRoleIds) ? cfg.codeViewRoleIds.filter(isSnowflake) : [];
+      if (!roles.length) { const { staffRoleIds } = await import('../rewards/inviteRewards.service.js'); roles = await staffRoleIds(communityId).catch(() => [] as string[]); }
+      allowed = roles.some((r) => interaction.member?.roles?.cache?.has(r));
+    }
+    if (!allowed) { await interaction.reply({ content: '🔒 Only the owner of this code and the approved roles can see it.', ephemeral: true }); return; }
+    await interaction.deferUpdate();
+    await this.syncRecruiter(communityId, memberId, interaction.channelId, undefined, undefined, true, 'show');
+    setTimeout(() => { this.syncRecruiter(communityId, memberId, interaction.channelId, undefined, undefined, true, 'hide').catch(() => undefined); }, 20_000);
   },
 
   /** The recruiter left the server: their board message is removed (the wallet history stays; a new one is posted if they return). */

@@ -85,7 +85,7 @@ export function RecruiterCodesManager({ communityId }: { communityId: string }) 
         { id: 'import', label: 'Import', icon: Upload },
       ]} />
 
-      {sub === 'naming' && data && <SeriesCard communityId={communityId} api={api} rules={(data as any).rules || []} series={data.series} dmOnCreate={data.dmOnCreate} codeForNewMembers={(data as any).codeForNewMembers} codeNameQuestionId={(data as any).codeNameQuestionId || ''} codeChannelId={(data as any).codeChannelId || ''} rewardBoardChannelId={(data as any).rewardBoardChannelId || ''} onSaved={(t) => { flash(true, t); load(); }} onError={(t) => flash(false, t)} />}
+      {sub === 'naming' && data && <SeriesCard communityId={communityId} api={api} rules={(data as any).rules || []} series={data.series} dmOnCreate={data.dmOnCreate} codeForNewMembers={(data as any).codeForNewMembers} codeNameQuestionId={(data as any).codeNameQuestionId || ''} codeChannelId={(data as any).codeChannelId || ''} rewardBoardChannelId={(data as any).rewardBoardChannelId || ''} codeViewRoleIds={(data as any).codeViewRoleIds || []} onSaved={(t) => { flash(true, t); load(); }} onError={(t) => flash(false, t)} />}
 
       {sub === 'import' && <ImportCard api={api} onDone={(t) => { flash(true, t); load(); }} onTemplate={() => exportFile(true)} />}
 
@@ -190,7 +190,7 @@ const MODES = [
   { v: 'FIRST_LAST', l: 'First + last letters', d: 'Some letters from the start and some from the end.' },
 ];
 
-function SeriesCard({ communityId, api, rules: rules0, series, dmOnCreate, codeForNewMembers, codeNameQuestionId = '', codeChannelId, rewardBoardChannelId, onSaved, onError }: { codeNameQuestionId?: string; codeChannelId: string; rewardBoardChannelId: string; communityId: string; api: any; rules: any[]; series: any; dmOnCreate: boolean; codeForNewMembers: boolean; onSaved: (t: string) => void; onError: (t: string) => void }) {
+function SeriesCard({ communityId, api, rules: rules0, series, dmOnCreate, codeForNewMembers, codeNameQuestionId = '', codeChannelId, rewardBoardChannelId, codeViewRoleIds = [], onSaved, onError }: { codeViewRoleIds?: string[]; codeNameQuestionId?: string; codeChannelId: string; rewardBoardChannelId: string; communityId: string; api: any; rules: any[]; series: any; dmOnCreate: boolean; codeForNewMembers: boolean; onSaved: (t: string) => void; onError: (t: string) => void }) {
   const [s, setS] = useState({ mode: 'FIXED', separator: '-', firstN: 3, lastM: 2, ...series });
   const [dm, setDm] = useState(dmOnCreate);
   const [auto, setAuto] = useState(codeForNewMembers);
@@ -201,12 +201,13 @@ function SeriesCard({ communityId, api, rules: rules0, series, dmOnCreate, codeF
   const [codeCh, setCodeCh] = useState(codeChannelId);
   const [boardCh, setBoardCh] = useState(rewardBoardChannelId);
   const [chMsg, setChMsg] = useState('');
+  const [viewRoles, setViewRoles] = useState<string[]>(codeViewRoleIds);
   const saveCh = (patch: any) => { setChMsg('Saving…'); api('/codes/channels', 'PUT', patch).then((r: any) => setChMsg(`✓ Saved${r.posted ? `. ${r.posted} codes posted.` : '.'}`)).catch((e: any) => setChMsg(e.message)); };
   const [rules, setRules] = useState<any[]>(rules0);
   const res: any = useDiscordResources(communityId);
   return (
     <Card title="Code naming and delivery" desc="How codes are named, and whether every approved member automatically gets their own code."
-      right={<button className={primary} onClick={() => api('/codes/settings', 'PUT', { series: s, rules, dmOnCreate: dm, codeForNewMembers: auto, codeNameQuestionId: nameMode === 'FORM' ? nameQ : '', codeChannelId: codeCh, rewardBoardChannelId: boardCh }).then(() => onSaved('Code settings saved.')).catch((e: any) => onError(e.message))}>Save</button>}>
+      right={<button className={primary} onClick={() => api('/codes/settings', 'PUT', { series: s, rules, dmOnCreate: dm, codeForNewMembers: auto, codeNameQuestionId: nameMode === 'FORM' ? nameQ : '', codeChannelId: codeCh, rewardBoardChannelId: boardCh, codeViewRoleIds: viewRoles }).then(() => onSaved('Code settings saved.')).catch((e: any) => onError(e.message))}>Save</button>}>
       <label className="flex items-start gap-2 rounded-xl border border-indigo-200 bg-indigo-50 p-3 text-sm text-slate-800"><input type="checkbox" className="mt-0.5" checked={auto} onChange={(e) => setAuto(e.target.checked)} />
         <span><b>Give every approved member their own recruiter code</b><br /><span className="text-xs text-slate-600">When an application is approved and the member is in the server, the bot creates their code with the pattern below and sends it to them by DM. Members can see their own code any time with <code>/mycode</code> (only they see the reply).</span></span>
       </label>
@@ -265,6 +266,12 @@ function SeriesCard({ communityId, api, rules: rules0, series, dmOnCreate, codeF
           <div className="mt-1"><ChannelSelect communityId={communityId} value={codeCh} onChange={(v: any) => { setCodeCh(v || ''); saveCh({ codeChannelId: v || '' }); }} placeholder="Don't post codes" /></div>
         </div>
         <RecruiterChannelBox communityId={communityId} onMsg={setChMsg} />
+        <div className="rounded-xl border border-slate-200 p-3 text-sm md:col-span-2">
+          <div className="font-semibold text-slate-800">Who can see a recruiter's code on their card</div>
+          <p className="text-xs text-slate-500">The card shows the code hidden (like SR•••). The owner and these roles press <b>Show code</b> to see it on the card for a few seconds. If you pick none, the staff roles can see it.</p>
+          <div className="mt-2 flex flex-wrap gap-1.5">{viewRoles.map((id) => <span key={id} className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700">@{res?.roles?.find((x: any) => x.id === id)?.name || 'role'}<button type="button" onClick={() => setViewRoles(viewRoles.filter((x) => x !== id))}>×</button></span>)}</div>
+          <div className="mt-1 max-w-sm"><RoleSelect communityId={communityId} value="" exclude={viewRoles} onChange={(id) => id && setViewRoles([...viewRoles, id])} placeholder="Add a role" /></div>
+        </div>
         <p className="text-xs text-indigo-700 md:col-span-2">{chMsg || 'Channels save on their own as soon as you pick one. The other settings in this box save with the Save button at the top.'}</p>
         <div className="md:col-span-2 grid gap-4 md:grid-cols-2">
           <div><div className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-400">How a code message looks</div>
