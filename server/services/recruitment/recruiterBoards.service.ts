@@ -170,10 +170,9 @@ export const recruiterBoards = {
             avatar ? { type: 9, components: [head], accessory: { type: 11, media: { url: avatar } } } : head,
             ...(myCodes.length ? [{ type: 1, components: [{ type: 2, style: 2, custom_id: `cm:rb:show:${memberId}`, label: `Recruiter code: ${myCodes.map((c) => (reveal === 'show' ? c.code : maskCode(c.code))).join(', ')}`.slice(0, 80), emoji: { name: reveal === 'show' ? '🙈' : '👁️' } }] }] : []),
             sep,
-            { type: 10, content: `**👥 Invites**\n${inv}\n\u200b` },
-            { type: 10, content: `**🏷️ Reward roles**\n${roles.length ? roles.map((id) => `<@&${id}>`).join(' ') : 'None yet'}\n\u200b` },
+            { type: 10, content: `**👥 Invites:** ${inv}\u2003\u2003│\u2003\u2003**🏷️ Reward roles:** ${roles.length ? roles.map((id) => `<@&${id}>`).join(' ') : 'None yet'}\n\u200b` },
             sep,
-            { type: 10, content: `**💰 Wallet & Balance**\n${(balances.length ? balances.join('\n\u200b\n') : 'No wallet items').slice(0, 990)}\n\u200b` },
+            { type: 10, content: `**💰 Wallet & Balance**\n${(balances.length ? balances.join('\n') : 'No wallet items').slice(0, 990)}\n\u200b` },
             sep,
             { type: 10, content: `**🎁 Latest rewards**\n${(mine.slice(0, 6).map((g) => `${status(g.status)} ${g.emoji || ''} **${g.ruleName}** · ${ts(g.createdAt)}`).join('\n\u200b\n') || 'None yet').slice(0, 1000)}\n\u200b` },
             sep,
@@ -193,7 +192,7 @@ export const recruiterBoards = {
         if ((p?.codes || []).join() !== snap.codes.join()) bits.push('🎟️ recruiter code changed');
         return bits.join(' · ') || 'details changed';
       };
-      const msg = await upsert(communityId, 'board', memberId, channelId, { ...embed, ...(latest ? { components: [{ type: 10, content: latest.slice(0, 1900) }, ...embed.components] } : {}), allowedMentions: { users: [memberId] } }, { sig, snap, note, verify, fmt: 5, ...(reveal ? { force: true, revealedUntil: reveal === 'show' ? Date.now() + 25_000 : 0 } : {}) });
+      const msg = await upsert(communityId, 'board', memberId, channelId, { ...embed, ...(latest ? { components: [{ type: 10, content: latest.slice(0, 1900) }, ...embed.components] } : {}), allowedMentions: { users: [memberId] } }, { sig, snap, note, verify, fmt: 6, ...(reveal ? { force: true, revealedUntil: reveal === 'show' ? Date.now() + 25_000 : 0 } : {}) });
       return Boolean(msg);
     } catch (e: any) { logger.warn(`[LivingPosts] board ${memberId}: ${e?.message}`); return false; }
   },
