@@ -241,20 +241,25 @@ export const recruiterBoards = {
   /** One card per recruiter: posts the cards that are missing (members who left are skipped). Existing cards are never duplicated. */
   async createMissingBoards(communityId: string) {
     const cfg: any = (await getToolkit(communityId)).recruitment;
-    if (!isSnowflake(cfg.recordChannelId) && !isSnowflake(cfg.rewardBoardChannelId)) return 0;
+    const posts: any[] = await postsRepository.list({ where: [{ field: 'communityId', operator: '==', value: communityId }] }).catch(() => []);
+    const boards = posts.filter((p) => p.kind === 'board' && p.messageId);
+    // Channel: the setting, else the channel the existing cards already live in (the most common one).
+    let channelId: string | undefined = isSnowflake(cfg.recordChannelId) ? cfg.recordChannelId : isSnowflake(cfg.rewardBoardChannelId) ? cfg.rewardBoardChannelId : undefined;
+    if (!channelId) { const count = new Map<string, number>(); for (const p of boards) count.set(p.channelId, (count.get(p.channelId) || 0) + 1); channelId = [...count.entries()].sort((a, b) => b[1] - a[1])[0]?.[0]; }
     const guild: any = await guildFor(communityId);
-    if (!guild) return 0;
+    const out = { owners: 0, hadCard: boards.length, notInServer: 0, posted: 0, channel: channelId || null };
+    if (!guild || !channelId) return out;
+    const all: any = await guild.members.fetch().catch(() => null);
+    const has = new Set(boards.map((p) => String(p.key)));
     const owners = [...new Set((await codes(communityId)).filter((c) => c.status !== 'INACTIVE' && c.isActive !== false).map((c) => String(c.recruiterDiscordId || c.recruiterUserId || '')).filter(isSnowflake))];
-    let n = 0;
+    out.owners = owners.length;
     for (const id of owners) {
-      const prev: any = await postsRepository.getById(postId(communityId, 'board', id)).catch(() => null);
-      if (prev?.messageId) continue;
-      const m = await guild.members.fetch(id).catch(() => null);
-      if (!m) continue;
-      if (await this.syncRecruiter(communityId, id)) n++;
+      if (has.has(id)) continue;
+      if (all && !all.has(id)) { out.notInServer++; continue; }
+      if (await this.syncRecruiter(communityId, id, channelId)) out.posted++;
       await new Promise((r) => setTimeout(r, 900));
     }
-    return n;
+    return out;
   },
 
   /** Re-post or refresh every code (after the channel was picked), and fill codes into closed applications. */

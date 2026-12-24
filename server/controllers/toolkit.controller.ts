@@ -1618,8 +1618,16 @@ export async function saveLogChannelsHandler(req: Request, res: Response) {
   } catch (err) { fail(res, err); }
 }
 
-/** Posts a reward card for every recruiter who does not have one yet. */
+const boardJobs = new Map<string, any>();
+/** Posts a reward card for every recruiter who does not have one yet. Runs in the background (it can take a few minutes); call again to see the result. */
 export async function syncRecruiterBoardsHandler(req: Request, res: Response) {
-  try { const { recruiterBoards } = await import('../services/recruitment/recruiterBoards.service.js'); const n = await recruiterBoards.createMissingBoards(req.params.communityId); res.json({ success: true, data: { posted: n } }); }
-  catch (err: any) { res.status(400).json({ success: false, error: { message: err?.message || String(err) } }); }
+  try {
+    const id = req.params.communityId;
+    const cur = boardJobs.get(id);
+    if (cur?.state === 'running') return res.json({ success: true, data: cur });
+    const { recruiterBoards } = await import('../services/recruitment/recruiterBoards.service.js');
+    boardJobs.set(id, { state: 'running', startedAt: new Date().toISOString() });
+    recruiterBoards.createMissingBoards(id).then((r) => boardJobs.set(id, { state: 'done', ...r })).catch((e: any) => boardJobs.set(id, { state: 'error', error: String(e?.message || e) }));
+    res.json({ success: true, data: boardJobs.get(id) });
+  } catch (err: any) { res.status(400).json({ success: false, error: { message: err?.message || String(err) } }); }
 }
