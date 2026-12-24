@@ -160,22 +160,23 @@ export const recruiterBoards = {
       const inv = `${(t?.joined || 0) + (t?.opening || 0)} in the server${t?.left ? ` · ${t.left} left` : ''}${(t?.bonus || 0) - (t?.opening || 0) ? ` · ${(t.bonus - (t.opening || 0)) > 0 ? '+' : ''}${t.bonus - (t.opening || 0)} bonus` : ''}`;
       const avatar = member?.user?.displayAvatarURL ? member.user.displayAvatarURL({ size: 128 }) : null;
       const head = { type: 10, content: `## ***🏆 ${nm}***\n<@${memberId}>` };
-      const codeText = `🎟️ Recruiter code: ${myCodes.map((c) => `**${reveal === 'show' ? c.code : maskCode(c.code)}**`).join(', ')}`;
-      const sep = { type: 14, divider: false, spacing: 2 };
+      
+      const sep = { type: 14, divider: true, spacing: 2 };
       const embed: any = {
         flags: 1 << 15, // Discord "components v2": lets the eye button sit on the same line as the code
         components: [{
           type: 17, accent_color: 0x7c8cff,
           components: [
             avatar ? { type: 9, components: [head], accessory: { type: 11, media: { url: avatar } } } : head,
-            ...(myCodes.length ? [{ type: 9, components: [{ type: 10, content: codeText }], accessory: { type: 2, style: 2, custom_id: `cm:rb:show:${memberId}`, emoji: { name: reveal === 'show' ? '🙈' : '👁️' } } }] : []),
+            ...(myCodes.length ? [{ type: 1, components: [{ type: 2, style: 2, custom_id: `cm:rb:show:${memberId}`, label: `Recruiter code: ${myCodes.map((c) => (reveal === 'show' ? c.code : maskCode(c.code))).join(', ')}`.slice(0, 80), emoji: { name: reveal === 'show' ? '🙈' : '👁️' } }] }] : []),
             sep,
-            { type: 10, content: `**👥 Invites**\n${inv}` },
-            { type: 10, content: `**🏷️ Reward roles**\n${roles.length ? roles.map((id) => `<@&${id}>`).join(' ') : 'None yet'}` },
+            { type: 10, content: `**👥 Invites**\n${inv}\n\u200b` },
+            { type: 10, content: `**🏷️ Reward roles**\n${roles.length ? roles.map((id) => `<@&${id}>`).join(' ') : 'None yet'}\n\u200b` },
             sep,
-            { type: 10, content: `**💰 Wallet & Balance**\n${(balances.length ? balances.join('\n┈┈┈┈┈┈┈┈┈┈┈┈┈┈\n') : 'No wallet items').slice(0, 990)}` },
+            { type: 10, content: `**💰 Wallet & Balance**\n${(balances.length ? balances.join('\n\u200b\n') : 'No wallet items').slice(0, 990)}\n\u200b` },
             sep,
-            { type: 10, content: `**🎁 Latest rewards**\n${(mine.slice(0, 6).map((g) => `${status(g.status)} ${g.emoji || ''} **${g.ruleName}** · ${ts(g.createdAt)}`).join('\n') || 'None yet').slice(0, 1000)}` },
+            { type: 10, content: `**🎁 Latest rewards**\n${(mine.slice(0, 6).map((g) => `${status(g.status)} ${g.emoji || ''} **${g.ruleName}** · ${ts(g.createdAt)}`).join('\n\u200b\n') || 'None yet').slice(0, 1000)}\n\u200b` },
+            sep,
             { type: 10, content: `-# Updated automatically · <t:${Math.floor(Date.now() / 1000)}:f>` },
           ],
         }],
@@ -192,7 +193,7 @@ export const recruiterBoards = {
         if ((p?.codes || []).join() !== snap.codes.join()) bits.push('🎟️ recruiter code changed');
         return bits.join(' · ') || 'details changed';
       };
-      const msg = await upsert(communityId, 'board', memberId, channelId, { ...embed, ...(latest ? { components: [{ type: 10, content: latest.slice(0, 1900) }, ...embed.components] } : {}), allowedMentions: { users: [memberId] } }, { sig, snap, note, verify, fmt: 4, ...(reveal ? { force: true, revealedUntil: reveal === 'show' ? Date.now() + 25_000 : 0 } : {}) });
+      const msg = await upsert(communityId, 'board', memberId, channelId, { ...embed, ...(latest ? { components: [{ type: 10, content: latest.slice(0, 1900) }, ...embed.components] } : {}), allowedMentions: { users: [memberId] } }, { sig, snap, note, verify, fmt: 5, ...(reveal ? { force: true, revealedUntil: reveal === 'show' ? Date.now() + 25_000 : 0 } : {}) });
       return Boolean(msg);
     } catch (e: any) { logger.warn(`[LivingPosts] board ${memberId}: ${e?.message}`); return false; }
   },
@@ -208,7 +209,11 @@ export const recruiterBoards = {
       if (!roles.length) { const { staffRoleIds } = await import('../rewards/inviteRewards.service.js'); roles = await staffRoleIds(communityId).catch(() => [] as string[]); }
       allowed = roles.some((r) => interaction.member?.roles?.cache?.has(r));
     }
-    if (!allowed) { await interaction.deferUpdate().catch(() => undefined); return; } // nobody else gets a message: the click simply does nothing
+    if (!allowed) {
+      let rl: string[] = Array.isArray(cfg.codeViewRoleIds) ? cfg.codeViewRoleIds.filter(isSnowflake) : [];
+      if (!rl.length) { const { staffRoleIds } = await import('../rewards/inviteRewards.service.js'); rl = await staffRoleIds(communityId).catch(() => [] as string[]); }
+      await interaction.reply({ content: `🔒 **You can't view this code.**\nA recruiter code is private. Only its owner${rl.length ? ` and members with ${rl.slice(0, 6).map((r) => `<@&${r}>`).join(' ')}` : ''} can reveal it.`, ephemeral: true, allowedMentions: { parse: [] } }); return;
+    }
     await interaction.deferUpdate();
     await this.syncRecruiter(communityId, memberId, interaction.channelId, undefined, undefined, true, 'show');
     setTimeout(() => { this.syncRecruiter(communityId, memberId, interaction.channelId, undefined, undefined, true, 'hide').catch(() => undefined); }, 20_000);
