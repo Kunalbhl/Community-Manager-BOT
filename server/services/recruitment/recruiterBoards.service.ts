@@ -168,7 +168,7 @@ export const recruiterBoards = {
           type: 17, accent_color: 0x7c8cff,
           components: [
             avatar ? { type: 9, components: [head], accessory: { type: 11, media: { url: avatar } } } : head,
-            ...(myCodes.length ? [{ type: 1, components: [{ type: 2, style: 2, custom_id: `cm:rb:show:${memberId}`, label: `Recruiter code: ${myCodes.map((c) => (reveal === 'show' ? c.code : maskCode(c.code))).join(', ')}${reveal === 'show' ? '' : '  ◀ Click here to see your code'}`.slice(0, 80), emoji: { name: '🎟️' } }] }] : []),
+            ...(myCodes.length ? [{ type: 9, components: [{ type: 10, content: reveal === 'show' ? '-# 🔓 Visible for a few seconds' : '-# Click here to see your Recruiter Code  ▶' }], accessory: { type: 2, style: 2, custom_id: `cm:rb:show:${memberId}`, label: `Recruiter code: ${myCodes.map((c) => (reveal === 'show' ? c.code : maskCode(c.code))).join(', ')}`.slice(0, 80), emoji: { name: '🎟️' } } }] : []),
             sep,
             { type: 10, content: `**👥 Invites:** ${inv}\u2003\u2003│\u2003\u2003**🏷️ Reward roles:** ${roles.length ? roles.map((id) => `<@&${id}>`).join(' ') : 'None yet'}\n\u200b` },
             sep,
@@ -192,7 +192,7 @@ export const recruiterBoards = {
         if ((p?.codes || []).join() !== snap.codes.join()) bits.push('🎟️ recruiter code changed');
         return bits.join(' · ') || 'details changed';
       };
-      const msg = await upsert(communityId, 'board', memberId, channelId, { ...embed, ...(latest ? { components: [{ type: 10, content: latest.slice(0, 1900) }, ...embed.components] } : {}), allowedMentions: { users: [memberId] } }, { sig, snap, note, verify, fmt: 7, ...(reveal ? { force: true, revealedUntil: reveal === 'show' ? Date.now() + 25_000 : 0 } : {}) });
+      const msg = await upsert(communityId, 'board', memberId, channelId, { ...embed, ...(latest ? { components: [{ type: 10, content: latest.slice(0, 1900) }, ...embed.components] } : {}), allowedMentions: { users: [memberId] } }, { sig, snap, note, verify, fmt: 8, ...(reveal ? { force: true, revealedUntil: reveal === 'show' ? Date.now() + 25_000 : 0 } : {}) });
       return Boolean(msg);
     } catch (e: any) { logger.warn(`[LivingPosts] board ${memberId}: ${e?.message}`); return false; }
   },
