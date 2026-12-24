@@ -218,6 +218,7 @@ export const wallet = {
       const m = await guild?.channels.cache.get((tx as any).approvalChannelId)?.messages.fetch((tx as any).approvalMessageId).catch(() => null);
       await m?.edit({ content: `${item?.emoji || ''} A **${item?.name || 'reward'}** use request was ${approve ? '✅ approved' : '❌ declined'} by ${byId ? `<@${byId}>` : by}.`, embeds: [], components: [], allowedMentions: { parse: [] } }).catch(() => undefined);
     }
+    await this.dropReminder(guild, tx);
     return { tx: out, available: bal.available };
   },
   async cancel(communityId: string, txId: string, memberId: string, how: 'member' | 'expired' = 'member') {
@@ -230,12 +231,21 @@ export const wallet = {
       const m = await guild?.channels.cache.get(tx.approvalChannelId)?.messages.fetch(tx.approvalMessageId).catch(() => null);
       await m?.edit({ content: how === 'expired' ? '⌛ A reward use request closed: nobody answered in time.' : '↩️ A reward use request was cancelled by the member.', embeds: [], components: [], allowedMentions: { parse: [] } }).catch(() => undefined);
     }
+    await this.dropReminder(guild, tx);
     if (how === 'expired') {
       const item = await this.item(communityId, tx.itemId).catch(() => null);
       const member: any = guild ? await guild.members.fetch(tx.memberId).catch(() => null) : null;
       await member?.send({ content: `⌛ Nobody answered your request to use **${-tx.amount}× ${item?.emoji || ''} ${item?.name || 'reward'}** in time, so it was closed and your rewards were released. You can ask again.` }).catch(() => undefined);
     }
     return out;
+  },
+
+  /** The "waiting" reminder (with its button) is removed once the request is answered or closed. */
+  async dropReminder(guild: any, tx: any) {
+    if (!tx?.reminderMessageId) return;
+    const ch = guild?.channels.cache.get(tx.approvalChannelId);
+    const m = await ch?.messages.fetch(tx.reminderMessageId).catch(() => null);
+    await m?.delete().catch(() => undefined);
   },
 
   /** Every few minutes: remind approvers once, and close requests nobody answered in time. */
@@ -255,7 +265,10 @@ export const wallet = {
           const ch: any = tx.approvalChannelId ? guild?.channels.cache.get(tx.approvalChannelId) : null;
           const { staffRoleIds } = await import('./inviteRewards.service.js');
           const approvers = (item.approverRoleIds?.length ? item.approverRoleIds : await staffRoleIds(tx.communityId).catch(() => [] as string[])).filter((id) => guild?.roles.cache.has(id));
-          await ch?.send?.({ content: `⏰ ${approvers.map((r) => `<@&${r}>`).join(' ')} a **${item.name}** use request has been waiting ${Math.floor(hours)}h. Press **Reward Use Request** above.`.trim(), reply: tx.approvalMessageId ? { messageReference: tx.approvalMessageId, failIfNotExists: false } : undefined, allowedMentions: { roles: approvers, users: [] } }).catch(() => undefined);
+          // The reminder carries its own button, so it works wherever it lands in the channel (no "see above").
+          const row = new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId(`cm:rw:rv:${tx.id}`).setLabel('Reward Use Request').setEmoji('🔎').setStyle(ButtonStyle.Primary));
+          const rem = await ch?.send?.({ content: `⏰ ${approvers.map((r) => `<@&${r}>`).join(' ')} ${item.emoji || ''} a **${item.name}** use request has been waiting ${Math.floor(hours)}h. Approvers: press **Reward Use Request** to see the details (only you will see them).`.trim(), components: [row], allowedMentions: { roles: approvers, users: [] } }).catch(() => null);
+          if (rem) await walletTxRepository.update(tx.id, { reminderMessageId: rem.id } as any).catch(() => undefined);
         }
       } catch { /* try again next pass */ }
     }
