@@ -168,7 +168,7 @@ export const recruiterBoards = {
           type: 17, accent_color: 0x7c8cff,
           components: [
             avatar ? { type: 9, components: [head], accessory: { type: 11, media: { url: avatar } } } : head,
-            ...(myCodes.length ? [{ type: 1, components: [{ type: 2, style: 2, custom_id: `cm:rb:show:${memberId}`, label: `Recruiter code: ${myCodes.map((c) => (reveal === 'show' ? c.code : maskCode(c.code))).join(', ')}`.slice(0, 80), emoji: { name: reveal === 'show' ? '🙈' : '👁️' } }] }] : []),
+            ...(myCodes.length ? [{ type: 1, components: [{ type: 2, style: 2, custom_id: `cm:rb:show:${memberId}`, label: `Recruiter code: ${myCodes.map((c) => (reveal === 'show' ? c.code : maskCode(c.code))).join(', ')}${reveal === 'show' ? '' : '  ◀ Click here to see your code'}`.slice(0, 80), emoji: { name: '🎟️' } }] }] : []),
             sep,
             { type: 10, content: `**👥 Invites:** ${inv}\u2003\u2003│\u2003\u2003**🏷️ Reward roles:** ${roles.length ? roles.map((id) => `<@&${id}>`).join(' ') : 'None yet'}\n\u200b` },
             sep,
@@ -192,7 +192,7 @@ export const recruiterBoards = {
         if ((p?.codes || []).join() !== snap.codes.join()) bits.push('🎟️ recruiter code changed');
         return bits.join(' · ') || 'details changed';
       };
-      const msg = await upsert(communityId, 'board', memberId, channelId, { ...embed, ...(latest ? { components: [{ type: 10, content: latest.slice(0, 1900) }, ...embed.components] } : {}), allowedMentions: { users: [memberId] } }, { sig, snap, note, verify, fmt: 6, ...(reveal ? { force: true, revealedUntil: reveal === 'show' ? Date.now() + 25_000 : 0 } : {}) });
+      const msg = await upsert(communityId, 'board', memberId, channelId, { ...embed, ...(latest ? { components: [{ type: 10, content: latest.slice(0, 1900) }, ...embed.components] } : {}), allowedMentions: { users: [memberId] } }, { sig, snap, note, verify, fmt: 7, ...(reveal ? { force: true, revealedUntil: reveal === 'show' ? Date.now() + 25_000 : 0 } : {}) });
       return Boolean(msg);
     } catch (e: any) { logger.warn(`[LivingPosts] board ${memberId}: ${e?.message}`); return false; }
   },
@@ -204,14 +204,17 @@ export const recruiterBoards = {
     const cfg: any = (await getToolkit(communityId)).recruitment;
     let allowed = interaction.user.id === memberId;
     if (!allowed) {
-      let roles: string[] = Array.isArray(cfg.codeViewRoleIds) ? cfg.codeViewRoleIds.filter(isSnowflake) : [];
-      if (!roles.length) { const { staffRoleIds } = await import('../rewards/inviteRewards.service.js'); roles = await staffRoleIds(communityId).catch(() => [] as string[]); }
+      const roles: string[] = Array.isArray(cfg.codeViewRoleIds) ? cfg.codeViewRoleIds.filter(isSnowflake) : [];
       allowed = roles.some((r) => interaction.member?.roles?.cache?.has(r));
     }
     if (!allowed) {
-      let rl: string[] = Array.isArray(cfg.codeViewRoleIds) ? cfg.codeViewRoleIds.filter(isSnowflake) : [];
-      if (!rl.length) { const { staffRoleIds } = await import('../rewards/inviteRewards.service.js'); rl = await staffRoleIds(communityId).catch(() => [] as string[]); }
-      await interaction.reply({ content: `🔒 **You can't view this code.**\nA recruiter code is private. Only its owner${rl.length ? ` and members with ${rl.slice(0, 6).map((r) => `<@&${r}>`).join(' ')}` : ''} can reveal it.`, ephemeral: true, allowedMentions: { parse: [] } }); return;
+      const rl: string[] = Array.isArray(cfg.codeViewRoleIds) ? cfg.codeViewRoleIds.filter(isSnowflake) : [];
+const names = rl.slice(0, 6).map((r) => interaction.guild?.roles?.cache?.get(r)?.name).filter(Boolean).map((n) => `@${n}`);
+      const why = `A recruiter code is private.\nOnly its owner${names.length ? ` and members with ${names.join(', ')}` : ''} can see it.`;
+      // A small pop-up window right where they clicked; if Discord refuses it, a private note is shown instead.
+      const shown = await interaction.showModal({ custom_id: 'cm:rb:no', title: "🔒 You can't view this code", components: [{ type: 10, content: why }] } as any).then(() => true).catch(() => false);
+      if (!shown) await interaction.reply({ content: `🔒 **You can't view this code.**\n${why}`, ephemeral: true, allowedMentions: { parse: [] } }).catch(() => undefined);
+      return;
     }
     await interaction.deferUpdate();
     await this.syncRecruiter(communityId, memberId, interaction.channelId, undefined, undefined, true, 'show');
