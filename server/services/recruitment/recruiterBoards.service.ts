@@ -219,9 +219,11 @@ export const recruiterBoards = {
     }
     if (!allowed) {
       const rl: string[] = Array.isArray(cfg.codeViewRoleIds) ? cfg.codeViewRoleIds.filter(isSnowflake) : [];
-const allowedRoles = rl.slice(0, 8).map((r) => `<@&${r}>`).join(' ');
-      // Discord pop-up windows always carry a Submit button, so a private note (only they see it) is used.
-      await interaction.reply({ content: `# 🔒 You can't view this code\n## 🎟️ A recruiter code is private\n### ✅ Who can see it\n👤 The owner of the code${allowedRoles ? `\n🛡️ Members with: ${allowedRoles}` : ''}`, ephemeral: true, allowedMentions: { parse: [] } }).catch(() => undefined);
+const names = rl.slice(0, 8).map((r) => interaction.guild?.roles?.cache?.get(r)?.name).filter(Boolean).map((n) => `🛡️ ${n}`);
+      const body = `# 🔒 You can't view this code\n## 🎟️ A recruiter code is private\n### ✅ Who can see it\n👤 The owner of the code${names.length ? `\n${names.join('\n')}` : ''}`;
+      // Pop-up window right where they clicked (its button is handled below, so it closes cleanly); a private note if Discord refuses it.
+      const shown = await interaction.showModal({ custom_id: 'cm:rb:no', title: '🔒 Recruiter code is private', components: [{ type: 10, content: body }] } as any).then(() => true).catch(() => false);
+      if (!shown) await interaction.reply({ content: body, ephemeral: true, allowedMentions: { parse: [] } }).catch(() => undefined);
       return;
     }
     await interaction.deferUpdate();
