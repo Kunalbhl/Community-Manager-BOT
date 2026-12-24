@@ -17,7 +17,7 @@ const ts = (iso?: string) => (iso ? `<t:${Math.floor(Date.parse(iso) / 1000)}:R>
 interface ChangeOpts { sig: string; snap: any; note: (prev: any) => string; verify?: boolean; fmt?: number; force?: boolean; revealedUntil?: number }
 
 /** SR168 -> SR••• : enough to recognise it, not enough to use it. */
-export const maskCode = (_c: string) => '••••••••'; // reveals nothing: not the letters, not the length
+export const maskCode = (c: string) => `${String(c || '').charAt(0)}${'•'.repeat(7)}`; // first letter only; the length is not given away
 
 const locks = new Map<string, Promise<any>>();
 /** Runs updates of the same message one after another, so two events never post two messages. */
@@ -159,7 +159,7 @@ export const recruiterBoards = {
       const nm = String((member ? nameOf(communityId, member) : '') || t?.name || 'Recruiter').replace(/([\\*_~`|>#])/g, '\\$1');
       const inv = `${(t?.joined || 0) + (t?.opening || 0)} in the server${t?.left ? ` · ${t.left} left` : ''}${(t?.bonus || 0) - (t?.opening || 0) ? ` · ${(t.bonus - (t.opening || 0)) > 0 ? '+' : ''}${t.bonus - (t.opening || 0)} bonus` : ''}`;
       const avatar = member?.user?.displayAvatarURL ? member.user.displayAvatarURL({ size: 128 }) : null;
-      const head = { type: 10, content: `## ***🏆 ${nm}***\n<@${memberId}>` };
+      const head = { type: 10, content: `## ***🏆 ${nm}***\n<@${memberId}>${myCodes.length ? `\n${reveal === 'show' ? '-# 🔓 Visible for a few seconds' : '-# 👇 Click the button below to see your Recruiter Code'}` : ''}` };
       
       // Two columns with spaces (Discord has none). Widths are estimated from Discord's font so the right column starts at the same place on both lines; roles stay real, coloured, clickable mentions.
       const cw = (t: string, bold = false) => [...t].reduce((n, ch) => n + (/[il.,:·'|! ]/.test(ch) ? 0.3 : /[mwMW]/.test(ch) ? 0.85 : /\d/.test(ch) ? 0.58 : /[A-Z]/.test(ch) ? 0.66 : /[^\u0000-\u024f]/.test(ch) ? 1.2 : 0.53) * (bold ? 1.06 : 1), 0);
@@ -177,7 +177,6 @@ export const recruiterBoards = {
             avatar ? { type: 9, components: [head], accessory: { type: 11, media: { url: avatar } } } : head,
             ...(myCodes.length ? [
               { type: 1, components: [{ type: 2, style: 2, custom_id: `cm:rb:show:${memberId}`, label: `Recruiter code: ${myCodes.map((c) => (reveal === 'show' ? c.code : maskCode(c.code))).join(', ')}`.slice(0, 80), emoji: { name: '🎟️' } }] },
-              { type: 10, content: reveal === 'show' ? '-# 🔓 Visible for a few seconds' : '-# ☝️ Click the button to see your Recruiter Code' },
             ] : []),
             sep,
             { type: 10, content: cols },
@@ -202,7 +201,7 @@ export const recruiterBoards = {
         if ((p?.codes || []).join() !== snap.codes.join()) bits.push('🎟️ recruiter code changed');
         return bits.join(' · ') || 'details changed';
       };
-      const msg = await upsert(communityId, 'board', memberId, channelId, { ...embed, ...(latest ? { components: [{ type: 10, content: latest.slice(0, 1900) }, ...embed.components] } : {}), allowedMentions: { users: [memberId] } }, { sig, snap, note, verify, fmt: 12, ...(reveal ? { force: true, revealedUntil: reveal === 'show' ? Date.now() + 25_000 : 0 } : {}) });
+      const msg = await upsert(communityId, 'board', memberId, channelId, { ...embed, ...(latest ? { components: [{ type: 10, content: latest.slice(0, 1900) }, ...embed.components] } : {}), allowedMentions: { users: [memberId] } }, { sig, snap, note, verify, fmt: 13, ...(reveal ? { force: true, revealedUntil: reveal === 'show' ? Date.now() + 25_000 : 0 } : {}) });
       return Boolean(msg);
     } catch (e: any) { logger.warn(`[LivingPosts] board ${memberId}: ${e?.message}`); return false; }
   },
@@ -212,14 +211,16 @@ export const recruiterBoards = {
     const memberId = String(interaction.customId).split(':')[3];
     const communityId = await (await import('../toolkit/toolkitConfig.js')).communityForGuild(interaction.guildId);
     const cfg: any = (await getToolkit(communityId)).recruitment;
-    let allowed = interaction.user.id === memberId;
+    let allowed = interaction.user.id === memberId || Boolean(interaction.member?.permissions?.has?.('Administrator'));
     if (!allowed) {
       const roles: string[] = Array.isArray(cfg.codeViewRoleIds) ? cfg.codeViewRoleIds.filter(isSnowflake) : [];
       allowed = roles.some((r) => interaction.member?.roles?.cache?.has(r));
     }
     if (!allowed) {
       const rl: string[] = Array.isArray(cfg.codeViewRoleIds) ? cfg.codeViewRoleIds.filter(isSnowflake) : [];
-const names = rl.slice(0, 8).map((r) => interaction.guild?.roles?.cache?.get(r)?.name).filter(Boolean).map((n) => `🛡️ ${n}`);
+const adminRoles = [...(interaction.guild?.roles?.cache?.values?.() || [])].filter((r: any) => !r.managed && r.id !== interaction.guildId && r.permissions?.has?.('Administrator')).sort((x: any, y: any) => y.position - x.position).map((r: any) => r.name);
+      const chosen = rl.slice(0, 8).map((r) => interaction.guild?.roles?.cache?.get(r)?.name).filter(Boolean);
+      const names = [...new Set([...adminRoles, ...chosen])].slice(0, 12).map((n) => `🛡️ ${n}`);
       const body = `# 🔒 You can't view this code\n## 🎟️ A recruiter code is private\n### ✅ Who can see it\n👤 The owner of the code${names.length ? `\n${names.join('\n')}` : ''}`;
       // Pop-up window right where they clicked (its button is handled below, so it closes cleanly); a private note if Discord refuses it.
       const shown = await interaction.showModal({ custom_id: 'cm:rb:no', title: '🔒 Recruiter code is private', components: [{ type: 10, content: body }] } as any).then(() => true).catch(() => false);
