@@ -330,7 +330,16 @@ const adminRoles = [...(interaction.guild?.roles?.cache?.values?.() || [])].filt
    */
   async reconcile(communityId: string) {
     const cfg: any = (await getToolkit(communityId)).recruitment;
-    const posts: any[] = (await postsRepository.list({ where: [{ field: 'communityId', operator: '==', value: communityId }] }).catch(() => [])).filter((p: any) => p.kind === 'board' && p.messageId);
+    const all: any[] = await postsRepository.list({ where: [{ field: 'communityId', operator: '==', value: communityId }] }).catch(() => []);
+    // Code-list messages still in the old look are brought to the new look (quietly, in place), a batch at a time.
+    let batch = 0;
+    for (const p of all) {
+      if (p.kind !== 'code' || !p.messageId || (p.fmt || 0) >= 2) continue;
+      await this.syncCode(communityId, String(p.key)).catch(() => undefined);
+      await new Promise((r) => setTimeout(r, 700));
+      if (++batch >= 40) break;
+    }
+    const posts: any[] = all.filter((p: any) => p.kind === 'board' && p.messageId);
     if (!posts.length) return 0;
     const { inviteRewards } = await import('../rewards/inviteRewards.service.js');
     const [records, credits, grants, cl] = await Promise.all([inviteRewards.records(communityId), inviteRewards.credits(communityId), inviteRewards.grants(communityId), codes(communityId)]);
