@@ -113,21 +113,21 @@ export const recruiterBoards = {
               ],
               footer: { text: c.source === 'AUTO_ON_APPROVAL' ? 'Given automatically on approval' : 'Updated automatically' },
             };
-        const snap = { code: c?.code, owner: owner || '', active: !!active, uses: c?.totalUses || 0, left: c?.usesRemaining || 0, exp: c?.expiresAt || '', notes: c?.notes || '', del: !!(deleted || !c) };
+        const snap = { code: c?.code, owner: owner || '', active: !!active, exp: c?.expiresAt || '', notes: c?.notes || '', del: !!(deleted || !c) };
         const note = (p: any) => {
           const bits: string[] = [];
           if (snap.del) bits.push('🗑️ code deleted');
           else {
             if (p?.active !== undefined && p.active !== snap.active) bits.push(snap.active ? '🟢 now active' : '🟠 now inactive');
-            if (p?.uses !== undefined && p.uses !== snap.uses) bits.push(`📊 used ${p.uses} → ${snap.uses}`);
             if (p?.owner !== undefined && p.owner !== snap.owner) bits.push('👤 owner changed');
             if (p?.exp !== undefined && p.exp !== snap.exp) bits.push('⏳ expiry changed');
-            if (p?.left !== undefined && p.left !== snap.left) bits.push('🔢 uses left changed');
             if (p?.notes !== undefined && p.notes !== snap.notes) bits.push('📝 notes changed');
           }
           return bits.join(' · ') || 'details changed';
         };
-        await upsert(communityId, 'code', codeId, cfg.codeChannelId, { embeds: [embed], allowedMentions: { parse: [] } }, { sig: JSON.stringify(snap), snap, note, verify: false, fmt: 2 });
+        // Only an admin's choices (status, owner, expiry, notes) post a fresh "Updated" message; the use count just refreshes the same message quietly.
+        const m: any = await upsert(communityId, 'code', codeId, cfg.codeChannelId, { embeds: [embed], allowedMentions: { parse: [] } }, { sig: JSON.stringify(snap), snap, note, fmt: 2 });
+        if (m?.edit && !deleted && c) await m.edit({ embeds: [embed], allowedMentions: { parse: [] } }).catch(() => undefined);
       }
       // The member's own code also goes on their closed-application message.
       if (c) await this.stampClosedApplication(communityId, c.recruiterDiscordId || c.recruiterUserId, c.code);
