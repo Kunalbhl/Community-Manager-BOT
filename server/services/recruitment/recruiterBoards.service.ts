@@ -95,23 +95,39 @@ export const recruiterBoards = {
       if (cfg.codeChannelId && isSnowflake(cfg.codeChannelId)) {
         const owner = c?.recruiterDiscordId || c?.recruiterUserId || deleted?.owner;
         const active = c && c.status !== 'INACTIVE' && c.isActive !== false;
-        const embed = deleted || !c
+        const guild0 = owner ? await guildFor(communityId) : null;
+        const member0: any = guild0 && owner ? (guild0.members.cache.get(owner) || await guild0.members.fetch(owner).catch(() => null)) : null;
+        const embed: any = deleted || !c
           ? { title: `🗑️ ${deleted?.code || 'Recruiter code'} · deleted`, color: 0x94a3b8, description: `${owner ? `Was owned by <@${owner}>. ` : ''}This code no longer works.`, timestamp: new Date().toISOString() }
           : {
-              title: `🎟️ ${c.code}`,
               color: active ? 0x7fe0b0 : 0xffc46b,
-              description: `Owner: ${owner ? `<@${owner}>` : '—'}${c.recruiterName ? ` (${c.recruiterName})` : ''}`,
+              thumbnail: member0?.user?.displayAvatarURL ? { url: member0.user.displayAvatarURL({ size: 128 }) } : undefined,
+              description: `## ***🎟️ ${c.code}***\n\u200b\n${owner ? `<@${owner}>` : 'No owner'}\n\u200b`,
               fields: [
-                { name: 'Status', value: active ? '🟢 Active' : '🟠 Inactive', inline: true },
-                { name: 'Used', value: `${c.totalUses || 0}${c.usesRemaining ? ` · ${c.usesRemaining} left` : ''}`, inline: true },
-                { name: 'Expires', value: c.expiresAt ? `<t:${Math.floor(Date.parse(c.expiresAt) / 1000)}:D>` : 'Never', inline: true },
-                { name: 'Created', value: ts(c.createdAt), inline: true },
-                { name: 'Updated', value: ts(c.updatedAt || c.createdAt), inline: true },
-                ...(c.notes ? [{ name: 'Notes', value: String(c.notes).slice(0, 300) }] : []),
+                { name: '📍 Status', value: `${active ? '🟢 Active' : '🟠 Inactive'}\n\u200b`, inline: true },
+                { name: '📊 Used', value: `${c.totalUses || 0}${c.usesRemaining ? ` · ${c.usesRemaining} left` : ''}\n\u200b`, inline: true },
+                { name: '⏳ Expires', value: `${c.expiresAt ? `<t:${Math.floor(Date.parse(c.expiresAt) / 1000)}:D>` : 'Never'}\n\u200b`, inline: true },
+                { name: '🗓️ Created', value: `${ts(c.createdAt)}\n\u200b`, inline: true },
+                { name: '🔄 Updated', value: `${ts(c.updatedAt || c.createdAt)}\n\u200b`, inline: true },
+                ...(c.notes ? [{ name: '📝 Notes', value: String(c.notes).slice(0, 300) }] : []),
               ],
-              footer: { text: c.source === 'AUTO_ON_APPROVAL' ? 'Given automatically on approval' : 'Recruiter code' },
+              footer: { text: c.source === 'AUTO_ON_APPROVAL' ? 'Given automatically on approval' : 'Updated automatically' },
             };
-        await upsert(communityId, 'code', codeId, cfg.codeChannelId, { embeds: [embed], allowedMentions: { parse: [] } });
+        const snap = { code: c?.code, owner: owner || '', active: !!active, uses: c?.totalUses || 0, left: c?.usesRemaining || 0, exp: c?.expiresAt || '', notes: c?.notes || '', del: !!(deleted || !c) };
+        const note = (p: any) => {
+          const bits: string[] = [];
+          if (snap.del) bits.push('🗑️ code deleted');
+          else {
+            if (p?.active !== undefined && p.active !== snap.active) bits.push(snap.active ? '🟢 now active' : '🟠 now inactive');
+            if (p?.uses !== undefined && p.uses !== snap.uses) bits.push(`📊 used ${p.uses} → ${snap.uses}`);
+            if (p?.owner !== undefined && p.owner !== snap.owner) bits.push('👤 owner changed');
+            if (p?.exp !== undefined && p.exp !== snap.exp) bits.push('⏳ expiry changed');
+            if (p?.left !== undefined && p.left !== snap.left) bits.push('🔢 uses left changed');
+            if (p?.notes !== undefined && p.notes !== snap.notes) bits.push('📝 notes changed');
+          }
+          return bits.join(' · ') || 'details changed';
+        };
+        await upsert(communityId, 'code', codeId, cfg.codeChannelId, { embeds: [embed], allowedMentions: { parse: [] } }, { sig: JSON.stringify(snap), snap, note, verify: false, fmt: 2 });
       }
       // The member's own code also goes on their closed-application message.
       if (c) await this.stampClosedApplication(communityId, c.recruiterDiscordId || c.recruiterUserId, c.code);
