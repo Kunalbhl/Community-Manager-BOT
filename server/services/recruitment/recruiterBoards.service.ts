@@ -19,6 +19,8 @@ interface ChangeOpts { sig: string; snap: any; note: (prev: any) => string; veri
 /** SR168 -> SR••• : enough to recognise it, not enough to use it. */
 export const maskCode = (c: string) => `${String(c || '').charAt(0)}${'•'.repeat(7)}`; // first letter only; the length is not given away
 
+/** Extra room after a field so neighbouring columns do not touch (em-spaces, then an invisible mark so Discord keeps them). */
+const GAP = '\u2003\u2003\u2003\u200b';
 const locks = new Map<string, Promise<any>>();
 /** Runs updates of the same message one after another, so two events never post two messages. */
 function upsert(communityId: string, kind: string, key: string, channelId: string, payload: any, opts?: ChangeOpts) {
@@ -104,11 +106,11 @@ export const recruiterBoards = {
               thumbnail: member0?.user?.displayAvatarURL ? { url: member0.user.displayAvatarURL({ size: 128 }) } : undefined,
               description: `## ***🎟️ ${c.code}***\n\u200b\n${owner ? `<@${owner}>` : 'No owner'}\n\u200b`,
               fields: [
-                { name: '📍 Status', value: `${active ? '🟢 Active' : '🟠 Inactive'}\n\u200b`, inline: true },
-                { name: '📊 Used', value: `${c.totalUses || 0}${c.usesRemaining ? ` · ${c.usesRemaining} left` : ''}\n\u200b`, inline: true },
-                { name: '⏳ Expires', value: `${c.expiresAt ? `<t:${Math.floor(Date.parse(c.expiresAt) / 1000)}:D>` : 'Never'}\n\u200b`, inline: true },
-                { name: '🗓️ Created', value: `${ts(c.createdAt)}\n\u200b`, inline: true },
-                { name: '🔄 Updated', value: `${ts(c.updatedAt || c.createdAt)}\n\u200b`, inline: true },
+                { name: `📍 Status${GAP}`, value: `${active ? '🟢 Active' : '🟠 Inactive'}${GAP}\n\u200b`, inline: true },
+                { name: `📊 Used${GAP}`, value: `${c.totalUses || 0}${c.usesRemaining ? ` · ${c.usesRemaining} left` : ''}${GAP}\n\u200b`, inline: true },
+                { name: `⏳ Expires${GAP}`, value: `${c.expiresAt ? `<t:${Math.floor(Date.parse(c.expiresAt) / 1000)}:D>` : 'Never'}${GAP}\n\u200b`, inline: true },
+                { name: `🗓️ Created${GAP}`, value: `${ts(c.createdAt)}${GAP}\n\u200b`, inline: true },
+                { name: `🔄 Updated${GAP}`, value: `${ts(c.updatedAt || c.createdAt)}${GAP}\n\u200b`, inline: true },
                 ...(c.notes ? [{ name: '📝 Notes', value: String(c.notes).slice(0, 300) }] : []),
               ],
               footer: { text: c.source === 'AUTO_ON_APPROVAL' ? 'Given automatically on approval' : 'Updated automatically' },
@@ -126,7 +128,7 @@ export const recruiterBoards = {
           return bits.join(' · ') || 'details changed';
         };
         // Only an admin's choices (status, owner, expiry, notes) post a fresh "Updated" message; the use count just refreshes the same message quietly.
-        const m: any = await upsert(communityId, 'code', codeId, cfg.codeChannelId, { embeds: [embed], allowedMentions: { parse: [] } }, { sig: JSON.stringify(snap), snap, note, fmt: 2 });
+        const m: any = await upsert(communityId, 'code', codeId, cfg.codeChannelId, { embeds: [embed], allowedMentions: { parse: [] } }, { sig: JSON.stringify(snap), snap, note, fmt: 3 });
         if (m?.edit && !deleted && c) await m.edit({ embeds: [embed], allowedMentions: { parse: [] } }).catch(() => undefined);
       }
       // The member's own code also goes on their closed-application message.
@@ -334,7 +336,7 @@ const adminRoles = [...(interaction.guild?.roles?.cache?.values?.() || [])].filt
     // Code-list messages still in the old look are brought to the new look (quietly, in place), a batch at a time.
     let batch = 0;
     for (const p of all) {
-      if (p.kind !== 'code' || !p.messageId || (p.fmt || 0) >= 2) continue;
+      if (p.kind !== 'code' || !p.messageId || (p.fmt || 0) >= 3) continue;
       await this.syncCode(communityId, String(p.key)).catch(() => undefined);
       await new Promise((r) => setTimeout(r, 700));
       if (++batch >= 40) break;
