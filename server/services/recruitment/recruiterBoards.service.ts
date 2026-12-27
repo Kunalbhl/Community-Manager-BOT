@@ -186,7 +186,11 @@ export const recruiterBoards = {
       const h1w = (cw('👥 ') + cw('Invites', true)) * H, v1w = cw(inv);
       const colW = Math.max(17, h1w + 2, v1w + 2); // the right column starts about half way across, whatever the content
       const padTo = (w: number, have: number, unit: number) => '\u2002'.repeat(Math.max(1, Math.round((w - have) / (0.5 * unit))));
-      const cols = `### 👥 **Invites**${padTo(colW, h1w, H)}🏷️ **Reward roles**\n${inv}${padTo(colW, v1w, 1)}${rolesTxt}`;
+      // Side by side only when the roles are short enough to fit on a phone; otherwise stacked, so long role names wrap neatly under their heading.
+      const roleW = roles.length ? roles.reduce((n, id) => n + cw(guild?.roles.cache.get(id)?.name || 'role', false) * 1.1 + 1.6, 0) : cw('None yet');
+      const cols = colW + roleW <= 25
+        ? `### 👥 **Invites**${padTo(colW, h1w, H)}🏷️ **Reward roles**\n${inv}${padTo(colW, v1w, 1)}${rolesTxt}`
+        : `### 👥 **Invites**\n${inv}\n### 🏷️ **Reward roles**\n${rolesTxt}`;
       const sep = { type: 14, divider: true, spacing: 2 };
       const embed: any = {
         flags: 1 << 15, // Discord "components v2": lets the eye button sit on the same line as the code
@@ -220,7 +224,7 @@ export const recruiterBoards = {
         if ((p?.codes || []).join() !== snap.codes.join()) bits.push('🎟️ recruiter code changed');
         return bits.join(' · ') || 'details changed';
       };
-      const msg = await upsert(communityId, 'board', memberId, channelId, { ...embed, ...(latest ? { components: [{ type: 10, content: latest.slice(0, 1900) }, ...embed.components] } : {}), allowedMentions: { users: [memberId] } }, { sig, snap, note, verify, fmt: 14, ...(reveal ? { force: true, revealedUntil: reveal === 'show' ? Date.now() + 25_000 : 0 } : {}) });
+      const msg = await upsert(communityId, 'board', memberId, channelId, { ...embed, ...(latest ? { components: [{ type: 10, content: latest.slice(0, 1900) }, ...embed.components] } : {}), allowedMentions: { users: [memberId] } }, { sig, snap, note, verify, fmt: 15, ...(reveal ? { force: true, revealedUntil: reveal === 'show' ? Date.now() + 25_000 : 0 } : {}) });
       return Boolean(msg);
     } catch (e: any) { logger.warn(`[LivingPosts] board ${memberId}: ${e?.message}`); return false; }
   },
