@@ -125,7 +125,7 @@ export const roleRules = {
    */
   async syncExisting(communityId: string, dryRun: boolean) {
     const cfg = (await getToolkit(communityId)).roleRules;
-    const rules = cfg.rules.filter((r) => r.scope === 'ALL');
+    const rules = cfg.rules; // every enabled rule is kept true for every member, whatever "who gets it" says
     const out = { checked: 0, changed: 0, added: 0, removed: 0, errors: [] as string[], sample: [] as string[], dryRun };
     if (!cfg.enabled || !rules.some((r) => r.enabled)) return out;
     const guild = await guildFor(communityId);
@@ -166,7 +166,7 @@ export const roleRules = {
   async syncMember(communityId: string, member: any) {
     if (!member || member.user?.bot) return;
     const cfg = (await getToolkit(communityId)).roleRules;
-    const rules = cfg.rules.filter((r) => r.scope === 'ALL');
+    const rules = cfg.rules; // every enabled rule is kept true for every member, whatever "who gets it" says
     if (!cfg.enabled || !rules.some((r) => r.enabled)) return;
     const apps: any[] = await applicationsRepository.list({ where: [{ field: 'communityId', operator: '==', value: communityId }, { field: 'applicantDiscordId', operator: '==', value: member.id }] });
     const app = apps.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))[0];

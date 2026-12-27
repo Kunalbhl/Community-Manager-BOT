@@ -547,20 +547,15 @@ function RoleRulesTab({ api, cfg, res, onSave }: { api: any; cfg: any; res: Reso
               <div className="text-sm font-medium text-slate-700">2 · Give these roles<div className="mt-2"><MultiPick options={res.roles} value={r.addRoleIds} onChange={(v) => setRule(i, { addRoleIds: v })} placeholder="Add a role" prefix="@" /></div></div>
               <div className="text-sm font-medium text-slate-700">3 · Take away these roles<div className="mt-2"><MultiPick options={res.roles} value={r.removeRoleIds} onChange={(v) => setRule(i, { removeRoleIds: v })} placeholder="Add a role" prefix="@" /></div></div>
             </div>
-            <div className="mt-4 flex flex-wrap items-center gap-2 text-sm font-medium text-slate-700">Who gets it?
-              <div className="inline-flex overflow-hidden rounded-lg border border-slate-200">
-                {([['NEW', 'Only people approved from now on'], ['ALL', 'Also people already in the server']] as const).map(([v, l]) => <button key={v} className={`px-3 py-1.5 text-xs font-semibold ${(r.scope || 'NEW') === v ? 'bg-indigo-600 text-white' : 'bg-white text-slate-600'}`} onClick={() => setRule(i, { scope: v })}>{l}</button>)}
-              </div>
-            </div>
             <label className="mt-3 flex items-start gap-2 text-sm text-slate-700"><input type="checkbox" className="mt-1" checked={Boolean(r.stopAfter)} onChange={(e) => setRule(i, { stopAfter: e.target.checked })} /><span><b>Stop here for these people.</b> <span className="text-slate-500">If someone matches this rule, skip every rule below it. Leave it off and the rules below can still give or remove more roles.</span></span></label>
           </div>
         ))}
       </div>
       <p className="mt-4 text-xs text-slate-500">The bot’s own role must be above every role it gives or removes (Server Settings → Roles).</p>
       <div className="mt-5"><SaveBar onSave={save} /></div>
-      {c.rules.some((r: any) => r.scope === 'ALL') && (
+      {c.rules.length > 0 && (
         <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
-          <b>Rules set to “Also people already in the server”</b> run by themselves: when someone’s roles change, and every few minutes for everyone. You can still check and apply them right now here.
+          <b>Every rule is kept true for every member, automatically</b>: when someone’s roles change, and every few minutes for everyone, so people already in the server are covered too. You can still check and apply them right now here.
           <div className="mt-3 flex flex-wrap items-center gap-3">
             <button className={ghost} disabled={syncBusy} onClick={() => runSync(true)}>{syncBusy ? 'Checking…' : 'Check who would change'}</button>
             {sync && !sync.done && sync.changed > 0 && <button className="rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50" disabled={syncBusy} onClick={() => runSync(false)}>Apply to {sync.changed} member{sync.changed === 1 ? '' : 's'}</button>}
