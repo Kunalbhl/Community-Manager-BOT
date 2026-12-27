@@ -177,6 +177,13 @@ export function attachFeatureHandlers(client: Client) {
   client.on(Events.InviteCreate, (inv: any) => safe('log invite create', async () => { if (inv.guild) await log(inv.guild, 'inviteCreate', '🔗 Invite created', `Code **${inv.code}** in <#${inv.channelId}>${inv.inviter ? ` by <@${inv.inviter.id}>` : ''}`); }));
   client.on(Events.InviteDelete, (inv: any) => safe('log invite delete', async () => { if (inv.guild) await log(inv.guild, 'inviteDelete', '🔗 Invite deleted', `Code **${inv.code}**`); }));
   // Role-based recruiter-code series: an approved member who was waiting gets their code once they receive one of the chosen roles.
+  // Role rules marked "also current members" run by themselves whenever someone's roles change.
+  client.on(Events.GuildMemberUpdate, (before: any, after: any) => safe('role rules auto', async () => {
+    if (after.user?.bot || before.roles?.cache?.size === after.roles?.cache?.size && [...after.roles.cache.keys()].every((k: string) => before.roles.cache.has(k))) return;
+    const { roleRules } = await import('../../services/toolkit/roleRules.service.js');
+    await roleRules.syncMember(await communityOf(after.guild.id), after);
+  }));
+
   client.on(Events.GuildMemberUpdate, (before: any, after: any) => safe('code on role', async () => {
     if (!before.roles?.cache || !after.roles?.cache || after.user?.bot) return;
     if (!after.roles.cache.some((r: any) => !before.roles.cache.has(r.id))) return;

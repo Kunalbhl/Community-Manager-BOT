@@ -171,6 +171,7 @@ export function startReminderScheduler() {
       if (ticks % 10 === 1) await moderationSchedulerService.processScheduledPass(); // expire warnings, blacklists, restrictions
       const { reviewRooms } = await import('./toolkit/reviewRooms.service.js');
       await reviewRooms.housekeeping(); // empty voice rooms + expired review rooms
+      if (ticks % 20 === 6) await runJob('roleRulesAll', 'Role rules for current members', async () => { const { communitiesRepository } = await import('../repositories/index.js'); const { roleRules } = await import('./toolkit/roleRules.service.js'); for (const c of await (communitiesRepository as any).list().catch(() => []) as any[]) await roleRules.syncExisting(c.id, false).catch(() => undefined); }); // keeps "also current members" rules true without clicking Apply
       if (ticks % 4 === 2) await runJob('boardsLive', 'Recruiter cards up to date', async () => { // cards follow the data within a few minutes, wherever the change came from
         const { recruiterBoards } = await import('./recruitment/recruiterBoards.service.js');
         const { communitiesRepository } = await import('../repositories/index.js');

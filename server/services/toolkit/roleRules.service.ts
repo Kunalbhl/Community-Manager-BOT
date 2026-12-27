@@ -162,10 +162,30 @@ export const roleRules = {
     return out;
   },
 
+  /** One member, rules marked "also current members": runs by itself when their roles change. */
+  async syncMember(communityId: string, member: any) {
+    if (!member || member.user?.bot) return;
+    const cfg = (await getToolkit(communityId)).roleRules;
+    const rules = cfg.rules.filter((r) => r.scope === 'ALL');
+    if (!cfg.enabled || !rules.some((r) => r.enabled)) return;
+    const apps: any[] = await applicationsRepository.list({ where: [{ field: 'communityId', operator: '==', value: communityId }, { field: 'applicantDiscordId', operator: '==', value: member.id }] });
+    const app = apps.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))[0];
+    if (app && app.status !== 'APPROVED') return;
+    const roleIds = Array.from(member.roles.cache.keys()) as string[];
+    const matched = evaluateRules(rules, app || { applicantDiscordUserId: member.id }, { memberRoleIds: roleIds }).filter((d) => d.matched).map((d) => d.rule);
+    const add = new Set<string>(), remove = new Set<string>();
+    for (const r of matched) { r.addRoleIds.forEach((x) => add.add(x)); r.removeRoleIds.forEach((x) => remove.add(x)); }
+    for (const id of [...add].filter((i) => isSnowflake(i) && !roleIds.includes(i) && !remove.has(i))) await member.roles.add(id, 'Role rules').catch(() => undefined);
+    for (const id of [...remove].filter((i) => isSnowflake(i) && roleIds.includes(i))) await member.roles.remove(id, 'Role rules').catch(() => undefined);
+  },
+
   /** Called when a member joins: runs rules that were waiting for them. */
   async onMemberJoin(communityId: string, discordUserId: string) {
     const apps = await applicationsRepository.list({ where: [{ field: 'communityId', operator: '==', value: communityId }, { field: 'applicantDiscordId', operator: '==', value: discordUserId }] });
     for (const a of apps as any[]) if (a.pendingRoleRules) await this.applyForApplication(a.id);
+    const guild = await guildFor(communityId);
+    const m = guild ? await guild.members.fetch(discordUserId).catch(() => null) : null;
+    if (m) await this.syncMember(communityId, m);
   },
 
   /** Dry run for the dashboard: which rules would match this application. */
