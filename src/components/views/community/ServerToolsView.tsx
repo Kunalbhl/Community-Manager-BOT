@@ -560,7 +560,7 @@ function RoleRulesTab({ api, cfg, res, onSave }: { api: any; cfg: any; res: Reso
       <div className="mt-5"><SaveBar onSave={save} /></div>
       {c.rules.some((r: any) => r.scope === 'ALL') && (
         <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
-          <b>Rules set to “Also people already in the server”</b> are not applied to current members automatically. Save first, then check who would change and apply.
+          <b>Rules set to “Also people already in the server”</b> run by themselves: when someone’s roles change, and every few minutes for everyone. You can still check and apply them right now here.
           <div className="mt-3 flex flex-wrap items-center gap-3">
             <button className={ghost} disabled={syncBusy} onClick={() => runSync(true)}>{syncBusy ? 'Checking…' : 'Check who would change'}</button>
             {sync && !sync.done && sync.changed > 0 && <button className="rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50" disabled={syncBusy} onClick={() => runSync(false)}>Apply to {sync.changed} member{sync.changed === 1 ? '' : 's'}</button>}
