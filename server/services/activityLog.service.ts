@@ -97,7 +97,10 @@ export function activityMiddleware(req: Request, res: Response, next: NextFuncti
       const verb = req.method === 'DELETE' ? 'Deleted' : req.method === 'POST' ? 'Added or ran' : 'Changed';
       const what = segs.filter((s) => !['settings'].includes(s)).slice(segs[0] === 'toolkit' || segs[0] === 'features' ? 1 : 0).map(human).join(' › ') || human(segs[0] || 'settings');
       const u: any = (req as any).user;
-      activity.record({ communityId, source: 'DASHBOARD', actorId: u?.discordUserId || u?.userId, area, summary: `${verb}: ${what}`, targetId: segs[segs.length - 1] });
+      const b: any = (req as any).body || {};
+      const named = [b.name, b.title, b.label, b.roleName, b.channelName].find((v) => typeof v === 'string' && v.trim());
+      const detail = named ? ` ‹${String(named).trim().replace(/[‹›]/g, '').slice(0, 60)}›` : ''; // which one (a name only, never a code or secret)
+      activity.record({ communityId, source: 'DASHBOARD', actorId: u?.discordUserId || u?.userId, area, summary: `${verb}: ${what}${detail}`, targetId: segs[segs.length - 1] });
     } catch { /* never affects the request */ }
   });
   next();
