@@ -8,6 +8,40 @@ const AREAS = ['Settings', 'Moderation', 'Rewards', 'Recruitment', 'Recruiters',
 const TAG: Record<string, string> = { DASHBOARD: 'bg-indigo-50 text-indigo-700', DISCORD: 'bg-emerald-50 text-emerald-700', BOT: 'bg-amber-50 text-amber-800' };
 const LABEL: Record<string, string> = { DASHBOARD: 'Dashboard', DISCORD: 'Discord', BOT: 'Bot' };
 
+
+/** Plain sentences for the automatic dashboard lines ("Changed: rewards › rules" -> "Changed the reward rules"). */
+const PLAIN: Record<string, [string, string, string]> = { // what: [added or ran, changed, deleted]
+  'codes': ['Created or ran an action on a recruiter code', 'Edited a recruiter code', 'Deleted a recruiter code'],
+  'members › import': ['Imported member data from another bot', 'Imported member data from another bot', 'Removed imported member data'],
+  'role rules › sync': ['Applied role rules to everyone in the server', 'Changed role rules', 'Removed a role rule'],
+  'rewards › rules': ['Added a reward rule', 'Changed the reward rules', 'Deleted a reward rule'],
+  'rewards › evaluate': ['Checked reward rules for all recruiters', 'Checked reward rules for all recruiters', 'Checked reward rules for all recruiters'],
+  'interviews › complete': ['Marked an interview as done', 'Marked an interview as done', 'Marked an interview as done'],
+  'community › welcome config': ['Saved the welcome settings', 'Changed the welcome settings', 'Reset the welcome settings'],
+  'team › member': ['Added a team member', 'Changed a team member’s access', 'Removed a team member'],
+  'settings': ['Saved server settings', 'Changed server settings', 'Removed a server setting'],
+};
+const BOT_NAMES: Record<string, string> = { AUTOMOD: 'Auto-moderation', ANTINUKE: 'Server protection', JOURNEY: 'Member journey', REPUTATION: 'Reputation', BOT: 'The bot' };
+export function plainSummary(summary: string): string {
+  const m = String(summary || '').match(/^(Added or ran|Changed|Deleted): (.+)$/);
+  if (!m) return summary;
+  const row = PLAIN[m[2]];
+  if (row) return row[m[1] === 'Added or ran' ? 0 : m[1] === 'Changed' ? 1 : 2];
+  const what = m[2].replace(/ › /g, ' · ');
+  return `${m[1] === 'Added or ran' ? 'Added or ran' : m[1]} ${what}`;
+}
+/** Lines that repeat back to back (same person, same action, within 30 minutes) show once with ×N. */
+function groupRows(rows: any[]) {
+  const out: any[] = [];
+  for (const r of rows) {
+    const key = `${r.source}|${r.actorId}|${plainSummary(r.summary)}`;
+    const last = out[out.length - 1];
+    if (last && last.key === key && Math.abs(new Date(last.oldest).getTime() - new Date(r.at).getTime()) < 30 * 60_000) { last.count++; last.oldest = r.at; continue; }
+    out.push({ ...r, key, count: 1, oldest: r.at });
+  }
+  return out;
+}
+
 /** Who did what, when, on this server. Kept 30 days (newest 2000 lines) so it never grows big. */
 export function ActivityLogView({ communityId }: { communityId: string }) {
   const [rows, setRows] = useState<any[]>([]);
@@ -35,7 +69,7 @@ export function ActivityLogView({ communityId }: { communityId: string }) {
 
   useEffect(() => { load(false); }, [communityId, source, area]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const shown = q.trim() ? rows.filter((r) => `${r.summary} ${r.area}`.toLowerCase().includes(q.trim().toLowerCase())) : rows;
+  const shown = groupRows(q.trim() ? rows.filter((r) => `${r.summary} ${r.area}`.toLowerCase().includes(q.trim().toLowerCase())) : rows);
   const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
   return (
     <Card title="Activity log" desc="Everything that changes on this server: who changed a setting in the dashboard, which moderator used a command, what auto-moderation caught. The log keeps the last 30 days (newest 2,000 lines)."
@@ -54,7 +88,7 @@ export function ActivityLogView({ communityId }: { communityId: string }) {
             <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${TAG[r.source] || 'bg-slate-100 text-slate-600'}`}>{LABEL[r.source] || r.source}</span>
             <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">{r.area}</span>
             <span className="min-w-0 flex-1 text-slate-800">
-              <b className="text-slate-900">{/^\d{15,21}$/.test(r.actorId) ? <MemberName id={r.actorId} communityId={communityId} fallback="A staff member" /> : r.actorId === 'AUTOMOD' ? 'Auto-moderation' : 'Bot'}</b> · {r.summary}
+              <b className="text-slate-900">{/^\d{15,21}$/.test(r.actorId) ? <MemberName id={r.actorId} communityId={communityId} fallback="A staff member" /> : BOT_NAMES[r.actorId] || 'The bot'}</b> · {plainSummary(r.summary)}{r.count > 1 && <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">×{r.count}</span>}
             </span>
           </li>
         ))}
