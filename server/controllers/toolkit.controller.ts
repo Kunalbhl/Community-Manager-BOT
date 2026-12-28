@@ -145,7 +145,7 @@ export async function saveToolkitSectionHandler(req: Request, res: Response) {
           caps: { ...filt(F.caps, D.caps), minLength: int(F.caps?.minLength, 5, 200, 12), percent: int(F.caps?.percent, 40, 100, 70) },
           mentions: { ...filt(F.mentions, D.mentions), max: int(F.mentions?.max, 1, 50, 5) },
           spam: { ...filt(F.spam, D.spam), messages: int(F.spam?.messages, 2, 50, 6), seconds: int(F.spam?.seconds, 2, 120, 8) },
-          duplicates: filt(F.duplicates, D.duplicates),
+          duplicates: { ...filt(F.duplicates, D.duplicates), count: int(F.duplicates?.count, 2, 20, 2), seconds: int(F.duplicates?.seconds, 5, 300, 30) },
           emojis: { ...filt(F.emojis, D.emojis), max: int(F.emojis?.max, 2, 100, 10) },
           words: { ...filt(F.words, D.words), list: list(F.words?.list, 500) },
         },
