@@ -17,7 +17,7 @@ interface TempBan { id: string; communityId: string; guildId: string; userId: st
 export const tempBanRepository = new FirestoreRepository<TempBan>('serverTempBans');
 
 const rate = new Map<string, number[]>();
-const lastText = new Map<string, { t: string; at: number }>();
+const sameText = new Map<string, { t: string; at: number }[]>();
 const joins = new Map<string, { id: string; at: number }[]>();
 const raidCooldown = new Map<string, number>();
 
@@ -45,9 +45,12 @@ export function inspect(text: string, cfg: any, key: string): { filter: string; 
   }
   const now = Date.now();
   if (f.duplicates.enabled && text.trim()) {
-    const last = lastText.get(key);
-    lastText.set(key, { t: text.trim().toLowerCase(), at: now });
-    if (last && last.t === text.trim().toLowerCase() && now - last.at < 30_000) return { filter: 'duplicates', why: 'Please don’t repeat the same message.' };
+    const t = text.trim().toLowerCase();
+    const win = Math.max(5, Number((f.duplicates as any).seconds) || 30) * 1000;
+    const limit = Math.max(2, Number((f.duplicates as any).count) || 2); // same message this many times = caught
+    const hist = (sameText.get(key) || []).filter((h) => now - h.at < win);
+    hist.push({ t, at: now }); sameText.set(key, hist);
+    if (hist.filter((h) => h.t === t).length >= limit) return { filter: 'duplicates', why: 'Please don’t repeat the same message.' };
   }
   if (f.spam.enabled) {
     const list = (rate.get(key) || []).filter((t) => now - t < f.spam.seconds * 1000);

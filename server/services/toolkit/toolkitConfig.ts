@@ -85,7 +85,7 @@ export interface AutoModConfig {
     caps: AutoModFilter & { minLength: number; percent: number };
     mentions: AutoModFilter & { max: number };
     spam: AutoModFilter & { messages: number; seconds: number };
-    duplicates: AutoModFilter;
+    duplicates: AutoModFilter & { count?: number; seconds?: number };
     emojis: AutoModFilter & { max: number };
     words: AutoModFilter & { list: string[] };
   };
@@ -132,7 +132,7 @@ export const DEFAULT_AUTOMOD: AutoModConfig = {
     caps: { enabled: false, action: 'DELETE', timeoutMinutes: 10, minLength: 12, percent: 70 },
     mentions: { enabled: true, action: 'DELETE', timeoutMinutes: 10, max: 5 },
     spam: { enabled: true, action: 'DELETE', timeoutMinutes: 10, messages: 6, seconds: 8 },
-    duplicates: { enabled: false, action: 'DELETE', timeoutMinutes: 10 },
+    duplicates: { enabled: false, action: 'DELETE', timeoutMinutes: 10, count: 2, seconds: 30 },
     emojis: { enabled: false, action: 'DELETE', timeoutMinutes: 10, max: 10 },
     words: { enabled: false, action: 'DELETE', timeoutMinutes: 10, list: [] },
   },
