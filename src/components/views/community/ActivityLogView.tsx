@@ -23,6 +23,11 @@ const PLAIN: Record<string, [string, string, string]> = { // what: [added or ran
 };
 const BOT_NAMES: Record<string, string> = { AUTOMOD: 'Auto-moderation', ANTINUKE: 'Server protection', JOURNEY: 'Member journey', REPUTATION: 'Reputation', BOT: 'The bot' };
 export function plainSummary(summary: string): string {
+  const d = String(summary || '').match(/ ‹(.+)›$/);
+  const base = plainBase(String(summary || '').replace(/ ‹.+›$/, ''));
+  return d ? `${base} · “${d[1]}”` : base;
+}
+function plainBase(summary: string): string {
   const m = String(summary || '').match(/^(Added or ran|Changed|Deleted): (.+)$/);
   if (!m) return summary;
   const row = PLAIN[m[2]];
