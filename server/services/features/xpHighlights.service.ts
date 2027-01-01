@@ -6,7 +6,7 @@ import { nameOf, pictureName } from '../displayName.service.js';
 import { createCanvas, loadImage, GlobalFonts } from '@napi-rs/canvas';
 import { INTER_BOLD_B64, INTER_REGULAR_B64 } from '../../assets/interFonts.js';
 import { logger } from '../../logging/logger.js';
-import { getFeatures, featuresRepository, serverTimezone } from './featuresConfig.js';
+import { getFeatures, saveFeatures, featuresRepository, serverTimezone } from './featuresConfig.js';
 import { levels } from './levels.service.js';
 
 let fontsReady = false;
@@ -73,6 +73,7 @@ const zoned = (tz: string) => {
 };
 
 const backfilled = new Set<string>();
+const inFlight = new Set<string>();
 export const lastStat = new Map<string, any>();
 export const jobs = new Map<string, any>();
 export const xpHighlights = {
@@ -178,23 +179,51 @@ export const xpHighlights = {
     return true;
   },
 
-  /** Runs every minute: posts on Monday (weekly) and on the 1st (monthly) at the chosen hour. */
+  /** Runs every minute: posts on Monday (weekly) and on the 1st (monthly) at the chosen hour. Each picture is posted once per day. */
   async tick(communityId: string, guild: any) {
-    const f = await getFeatures(communityId);
-    const h: any = (f.levels as any).highlights;
-    if (!f.levels.enabled || !h?.channelId || (!h.weekly && !h.monthly)) return;
+    const f0 = await getFeatures(communityId);
+    const h0: any = (f0.levels as any).highlights;
+    if (!f0.levels.enabled || !h0?.channelId || (!h0.weekly && !h0.monthly)) return;
     const z = zoned(await serverTimezone(communityId));
-    if (z.hour !== (Number.isFinite(h.hour) ? h.hour : 9)) return;
+    if (z.hour !== (Number.isFinite(h0.hour) ? h0.hour : 9)) return;
     const today = dk(new Date());
-    const ch = guild.channels.cache.get(h.channelId);
+    const ch = guild.channels.cache.get(h0.channelId);
     if (!ch?.send) return;
+    // Decide from the saved copy, not the 30-second memory copy.
+    const f: any = await getFeatures(communityId, true);
+    const h: any = f.levels?.highlights;
     const todo: ('week' | 'month')[] = [];
-    if (h.weekly && z.weekday === 'Mon' && h.lastWeekly !== today) todo.push('week');
-    if (h.monthly && z.day === 1 && h.lastMonthly !== today) todo.push('month');
-    if (!todo.length) return;
-    const stamp: any = { ...h };
-    for (const p of todo) { stamp[p === 'week' ? 'lastWeekly' : 'lastMonthly'] = today; }
-    await featuresRepository.update(communityId, { levels: { ...f.levels, highlights: stamp } } as any).catch(() => undefined);
-    for (const p of todo) await this.post(communityId, guild, ch, p).catch((e: any) => logger.warn(`[XpHighlights] ${e?.message}`));
+    if (h?.weekly && z.weekday === 'Mon' && h.lastWeekly !== today) todo.push('week');
+    if (h?.monthly && z.day === 1 && h.lastMonthly !== today) todo.push('month');
+    const mine = todo.filter((p) => { const k = `${communityId}|${p}|${today}`; if (inFlight.has(k)) return false; inFlight.add(k); return true; });
+    if (!mine.length) return;
+    try {
+      // Claim: write a token, read it back. If another copy of the bot claimed at the same moment, only one token survives.
+      const token = `${process.pid}-${Math.random().toString(36).slice(2, 8)}`;
+      const stamp: any = { ...h, claim: token };
+      for (const p of mine) stamp[p === 'week' ? 'lastWeekly' : 'lastMonthly'] = today;
+      await saveFeatures(communityId, { levels: { ...f.levels, highlights: stamp } } as any);
+      await new Promise((r) => setTimeout(r, 1500));
+      const back: any = (await getFeatures(communityId, true)).levels?.highlights;
+      if (back?.claim !== token) return; // someone else is posting it
+      for (const p of mine) {
+        // Last guard: if the bot already put this picture in the channel today, never post another.
+        if (await this.alreadyPosted(guild, ch, p)) continue;
+        await this.post(communityId, guild, ch, p).catch((e: any) => logger.warn(`[XpHighlights] ${e?.message}`));
+      }
+    } finally {
+      setTimeout(() => { for (const p of mine) inFlight.delete(`${communityId}|${p}|${today}`); }, 3 * 3600_000);
+    }
+  },
+
+  /** True if this bot already posted that period's picture in the last 20 hours (survives restarts and a lost "posted" mark). */
+  async alreadyPosted(guild: any, channel: any, period: 'week' | 'month') {
+    try {
+      const me = guild.client?.user?.id;
+      const recent: any = await channel.messages.fetch({ limit: 100 });
+      const since = Date.now() - 20 * 3600_000;
+      const re = new RegExp(`^xp-${period}(-[a-z0-9]+)?\\.png$`);
+      return Array.from(recent.values() as any[]).some((m: any) => m.author?.id === me && m.createdTimestamp > since && m.attachments?.some?.((a: any) => re.test(a.name || '')));
+    } catch { return false; }
   },
 };
