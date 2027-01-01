@@ -89,7 +89,9 @@ export const xpHighlights = {
     const since = await levels.trackingSince(communityId);
     const fmt = (d: string) => new Date(d + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
     const partial = !!since && since > from;
-    const board = await levels.xpBoard(communityId, from, to, 10, partial);
+    // Only XP that has a date counts. XP from before daily tracking (or typed in by staff) is never shown as "gained this period",
+    // otherwise the first picture shows each member's whole lifetime XP and a later one shows something else.
+    const board = await levels.xpBoard(communityId, from, to, 10, false);
     if (!board.length) return null;
     const rows: HighlightRow[] = [];
     for (const b of board) {
