@@ -93,7 +93,7 @@ export async function leaderboardHandler(req: Request, res: Response) {
 export async function setXpHandler(req: Request, res: Response) {
   try {
     if (!isSnowflake(req.body?.userId)) throw new Error('Enter a Discord user ID.');
-    ok(res, await levels.setXp(req.params.communityId, req.body.userId, str(req.body.username, 80) || req.body.userId, int(req.body.xp, 0, 10_000_000, 0)));
+    ok(res, await levels.setXp(req.params.communityId, req.body.userId, str(req.body.username, 80) || req.body.userId, int(req.body.xp, 0, 10_000_000, 0), req.body.countAsGain === false));
   } catch (err) { fail(res, err); }
 }
 
