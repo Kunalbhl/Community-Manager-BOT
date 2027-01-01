@@ -39,6 +39,9 @@ export interface BulkJobDoc {
   done: number;
   failed: number;
   errors: string[];
+  skipped?: number;      // already had it / nothing to change
+  handled?: string[];    // names of the members (or #channels) the run actually changed, newest 300
+  startedByName?: string;
   createdBy: string;
   createdAt: string;
   finishedAt?: string;
@@ -117,8 +120,10 @@ export const bulkTools = {
     if (!job) return;
     const guild = await guildFor(job.communityId);
     const errors: string[] = [];
-    let done = 0, failed = 0;
-    const save = (extra: Partial<BulkJobDoc> = {}) => bulkJobsRepository.update(jobId, { done, failed, errors: errors.slice(-20), ...extra } as any);
+    let done = 0, failed = 0, skipped = 0;
+    const handled: string[] = [];
+    const note = (name: string) => { if (handled.length < 300) handled.push(name); };
+    const save = (extra: Partial<BulkJobDoc> = {}) => bulkJobsRepository.update(jobId, { done, failed, skipped, handled, errors: errors.slice(-20), ...extra } as any);
     const fail = (e: any, who: string) => { failed++; if (errors.length < 200) errors.push(`${who}: ${e?.message || e}`); };
 
     try {
@@ -131,11 +136,12 @@ export const bulkTools = {
         for (const ch of channels as any[]) {
           if (cancelled.has(jobId)) break;
           try {
-            if (job.action === 'CHANNEL_MESSAGE') await ch.send({ content: p.message, allowedMentions: { parse: ['users', 'roles'] } });
+            if (job.action === 'CHANNEL_MESSAGE') { await ch.send({ content: p.message, allowedMentions: { parse: ['users', 'roles'] } }); note(`#${ch.name}`); }
             else {
               let msgs = await ch.messages.fetch({ limit: Math.min(Math.max(p.count || 50, 1), 100) });
               if (isSnowflake(p.fromUserId)) msgs = msgs.filter((m: any) => m.author?.id === p.fromUserId);
-              await ch.bulkDelete(msgs, true);
+              const gone: any = await ch.bulkDelete(msgs, true);
+              note(`#${ch.name} · ${gone?.size ?? msgs.size} messages deleted`);
             }
             done++;
           } catch (e) { fail(e, `#${ch.name}`); }
@@ -152,11 +158,11 @@ export const bulkTools = {
           if (cancelled.has(jobId)) break;
           try {
             switch (job.action) {
-              case 'ADD_ROLE': if (!m.roles.cache.has(p.roleId)) await m.roles.add(p.roleId!, p.reason || 'Bulk role'); break;
-              case 'REMOVE_ROLE': if (m.roles.cache.has(p.roleId)) await m.roles.remove(p.roleId!, p.reason || 'Bulk role'); break;
-              case 'DM_MEMBERS': await m.send({ content: `${String(p.message).replace(/{user}/g, `<@${m.id}>`)}\n\n— *${guild.name}*` }); break;
-              case 'NICKNAME_RESET': if (m.nickname && m.manageable) await m.setNickname(null, p.reason || 'Bulk nickname reset'); break;
-              case 'KICK_MEMBERS': await m.kick(p.reason || 'Bulk kick'); break;
+              case 'ADD_ROLE': if (!m.roles.cache.has(p.roleId)) { await m.roles.add(p.roleId!, p.reason || 'Bulk role'); note(m.displayName || m.user?.username); } else skipped++; break;
+              case 'REMOVE_ROLE': if (m.roles.cache.has(p.roleId)) { await m.roles.remove(p.roleId!, p.reason || 'Bulk role'); note(m.displayName || m.user?.username); } else skipped++; break;
+              case 'DM_MEMBERS': await m.send({ content: `${String(p.message).replace(/{user}/g, `<@${m.id}>`)}\n\n— *${guild.name}*` }); note(m.displayName || m.user?.username); break;
+              case 'NICKNAME_RESET': if (m.nickname && m.manageable) { await m.setNickname(null, p.reason || 'Bulk nickname reset'); note(m.displayName || m.user?.username); } else skipped++; break;
+              case 'KICK_MEMBERS': await m.kick(p.reason || 'Bulk kick'); note(m.displayName || m.user?.username); break;
             }
             done++;
           } catch (e) { fail(e, m.user?.username || m.id); }
@@ -175,6 +181,7 @@ export const bulkTools = {
 
   async list(communityId: string) {
     const all = await bulkJobsRepository.list({ where: [{ field: 'communityId', operator: '==', value: communityId }] });
-    return all.sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 30);
+    const guild = await guildFor(communityId).catch(() => null);
+    return all.sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 30).map((j) => ({ ...j, startedByName: (guild as any)?.members?.cache?.get?.(j.createdBy)?.displayName || j.startedByName }));
   },
 };

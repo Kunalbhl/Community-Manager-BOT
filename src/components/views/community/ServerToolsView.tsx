@@ -8,7 +8,7 @@ import { requestEnable } from '../../common/ChannelPromptHost.js';
 import { SubTabs } from '../../common/SubTabs.js';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ClipboardList, Ticket, ShieldAlert, UserCheck, Mic, Layers, Plus, Trash2, Save, RefreshCw, Send, X, CheckCircle2, AlertTriangle, ArrowUp, MessageSquareText, Shield, TerminalSquare,
+  ClipboardList, Ticket, ShieldAlert, UserCheck, Mic, Layers, Plus, Trash2, Save, RefreshCw, Send, X, CheckCircle2, AlertTriangle, ArrowUp, MessageSquareText, Shield, TerminalSquare, ChevronDown,
 } from 'lucide-react';
 
 /* ------------------------------------------------------------------ */
@@ -670,6 +670,40 @@ function ReviewRoomsTab({ communityId, api, cfg, res, onSave }: { communityId: s
 /* ------------------------------------------------------------------ */
 /* Bulk tools                                                          */
 /* ------------------------------------------------------------------ */
+const AUDIENCE_TEXT: Record<string, string> = { ALL: 'Every member', HAS_ROLE: 'Members who have', MISSING_ROLE: 'Members who do not have', JOINED_WITHIN_DAYS: 'Joined in the last', JOINED_BEFORE_DAYS: 'Joined more than', USER_IDS: 'Chosen members' };
+const fmtDur = (a?: string, b?: string) => { if (!a || !b) return ''; const s = Math.max(0, Math.round((Date.parse(b) - Date.parse(a)) / 1000)); return s < 60 ? `${s} sec` : `${Math.floor(s / 60)} min ${s % 60} sec`; };
+/** The opened part of a bulk run: what was asked, who it covered and exactly what happened. */
+function RunDetails({ j, res }: { j: any; res: any }) {
+  const nameOf = (list: any[], id: string) => { const x = (list || []).find((r: any) => r.id === id || r.value === id); return x?.name || x?.label || id; };
+  const a = j.audience || {}; const p = j.params || {};
+  const role = p.roleId ? nameOf(res.roles, p.roleId) : '';
+  const who = `${AUDIENCE_TEXT[a.mode] || 'Every member'}${a.mode === 'HAS_ROLE' || a.mode === 'MISSING_ROLE' ? ` ${nameOf(res.roles, a.roleId)}` : ''}${a.mode?.startsWith('JOINED') ? ` ${a.days} days` : ''}${a.includeBots ? ' (bots included)' : ''}`;
+  const changed = (j.done || 0) - (j.skipped || 0);
+  const row = (k: string, v: any) => v ? <div className="flex gap-3"><dt className="w-24 shrink-0 text-slate-500">{k}</dt><dd className="min-w-0 break-words text-slate-800">{v}</dd></div> : null;
+  return (
+    <div className="mt-3 space-y-3 rounded-lg bg-slate-50 p-3 text-xs">
+      <dl className="space-y-1.5">
+        {row('Started by', j.startedByName || j.createdBy)}
+        {row('Started', fmtDate(j.createdAt))}
+        {row('Finished', j.finishedAt ? `${fmtDate(j.finishedAt)} (took ${fmtDur(j.createdAt, j.finishedAt)})` : j.status === 'RUNNING' ? 'Still running' : '')}
+        {row('Role', role)}
+        {row('Message', p.message && <span className="whitespace-pre-wrap">{p.message}</span>)}
+        {row('Channels', (p.channelIds || []).length ? (p.channelIds as string[]).map((c) => `#${nameOf(res.channels, c)}`).join(', ') : '')}
+        {j.audience && row('Who', who)}
+        {row('Reason', p.reason)}
+      </dl>
+      <div className="grid grid-cols-3 gap-2 text-center">
+        <div className="rounded-md bg-white p-2"><div className="text-base font-bold text-emerald-700">{Math.max(0, changed)}</div><div className="text-slate-500">changed</div></div>
+        <div className="rounded-md bg-white p-2"><div className="text-base font-bold text-slate-700">{j.skipped || 0}</div><div className="text-slate-500">nothing to change</div></div>
+        <div className="rounded-md bg-white p-2"><div className="text-base font-bold text-rose-600">{j.failed || 0}</div><div className="text-slate-500">failed</div></div>
+      </div>
+      {!!j.handled?.length && <div><div className="mb-1 font-semibold text-slate-700">Who it was done for{j.handled.length >= 300 ? ' (first 300)' : ''}</div><p className="max-h-32 overflow-auto rounded-md bg-white p-2 leading-relaxed text-slate-700">{j.handled.join(', ')}</p></div>}
+      {!!j.errors?.length && <div><div className="mb-1 font-semibold text-rose-700">What went wrong</div><ul className="max-h-32 space-y-1 overflow-auto rounded-md bg-white p-2 text-rose-700">{j.errors.map((e: string, i: number) => <li key={i}>{e}</li>)}</ul></div>}
+      {!j.handled?.length && !j.errors?.length && j.status !== 'RUNNING' && <p className="text-slate-500">No per-person list was saved for this run (runs from before this update only keep the totals).</p>}
+    </div>
+  );
+}
+
 const ACTIONS: { id: string; label: string; desc: string; audience: boolean }[] = [
   { id: 'ADD_ROLE', label: 'Give a role', desc: 'Add a role to every matching member.', audience: true },
   { id: 'REMOVE_ROLE', label: 'Remove a role', desc: 'Take a role from every matching member.', audience: true },
@@ -689,6 +723,7 @@ function BulkTab({ api, res, communityId }: { api: any; res: Resources; communit
   const [preview, setPreview] = useState<any>(null);
   const [msg, setMsg] = useState('');
   const [jobs, setJobs] = useState<any[]>([]);
+  const [open, setOpen] = useState<string | null>(null);
   const a = ACTIONS.find((x) => x.id === action)!;
 
   const loadJobs = useCallback(() => api('/bulk').then(setJobs).catch(() => undefined), [api]);
@@ -755,14 +790,15 @@ function BulkTab({ api, res, communityId }: { api: any; res: Resources; communit
               const pct = j.total ? Math.round(((j.done + j.failed) / j.total) * 100) : j.status === 'DONE' ? 100 : 0;
               return (
                 <li key={j.id} className="rounded-xl border border-slate-200 p-4 text-sm">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-slate-900">{ACTIONS.find((x) => x.id === j.action)?.label || j.action}</span>
+                  <div className="flex items-center justify-between gap-2 cursor-pointer" onClick={() => setOpen(open === j.id ? null : j.id)}>
+                    <span className="flex items-center gap-1.5 font-semibold text-slate-900"><ChevronDown className={`h-4 w-4 text-slate-400 transition-transform ${open === j.id ? '' : '-rotate-90'}`} />{ACTIONS.find((x) => x.id === j.action)?.label || j.action}</span>
                     <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${j.status === 'DONE' ? 'bg-emerald-50 text-emerald-700' : j.status === 'FAILED' ? 'bg-rose-50 text-rose-700' : 'bg-indigo-50 text-indigo-700'}`}>{j.status}</span>
                   </div>
                   <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full bg-indigo-600 transition-all" style={{ width: `${pct}%` }} /></div>
                   <div className="mt-1 flex justify-between text-xs text-slate-500"><span>{j.done} done{j.failed ? ` · ${j.failed} failed` : ''} of {j.total}</span><span>{fmtDate(j.createdAt)}</span></div>
                   {(j.status === 'RUNNING' || j.status === 'QUEUED') && <button className="mt-2 text-xs font-semibold text-rose-600 hover:underline" onClick={() => api(`/bulk/${j.id}/cancel`, 'POST').then(loadJobs)}>Cancel</button>}
-                  {!!j.errors?.length && <p className="mt-2 text-xs text-rose-600">{j.errors[0]}</p>}
+                  {!!j.errors?.length && open !== j.id && <p className="mt-2 text-xs text-rose-600">{j.errors[0]}</p>}
+                  {open === j.id && <RunDetails j={j} res={res} />}
                   {j.status !== 'RUNNING' && j.status !== 'QUEUED' && (
                     <div className="mt-2 flex gap-3 text-xs font-semibold">
                       {(j.status !== 'DONE' || j.failed > 0) && <button className="text-indigo-600 hover:underline" onClick={() => api(`/bulk/${j.id}/retry`, 'POST').then(loadJobs).catch((e: any) => setMsg(e.message))}>Retry</button>}
